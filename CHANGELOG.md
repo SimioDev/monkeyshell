@@ -4,6 +4,7 @@ All notable changes to MonkeyShell are listed here. The project follows semantic
 
 ## Unreleased
 
+- Plugin actions can declare a `shortcut`. It only works for enabled, confirmed plugins, never overrides an application shortcut, is ignored while a dialog is open, and is shown in the menu, the palette and Preferences, Plugins, where conflicts and invalid shortcuts are reported.
 - Pane titles are centered in their bar.
 - Git changes view, opened from the command palette or its shortcut.
 - Ask Claude runs the CLI without tools, MCP servers, slash commands, session files or user settings, so terminal text cannot trigger tool use and a question costs a fraction of before.

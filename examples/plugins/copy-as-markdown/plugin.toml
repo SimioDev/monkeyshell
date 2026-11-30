@@ -11,3 +11,4 @@ label = "Copy as Markdown"
 command = ["./run.sh"]
 input = "selection"
 output = "clipboard"
+shortcut = "ctrl+shift+m"

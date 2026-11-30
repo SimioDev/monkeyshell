@@ -26,6 +26,7 @@ label = "Do the thing"
 command = ["./run.sh"]
 input = "selection"
 output = "clipboard"
+shortcut = "ctrl+shift+m"
 ```
 
 - `id`: 1 to 40 characters, lowercase letters, digits and dashes.
@@ -33,6 +34,13 @@ output = "clipboard"
 - `input`: `none`, `selection`, `last_block` (the last finished command and its output) or `screen` (the visible text). It arrives on standard input. The environment variable `MONKEYSHELL_INPUT_KIND` says which one it was.
 - `output`: `panel` (shown in a panel), `clipboard`, `paste` (typed into the pane, without a final newline) or `none`. A failing command is always shown in the panel.
 - `permissions`: every input and output an action uses must be declared: `read_selection`, `read_last_block`, `read_screen`, `write_clipboard`, `paste_to_pane`.
+- `shortcut` (optional): a keyboard shortcut that runs the action, such as `ctrl+shift+m`. It must include ctrl and shift, plus one letter or digit, `f1` to `f12`, `pageup`, `pagedown`, `home`, `end`, `space` or `insert`. See below.
+
+## Shortcuts
+
+A shortcut only works while its plugin is enabled and confirmed, so a freshly imported plugin never gets one until you press "Trust and enable". It also does nothing while a dialog, the palette or the context menu is open; the key then goes to that window. If the action needs input that is missing, for example a selection, you get the same explanation as from the menu and the key is not sent to the terminal. A key that matches no enabled plugin shortcut reaches the terminal as usual.
+
+MonkeyShell's own shortcuts always win: every binding in Preferences, Keybindings, and the fixed ones (Ctrl+Shift+Arrows resize panes). Between plugins, the first by plugin id keeps a contested shortcut and the other action runs without one. An invalid or conflicting shortcut never stops the plugin from installing. The action simply has no shortcut, and Preferences, Plugins says why next to it, for example "shortcut ignored: used by New tab". Working shortcuts are shown next to the action in the context menu and in the command palette.
 
 ## Sharing
 
