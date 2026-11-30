@@ -193,6 +193,7 @@ pub(crate) struct App {
     pub(crate) claude_model: Option<String>,
     pub(crate) claude_usage: Option<monkeyshell_panel::ClaudeUsage>,
     pub(crate) claude_started: Option<Instant>,
+    pub(crate) claude_finished_ms: Option<u64>,
     pub(crate) plugin_store: monkeyshell_plugin::Store,
     pub(crate) plugin_pending: Option<monkeyshell_plugin::Manifest>,
     pub(crate) plugin_message: Option<String>,
@@ -313,6 +314,7 @@ impl App {
             claude_model: None,
             claude_usage: None,
             claude_started: None,
+            claude_finished_ms: None,
             plugin_store,
             plugin_pending: None,
             plugin_message: None,
@@ -2305,6 +2307,7 @@ impl App {
         self.claude_model = None;
         self.claude_usage = None;
         self.claude_started = None;
+        self.claude_finished_ms = None;
         self.plugin_target = None;
         if let Some(run) = self.claude_run.take() {
             run.cancel();
@@ -2328,10 +2331,22 @@ impl App {
         }
     }
 
+    pub(crate) fn claude_elapsed_ms(&self) -> Option<u64> {
+        self.claude_finished_ms
+            .or_else(|| self.claude_started.map(|started| started.elapsed().as_millis() as u64))
+    }
+
+    pub(crate) fn freeze_claude_timer(&mut self) {
+        if self.claude_finished_ms.is_none() {
+            self.claude_finished_ms = self.claude_started.map(|started| started.elapsed().as_millis() as u64);
+        }
+    }
+
     pub(crate) fn reset_claude_stats(&mut self) {
         self.claude_model = None;
         self.claude_usage = None;
         self.claude_started = None;
+        self.claude_finished_ms = None;
     }
 
     pub(crate) fn close_claude_panel(&mut self) {
@@ -2371,6 +2386,7 @@ impl App {
                         self.plugin_target = None;
                         self.claude_open = true;
                     }
+                    self.freeze_claude_timer();
                     self.claude_run = None;
                 }
                 monkeyshell_panel::ClaudeEvent::Failed(message) => {
@@ -2378,6 +2394,7 @@ impl App {
                     if self.plugin_target.take().is_some() {
                         self.claude_open = true;
                     }
+                    self.freeze_claude_timer();
                     self.claude_run = None;
                 }
             }
@@ -2393,6 +2410,7 @@ impl App {
         if !self.claude_open {
             return None;
         }
+        let elapsed_ms = self.claude_elapsed_ms();
         let window = self.window?;
         let renderer = self.renderer.as_mut()?;
         let raw_input = renderer.egui_take_input(window);
@@ -2400,7 +2418,6 @@ impl App {
         let text = self.claude_text.clone();
         let status = self.claude_status.clone();
         let title = self.claude_title.clone();
-        let elapsed_ms = self.claude_started.map(|started| started.elapsed().as_millis() as u64);
         let header = claude_header(
             status.as_ref(),
             self.claude_model.as_deref(),

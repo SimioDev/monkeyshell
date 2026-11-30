@@ -177,4 +177,19 @@ mod tests {
         app.close_pane(order[0]);
         assert_eq!(app.tabs[0].focused, order[1]);
     }
+
+    #[test]
+    fn the_claude_timer_stops_counting_once_the_run_ends() {
+        let mut app = new_app("timer");
+        app.claude_started = Some(Instant::now() - std::time::Duration::from_secs(5));
+        assert!(app.claude_elapsed_ms().unwrap() >= 5000);
+
+        app.freeze_claude_timer();
+        let frozen = app.claude_elapsed_ms().unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(60));
+        assert_eq!(app.claude_elapsed_ms(), Some(frozen), "a finished answer must not keep ticking");
+
+        app.reset_claude_stats();
+        assert_eq!(app.claude_elapsed_ms(), None);
+    }
 }

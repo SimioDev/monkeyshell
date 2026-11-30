@@ -580,7 +580,8 @@ impl Default for ChangesState {
 
 impl ChangesState {
     pub(crate) fn refresh(&mut self, dir: Option<PathBuf>) {
-        self.restore_path = self.selected_change().map(|change| change.path.clone());
+        let current = self.selected_change().map(|change| change.path.clone());
+        self.restore_path = current.or_else(|| self.restore_path.take());
         self.diffs.clear();
         self.diff_pending = None;
         self.status_rx = Some(spawn_status(dir));
@@ -1132,5 +1133,13 @@ mod tests {
         let rx = spawn_status(None);
         let result = rx.recv_timeout(Duration::from_secs(5)).unwrap();
         assert_eq!(result.unwrap_err(), ChangesError::NoDirectory);
+    }
+
+    #[test]
+    fn refreshing_twice_while_loading_keeps_the_path_to_restore() {
+        let mut state = ChangesState { restore_path: Some("kept.txt".to_string()), ..ChangesState::default() };
+        state.refresh(None);
+        state.refresh(None);
+        assert_eq!(state.restore_path.as_deref(), Some("kept.txt"));
     }
 }

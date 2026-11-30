@@ -322,6 +322,7 @@ pub struct Renderer<'window> {
     egui_ctx: egui::Context,
     egui_state: egui_winit::State,
     egui_renderer: egui_wgpu::Renderer,
+    egui_pending_free: Vec<egui::TextureId>,
 }
 
 impl<'window> Renderer<'window> {
@@ -563,6 +564,7 @@ impl<'window> Renderer<'window> {
             egui_ctx,
             egui_state,
             egui_renderer,
+            egui_pending_free: Vec::new(),
         })
     }
 
@@ -844,8 +846,9 @@ impl<'window> Renderer<'window> {
                 }
             }
             let free = std::mem::take(&mut full_output.textures_delta.free);
+            self.egui_pending_free.extend(free);
             full_output.textures_delta.clear();
-            (full_output, free)
+            full_output
         });
         let current_surface_size = (self.surface_config.width, self.surface_config.height);
         let surface_resized = self.surface_size != current_surface_size;
@@ -1166,7 +1169,7 @@ impl<'window> Renderer<'window> {
                 label: Some("monkeyshell_renderer frame encoder"),
             });
 
-        let egui_paint = if let Some((full_output, free)) = egui_output {
+        let egui_paint = if let Some(full_output) = egui_output {
             let paint_jobs = self.egui_ctx.tessellate(full_output.shapes, full_output.pixels_per_point);
             let screen_descriptor = egui_wgpu::ScreenDescriptor {
                 size_in_pixels: [self.surface_config.width, self.surface_config.height],
@@ -1179,7 +1182,7 @@ impl<'window> Renderer<'window> {
                 &paint_jobs,
                 &screen_descriptor,
             );
-            Some((paint_jobs, screen_descriptor, free))
+            Some((paint_jobs, screen_descriptor))
         } else {
             None
         };
@@ -1213,16 +1216,14 @@ impl<'window> Renderer<'window> {
                 .render(&self.atlas, &self.viewport, &mut pass)
                 .expect("failed to render glyphon text");
 
-            if let Some((paint_jobs, screen_descriptor, _)) = egui_paint.as_ref() {
+            if let Some((paint_jobs, screen_descriptor)) = egui_paint.as_ref() {
                 let mut egui_pass = pass.forget_lifetime();
                 self.egui_renderer.render(&mut egui_pass, paint_jobs, screen_descriptor);
             }
         }
 
-        if let Some((_, _, free)) = egui_paint.as_ref() {
-            for id in free {
-                self.egui_renderer.free_texture(id);
-            }
+        for id in std::mem::take(&mut self.egui_pending_free) {
+            self.egui_renderer.free_texture(&id);
         }
 
         self.queue.submit(Some(encoder.finish()));
