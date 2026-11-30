@@ -123,6 +123,7 @@ pub(crate) struct App {
     pub(crate) dragging_tab: Option<usize>,
     pub(crate) divider_drag: Option<pane_arrange::DividerDrag>,
     pub(crate) title_drag: Option<PaneId>,
+    pub(crate) layout_signature: Option<layout_sync::LayoutSignature>,
     pub(crate) divider_hover: Option<layout::Orientation>,
     pub(crate) last_tab_bar_click: Option<(Instant, f64, f64, u8)>,
     pub(crate) tab_rename_open: bool,
@@ -238,6 +239,7 @@ impl App {
             dragging_tab: None,
             divider_drag: None,
             title_drag: None,
+            layout_signature: None,
             divider_hover: None,
             last_tab_bar_click: None,
             tab_rename_open: false,
@@ -2046,6 +2048,7 @@ impl App {
         }
         tab.panes = tab.root.panes();
         tab.focused = new_id;
+        tab.zoomed = None;
         self.layout_dirty = true;
         self.relayout_active_tab_to_window();
     }
@@ -2841,10 +2844,13 @@ impl App {
             return;
         };
         let tab = self.tabs.remove(tab_index);
+        let before = tab.root.panes();
         if let Some(root) = tab.root.close(pane_id) {
             let panes = root.panes();
             let focused = if tab.focused == pane_id {
-                panes.first().copied().unwrap_or(pane_id)
+                let position = before.iter().position(|id| *id == pane_id).unwrap_or(0);
+                let neighbour = if position > 0 { before[position - 1] } else { before.get(1).copied().unwrap_or(pane_id) };
+                if panes.contains(&neighbour) { neighbour } else { panes.first().copied().unwrap_or(pane_id) }
             } else {
                 tab.focused
             };
@@ -3094,6 +3100,7 @@ impl App {
 
     pub(crate) fn redraw(&mut self) {
         self.pump_pty();
+        self.ensure_layout_current();
         self.sync_window_title();
 
         let egui_output = if self.preferences_open {

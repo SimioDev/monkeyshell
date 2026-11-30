@@ -393,21 +393,20 @@ pub fn navigate(
 ) -> Option<PaneId> {
     let current_rect = rects.get(&current)?;
     let current_center = current_rect.center();
-    let mut best: Option<(PaneId, f32)> = None;
-    for (&id, rect) in rects {
-        if id == current {
-            continue;
-        }
-        if !is_in_direction(current_center, rect.center(), direction) {
-            continue;
-        }
-        let candidate_center = rect.center();
-        let dist = distance(current_center, candidate_center);
-        if best.is_none_or(|(_, best_dist)| dist < best_dist) {
-            best = Some((id, dist));
-        }
-    }
-    best.map(|(id, _)| id)
+    rects
+        .iter()
+        .filter(|(id, rect)| **id != current && is_in_direction(current_center, rect.center(), direction))
+        .min_by(|(a_id, a), (b_id, b)| {
+            let a_dist = distance(current_center, a.center());
+            let b_dist = distance(current_center, b.center());
+            a_dist
+                .partial_cmp(&b_dist)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(a.y.partial_cmp(&b.y).unwrap_or(std::cmp::Ordering::Equal))
+                .then(a.x.partial_cmp(&b.x).unwrap_or(std::cmp::Ordering::Equal))
+                .then(a_id.cmp(b_id))
+        })
+        .map(|(id, _)| *id)
 }
 
 fn is_in_direction(from: (f32, f32), to: (f32, f32), direction: Direction) -> bool {
@@ -994,5 +993,26 @@ mod tests {
         let before = root.clone();
         root.sanitize();
         assert_eq!(root, before);
+    }
+
+    #[test]
+    fn navigating_between_equidistant_panes_is_deterministic_and_prefers_the_upper_one() {
+        let root = SplitNode::Split {
+            orientation: Orientation::Vertical,
+            children: vec![
+                (SplitNode::Leaf(PaneId::new(1)), 0.5),
+                (
+                    SplitNode::Split {
+                        orientation: Orientation::Horizontal,
+                        children: vec![(SplitNode::Leaf(PaneId::new(2)), 0.5), (SplitNode::Leaf(PaneId::new(3)), 0.5)],
+                    },
+                    0.5,
+                ),
+            ],
+        };
+        let rects = compute_rects(&root, FULL_WINDOW, None);
+        for _ in 0..50 {
+            assert_eq!(navigate(&rects, PaneId::new(1), Direction::Right), Some(PaneId::new(2)));
+        }
     }
 }

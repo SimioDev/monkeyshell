@@ -7,6 +7,7 @@ mod event_handler;
 mod git_changes;
 mod kitty_keyboard;
 mod layout;
+mod layout_sync;
 mod pane_arrange;
 mod pane_titles;
 mod palette;

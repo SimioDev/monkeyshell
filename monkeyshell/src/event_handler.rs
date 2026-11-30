@@ -58,6 +58,11 @@ impl ApplicationHandler for App {
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        if (self.divider_drag.is_some() || self.title_drag.is_some())
+            && (matches!(event, WindowEvent::Focused(false)) || self.palette_open || self.another_modal_is_open())
+        {
+            self.cancel_pointer_drags();
+        }
         if self.preferences_open {
             let mut consumed = false;
             if let Some(window) = self.window
@@ -74,7 +79,8 @@ impl ApplicationHandler for App {
                 | WindowEvent::Resized(_)
                 | WindowEvent::RedrawRequested
                 | WindowEvent::ScaleFactorChanged { .. }
-                | WindowEvent::ModifiersChanged(_) => {}
+                | WindowEvent::ModifiersChanged(_)
+                | WindowEvent::Focused(_) => {}
                 _ => return,
             }
         }
@@ -90,7 +96,8 @@ impl ApplicationHandler for App {
                 | WindowEvent::Resized(_)
                 | WindowEvent::RedrawRequested
                 | WindowEvent::ScaleFactorChanged { .. }
-                | WindowEvent::ModifiersChanged(_) => {}
+                | WindowEvent::ModifiersChanged(_)
+                | WindowEvent::Focused(_) => {}
                 _ => return,
             }
         }
@@ -106,7 +113,8 @@ impl ApplicationHandler for App {
                 | WindowEvent::Resized(_)
                 | WindowEvent::RedrawRequested
                 | WindowEvent::ScaleFactorChanged { .. }
-                | WindowEvent::ModifiersChanged(_) => {}
+                | WindowEvent::ModifiersChanged(_)
+                | WindowEvent::Focused(_) => {}
                 _ => return,
             }
         }
@@ -122,7 +130,8 @@ impl ApplicationHandler for App {
                 | WindowEvent::Resized(_)
                 | WindowEvent::RedrawRequested
                 | WindowEvent::ScaleFactorChanged { .. }
-                | WindowEvent::ModifiersChanged(_) => {}
+                | WindowEvent::ModifiersChanged(_)
+                | WindowEvent::Focused(_) => {}
                 _ => return,
             }
         }
@@ -138,7 +147,8 @@ impl ApplicationHandler for App {
                 | WindowEvent::Resized(_)
                 | WindowEvent::RedrawRequested
                 | WindowEvent::ScaleFactorChanged { .. }
-                | WindowEvent::ModifiersChanged(_) => {}
+                | WindowEvent::ModifiersChanged(_)
+                | WindowEvent::Focused(_) => {}
                 _ => return,
             }
         }
@@ -173,7 +183,8 @@ impl ApplicationHandler for App {
                 | WindowEvent::Resized(_)
                 | WindowEvent::RedrawRequested
                 | WindowEvent::ScaleFactorChanged { .. }
-                | WindowEvent::ModifiersChanged(_) => {}
+                | WindowEvent::ModifiersChanged(_)
+                | WindowEvent::Focused(_) => {}
                 _ => return,
             }
         }
