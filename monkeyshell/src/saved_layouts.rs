@@ -132,7 +132,8 @@ pub fn spawn_tab(
     next_pane_id: &mut u64,
     panes: &mut HashMap<PaneId, Pane>,
 ) -> io::Result<Tab> {
-    let root = spawn_node(&saved.root, rows, cols, config, next_pane_id, panes)?;
+    let mut root = spawn_node(&saved.root, rows, cols, config, next_pane_id, panes)?;
+    root.sanitize();
     let pane_ids = root.panes();
     let Some(&focused) = pane_ids.first() else {
         return Err(io::Error::new(

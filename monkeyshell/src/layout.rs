@@ -111,16 +111,16 @@ fn toward_positive(direction: Direction) -> bool {
 
 fn shift_boundary(children: &mut [(SplitNode, f32)], boundary: usize, fraction: f32) {
     let total: f32 = children.iter().map(|(_, ratio)| ratio).sum();
-    if total <= 0.0 {
+    if !total.is_finite() || total <= 0.0 || !fraction.is_finite() {
         return;
     }
-    let min = MIN_PANE_RATIO * total;
     let before = children[boundary].1;
     let after = children[boundary + 1].1;
-    let amount = (fraction * total).clamp(min - before, after - min);
-    if before + amount < min || after - amount < min {
+    if !before.is_finite() || !after.is_finite() || before <= 0.0 || after <= 0.0 {
         return;
     }
+    let floor = (MIN_PANE_RATIO * total).min(before).min(after);
+    let amount = (fraction * total).clamp(floor - before, after - floor);
     children[boundary].1 = before + amount;
     children[boundary + 1].1 = after - amount;
 }
@@ -139,10 +139,40 @@ impl SplitNode {
         if !axis_matches(*orientation, direction) {
             return false;
         }
-        let boundary = if index + 1 < children.len() { index } else { index - 1 };
+        let boundary = if index + 1 < children.len() {
+            index
+        } else if index > 0 {
+            index - 1
+        } else {
+            return false;
+        };
         let signed = if toward_positive(direction) { fraction } else { -fraction };
         shift_boundary(children, boundary, signed);
         true
+    }
+
+    pub fn sanitize(&mut self) {
+        let SplitNode::Split { children, .. } = self else {
+            return;
+        };
+        for (child, _) in children.iter_mut() {
+            child.sanitize();
+        }
+        let valid: Vec<f32> = children
+            .iter()
+            .map(|(_, ratio)| *ratio)
+            .filter(|ratio| ratio.is_finite() && *ratio > 0.0)
+            .collect();
+        let fallback = if valid.is_empty() { 1.0 } else { valid.iter().sum::<f32>() / valid.len() as f32 };
+        for (_, ratio) in children.iter_mut() {
+            if !ratio.is_finite() || *ratio <= 0.0 {
+                *ratio = fallback;
+            }
+        }
+        if children.len() == 1 {
+            let (only, _) = children.remove(0);
+            *self = only;
+        }
     }
 
     pub fn swap_panes(&mut self, a: PaneId, b: PaneId) -> bool {
@@ -885,5 +915,84 @@ mod tests {
         let after = root.boundaries(rect);
         let moved = after.iter().find(|b| b.orientation == Orientation::Horizontal).unwrap();
         assert!((moved.position - 80.0).abs() < 1e-3);
+    }
+
+    fn many_children(count: usize, ratio: f32) -> SplitNode {
+        SplitNode::Split {
+            orientation: Orientation::Vertical,
+            children: (0..count).map(|i| (SplitNode::Leaf(PaneId::new(i as u64 + 1)), ratio)).collect(),
+        }
+    }
+
+    #[test]
+    fn resizing_a_split_with_many_tiny_children_never_panics_or_grows_a_pane_past_its_neighbour() {
+        let mut root = many_children(12, 1.0 / 12.0);
+        for id in 1..=12 {
+            for direction in [Direction::Left, Direction::Right] {
+                root.resize(PaneId::new(id), direction, 0.05);
+            }
+        }
+        let r = ratios(&root);
+        assert!(r.iter().all(|ratio| ratio.is_finite() && *ratio > 0.0), "{r:?}");
+        assert!((r.iter().sum::<f32>() - 1.0).abs() < 1e-3, "{r:?}");
+    }
+
+    #[test]
+    fn non_finite_or_non_positive_ratios_never_panic_when_resizing_or_dragging() {
+        for bad in [f32::NAN, f32::INFINITY, -1.0, 0.0] {
+            let mut root = SplitNode::Split {
+                orientation: Orientation::Vertical,
+                children: vec![(SplitNode::Leaf(PaneId::new(1)), bad), (SplitNode::Leaf(PaneId::new(2)), 0.5)],
+            };
+            root.resize(PaneId::new(1), Direction::Right, 0.1);
+            root.resize(PaneId::new(2), Direction::Left, 0.1);
+            let rect = PixelRect { x: 0.0, y: 0.0, width: 200.0, height: 100.0 };
+            for boundary in root.boundaries(rect) {
+                root.drag_boundary(&boundary, 50.0);
+            }
+            let _ = compute_rects(&root, rect, None);
+        }
+    }
+
+    #[test]
+    fn a_split_with_a_single_child_does_not_panic_on_resize() {
+        let mut root = SplitNode::Split {
+            orientation: Orientation::Vertical,
+            children: vec![(SplitNode::Leaf(PaneId::new(1)), 1.0)],
+        };
+        assert!(!root.resize(PaneId::new(1), Direction::Left, 0.1));
+        assert!(!root.resize(PaneId::new(1), Direction::Right, 0.1));
+    }
+
+    #[test]
+    fn sanitizing_repairs_bad_ratios_and_collapses_splits_with_fewer_than_two_children() {
+        let mut root = SplitNode::Split {
+            orientation: Orientation::Vertical,
+            children: vec![
+                (SplitNode::Leaf(PaneId::new(1)), f32::NAN),
+                (SplitNode::Leaf(PaneId::new(2)), -3.0),
+                (
+                    SplitNode::Split {
+                        orientation: Orientation::Horizontal,
+                        children: vec![(SplitNode::Leaf(PaneId::new(3)), 0.4)],
+                    },
+                    0.0,
+                ),
+            ],
+        };
+        root.sanitize();
+        let r = ratios(&root);
+        assert_eq!(r.len(), 3);
+        assert!(r.iter().all(|ratio| ratio.is_finite() && *ratio > 0.0), "{r:?}");
+        let SplitNode::Split { children, .. } = &root else { unreachable!() };
+        assert_eq!(children[2].0, SplitNode::Leaf(PaneId::new(3)), "a one-child split collapses into its child");
+    }
+
+    #[test]
+    fn sanitizing_a_healthy_tree_changes_nothing() {
+        let mut root = two_side_by_side();
+        let before = root.clone();
+        root.sanitize();
+        assert_eq!(root, before);
     }
 }
