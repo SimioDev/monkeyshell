@@ -839,6 +839,7 @@ impl App {
         let mut should_close = false;
         let mut section = self.preferences_section;
         let plugins_list = self.plugin_store.list();
+        let plugin_shortcuts = crate::plugins::resolve_shortcuts(&plugins_list, &self.config.keybindings);
         let plugin_pending = self.plugin_pending.clone();
         let plugin_message = self.plugin_message.clone();
         let mut plugin_import_path = self.plugin_import_path.clone();
@@ -1292,7 +1293,10 @@ impl App {
                                             ui.label(&plugin.manifest.description);
                                         }
                                         for action in &plugin.manifest.actions {
-                                            ui.label(format!("  {}", action.label));
+                                            match crate::plugins::shortcut_status_line(&plugin_shortcuts, plugin, action) {
+                                                Some(status) => ui.label(format!("  {} - {status}", action.label)),
+                                                None => ui.label(format!("  {}", action.label)),
+                                            };
                                         }
                                         ui.horizontal(|ui| {
                                             if ui.button("Export").clicked() {

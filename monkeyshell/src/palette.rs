@@ -86,7 +86,7 @@ impl App {
             .collect();
         entries.extend(self.plugin_menu_entries().into_iter().map(|entry| PaletteEntry {
             label: format!("Plugin: {}", entry.label),
-            shortcut: None,
+            shortcut: entry.shortcut,
             command: PaletteCommand::Plugin {
                 plugin_id: entry.plugin_id,
                 action_id: entry.action_id,

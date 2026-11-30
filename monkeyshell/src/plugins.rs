@@ -1,6 +1,9 @@
 use super::*;
 use app::ClaudeStatus;
 use monkeyshell_panel::{ClaudeRun, CommandSpec};
+use crate::plugin_shortcuts::{
+    ShortcutCandidate, ShortcutNote, ShortcutResolution, parse_plugin_shortcut, resolve_plugin_shortcuts,
+};
 use monkeyshell_plugin::{Input, Output};
 
 fn non_blank(text: String) -> Option<String> {
@@ -32,21 +35,93 @@ fn missing_input_message(input: Input) -> &'static str {
     }
 }
 
+pub(crate) fn resolve_shortcuts(
+    plugins: &[monkeyshell_plugin::Installed],
+    keybindings: &monkeyshell_config::Keybindings,
+) -> ShortcutResolution {
+    let candidates: Vec<ShortcutCandidate> = plugins
+        .iter()
+        .filter(|plugin| plugin.enabled)
+        .flat_map(|plugin| {
+            plugin.manifest.actions.iter().map(|action| ShortcutCandidate {
+                plugin_id: plugin.manifest.id.clone(),
+                action_id: action.id.clone(),
+                shortcut: action.shortcut.clone(),
+            })
+        })
+        .collect();
+    let owners: Vec<(String, KeyCombo)> = keybindings
+        .iter()
+        .map(|(action, combo)| (action.label().to_string(), combo.clone()))
+        .collect();
+    resolve_plugin_shortcuts(&candidates, &owners)
+}
+
+pub(crate) fn shortcut_status_line(
+    resolution: &ShortcutResolution,
+    plugin: &monkeyshell_plugin::Installed,
+    action: &monkeyshell_plugin::Action,
+) -> Option<String> {
+    let raw = action.shortcut.as_deref()?;
+    if let Err(reason) = parse_plugin_shortcut(raw) {
+        return Some(ShortcutNote::Invalid(reason).describe());
+    }
+    if !plugin.enabled {
+        return Some(format!("shortcut {raw} is inactive until the plugin is enabled"));
+    }
+    match resolution.note_of(&plugin.manifest.id, &action.id) {
+        Some(note) => Some(note.describe()),
+        None => Some(format!("shortcut {}", resolution.shortcut_of(&plugin.manifest.id, &action.id)?)),
+    }
+}
+
 impl App {
+    pub(crate) fn resolve_shortcuts_for(&self, plugins: &[monkeyshell_plugin::Installed]) -> ShortcutResolution {
+        resolve_shortcuts(plugins, &self.config.keybindings)
+    }
+
+    pub(crate) fn plugin_shortcuts(&self) -> ShortcutResolution {
+        self.resolve_shortcuts_for(&self.plugin_store.list())
+    }
+
     pub(crate) fn plugin_menu_entries(&self) -> Vec<PluginEntry> {
-        self.plugin_store
-            .list()
+        let plugins = self.plugin_store.list();
+        let shortcuts = self.resolve_shortcuts_for(&plugins);
+        plugins
             .into_iter()
             .filter(|plugin| plugin.enabled)
             .flat_map(|plugin| {
                 let plugin_id = plugin.manifest.id.clone();
-                plugin.manifest.actions.into_iter().map(move |action| PluginEntry {
-                    label: action.label,
-                    plugin_id: plugin_id.clone(),
-                    action_id: action.id,
+                let shortcuts = shortcuts.clone();
+                plugin.manifest.actions.into_iter().map(move |action| {
+                    let shortcut = shortcuts.shortcut_of(&plugin_id, &action.id);
+                    PluginEntry::new(action.label, shortcut, plugin_id.clone(), action.id)
                 })
             })
             .collect()
+    }
+
+    pub(crate) fn plugin_shortcuts_blocked(&self) -> bool {
+        self.another_modal_is_open() || self.palette_open || self.context_menu.is_some()
+    }
+
+    pub(crate) fn handle_plugin_shortcut(&mut self, key: &Key) -> bool {
+        if self.plugin_shortcuts_blocked()
+            || self.modifiers.alt_key()
+            || self.modifiers.super_key()
+            || !self.modifiers.control_key()
+            || !self.modifiers.shift_key()
+        {
+            return false;
+        }
+        let Some(combo) = key_combo_from_event(self.modifiers, key) else {
+            return false;
+        };
+        let Some((plugin_id, action_id)) = self.plugin_shortcuts().bindings.get(&combo).cloned() else {
+            return false;
+        };
+        self.run_plugin_action(&plugin_id, &action_id);
+        true
     }
 
     fn show_plugin_failure(&mut self, title: &str, message: &str) {
@@ -215,11 +290,16 @@ mod tests {
     }
 
     fn write_plugin(dir: &std::path::Path, input: &str, output: &str, script: &str) {
+        write_plugin_with_shortcut(dir, None, input, output, script);
+    }
+
+    fn write_plugin_with_shortcut(dir: &std::path::Path, shortcut: Option<&str>, input: &str, output: &str, script: &str) {
         std::fs::create_dir_all(dir).unwrap();
+        let shortcut_line = shortcut.map(|value| format!("shortcut = \"{value}\"\n")).unwrap_or_default();
         std::fs::write(
             dir.join("plugin.toml"),
             format!(
-                "id = \"demo\"\nname = \"Demo\"\nversion = \"1.0.0\"\npermissions = [\"read_selection\", \"read_last_block\", \"read_screen\", \"write_clipboard\", \"paste_to_pane\"]\n\n[[actions]]\nid = \"go\"\nlabel = \"Shout\"\ncommand = [\"./run.sh\"]\ninput = \"{input}\"\noutput = \"{output}\"\n"
+                "id = \"demo\"\nname = \"Demo\"\nversion = \"1.0.0\"\npermissions = [\"read_selection\", \"read_last_block\", \"read_screen\", \"write_clipboard\", \"paste_to_pane\"]\n\n[[actions]]\nid = \"go\"\nlabel = \"Shout\"\ncommand = [\"./run.sh\"]\ninput = \"{input}\"\noutput = \"{output}\"\n{shortcut_line}"
             ),
         )
         .unwrap();
@@ -235,6 +315,23 @@ mod tests {
             std::thread::sleep(Duration::from_millis(20));
         }
         assert!(app.claude_run.is_none(), "the plugin run never finished");
+    }
+
+    fn install_with_shortcut(app: &mut App, root: &std::path::Path, shortcut: &str, input: &str, output: &str, script: &str) {
+        let src = root.join("src-plugin");
+        write_plugin_with_shortcut(&src, Some(shortcut), input, output, script);
+        app.import_plugin(&src);
+        assert!(app.plugin_pending.is_some(), "{:?}", app.plugin_message);
+        app.confirm_pending_plugin();
+        app.close_preferences();
+    }
+
+    fn press(app: &mut App, ctrl: bool, shift: bool, key: &str) -> bool {
+        let mut state = ModifiersState::empty();
+        state.set(ModifiersState::CONTROL, ctrl);
+        state.set(ModifiersState::SHIFT, shift);
+        app.modifiers = state;
+        app.handle_plugin_shortcut(&Key::Character(key.into()))
     }
 
     fn install_enabled(app: &mut App, root: &std::path::Path, input: &str, output: &str, script: &str) {
@@ -373,5 +470,189 @@ mod tests {
         app.remove_plugin("demo");
         assert!(app.plugin_menu_entries().is_empty());
         assert!(app.plugin_store.list().is_empty());
+    }
+
+    #[test]
+    fn a_shortcut_runs_the_plugin_action_and_streams_its_output() {
+        let (mut app, root) = app_with_store("shortcut-run");
+        install_with_shortcut(&mut app, &root, "ctrl+shift+m", "selection", "panel", "tr a-z A-Z");
+        let pane_id = app.tabs[0].focused;
+        let pane = app.panes.get_mut(&pane_id).unwrap();
+        pane.vt.feed(b"via shortcut");
+        pane.vt.select_all();
+
+        assert!(press(&mut app, true, true, "M"));
+        wait_for_run(&mut app);
+
+        assert_eq!(app.claude_title, "Shout");
+        assert!(app.claude_text.contains("VIA SHORTCUT"), "{}", app.claude_text);
+    }
+
+    #[test]
+    fn a_shortcut_whose_input_is_missing_explains_itself_and_still_swallows_the_key() {
+        let (mut app, root) = app_with_store("shortcut-noinput");
+        install_with_shortcut(&mut app, &root, "ctrl+shift+m", "selection", "panel", "cat");
+
+        assert!(press(&mut app, true, true, "m"));
+
+        assert!(app.claude_run.is_none());
+        assert!(matches!(&app.claude_status, Some(ClaudeStatus::Failed(m)) if m.contains("Select some text")));
+    }
+
+    #[test]
+    fn keys_without_a_matching_plugin_shortcut_go_to_the_terminal() {
+        let (mut app, root) = app_with_store("shortcut-miss");
+        install_with_shortcut(&mut app, &root, "ctrl+shift+m", "none", "panel", "echo hi");
+
+        assert!(!press(&mut app, true, true, "q"));
+        assert!(!press(&mut app, true, false, "m"));
+        assert!(!press(&mut app, false, true, "m"));
+        assert!(!press(&mut app, false, false, "m"));
+        assert!(app.claude_run.is_none());
+
+        app.modifiers = ModifiersState::CONTROL | ModifiersState::SHIFT | ModifiersState::ALT;
+        assert!(!app.handle_plugin_shortcut(&Key::Character("m".into())));
+        assert!(app.claude_run.is_none());
+    }
+
+    #[test]
+    fn a_disabled_plugin_shortcut_passes_through() {
+        let (mut app, root) = app_with_store("shortcut-disabled");
+        install_with_shortcut(&mut app, &root, "ctrl+shift+m", "none", "panel", "echo hi");
+        app.set_plugin_enabled("demo", false);
+
+        assert!(!press(&mut app, true, true, "m"));
+        assert!(app.claude_run.is_none());
+
+        app.set_plugin_enabled("demo", true);
+        assert!(press(&mut app, true, true, "m"));
+    }
+
+    #[test]
+    fn a_freshly_installed_unconfirmed_plugin_never_has_an_active_shortcut() {
+        let (mut app, root) = app_with_store("shortcut-unconfirmed");
+        let src = root.join("src-plugin");
+        write_plugin_with_shortcut(&src, Some("ctrl+shift+m"), "none", "panel", "echo hi");
+
+        app.import_plugin(&src);
+
+        assert!(app.plugin_pending.is_some());
+        assert!(app.plugin_shortcuts().bindings.is_empty());
+        assert!(!press(&mut app, true, true, "m"));
+        assert!(app.claude_run.is_none());
+        assert!(app.plugin_menu_entries().is_empty());
+    }
+
+    #[test]
+    fn a_modified_plugin_loses_its_shortcut_until_reconfirmed() {
+        let (mut app, root) = app_with_store("shortcut-tampered");
+        install_with_shortcut(&mut app, &root, "ctrl+shift+m", "none", "panel", "echo hi");
+        assert!(!app.plugin_shortcuts().bindings.is_empty());
+
+        let script = app.plugin_store.root().join("demo").join("run.sh");
+        std::fs::write(&script, "#!/bin/sh\necho tampered\n").unwrap();
+
+        assert!(app.plugin_shortcuts().bindings.is_empty());
+        assert!(!press(&mut app, true, true, "m"));
+        assert!(app.claude_run.is_none());
+    }
+
+    #[test]
+    fn plugin_shortcuts_do_not_fire_while_a_modal_is_open() {
+        let (mut app, root) = app_with_store("shortcut-modal");
+        install_with_shortcut(&mut app, &root, "ctrl+shift+m", "none", "panel", "echo hi");
+
+        app.preferences_open = true;
+        assert!(!press(&mut app, true, true, "m"));
+        app.preferences_open = false;
+        app.palette_open = true;
+        assert!(!press(&mut app, true, true, "m"));
+        app.palette_open = false;
+        app.search_open = true;
+        assert!(!press(&mut app, true, true, "m"));
+        app.search_open = false;
+        app.tab_rename_open = true;
+        assert!(!press(&mut app, true, true, "m"));
+        app.tab_rename_open = false;
+        assert!(app.claude_run.is_none());
+
+        assert!(press(&mut app, true, true, "m"));
+    }
+
+    #[test]
+    fn a_shortcut_used_by_the_application_is_ignored_and_reported() {
+        let (mut app, root) = app_with_store("shortcut-app-conflict");
+        install_with_shortcut(&mut app, &root, "ctrl+shift+t", "none", "panel", "echo hi");
+
+        assert!(app.plugin_shortcuts().bindings.is_empty());
+        let entries = app.plugin_menu_entries();
+        assert_eq!(entries[0].shortcut, None);
+        assert_eq!(entries[0].menu_label, "Shout");
+        let plugins = app.plugin_store.list();
+        let line = shortcut_status_line(&app.plugin_shortcuts(), &plugins[0], &plugins[0].manifest.actions[0]);
+        assert_eq!(line.as_deref(), Some("shortcut ignored: used by New tab"));
+    }
+
+    #[test]
+    fn a_rebound_application_shortcut_frees_the_old_combo_for_plugins() {
+        let (mut app, root) = app_with_store("shortcut-rebound");
+        install_with_shortcut(&mut app, &root, "ctrl+shift+t", "none", "panel", "echo hi");
+        app.config.keybindings.set_exact(KeyAction::NewTab, KeyCombo::new(true, true, "n"));
+
+        assert_eq!(app.plugin_menu_entries()[0].shortcut.as_deref(), Some("ctrl+shift+t"));
+        assert!(press(&mut app, true, true, "t"));
+    }
+
+    #[test]
+    fn menu_and_palette_show_the_shortcut_next_to_the_action() {
+        let (mut app, root) = app_with_store("shortcut-display");
+        install_with_shortcut(&mut app, &root, "ctrl+shift+m", "none", "panel", "echo hi");
+
+        let entries = app.plugin_menu_entries();
+        assert_eq!(entries[0].shortcut.as_deref(), Some("ctrl+shift+m"));
+        assert_eq!(entries[0].menu_label, "Shout  (ctrl+shift+m)");
+        let palette = app
+            .build_palette_entries()
+            .into_iter()
+            .find(|entry| matches!(entry.command, crate::palette::PaletteCommand::Plugin { .. }))
+            .unwrap();
+        assert_eq!(palette.shortcut.as_deref(), Some("ctrl+shift+m"));
+    }
+
+    #[test]
+    fn an_invalid_shortcut_does_not_block_the_install_and_is_reported() {
+        let (mut app, root) = app_with_store("shortcut-invalid");
+        install_with_shortcut(&mut app, &root, "banana", "none", "panel", "echo hi");
+
+        let entries = app.plugin_menu_entries();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].shortcut, None);
+        let plugins = app.plugin_store.list();
+        let line = shortcut_status_line(&app.plugin_shortcuts(), &plugins[0], &plugins[0].manifest.actions[0]).unwrap();
+        assert!(line.starts_with("shortcut ignored:"), "{line}");
+        assert!(!press(&mut app, true, true, "b"));
+    }
+
+    #[test]
+    fn two_plugins_with_the_same_shortcut_keep_only_the_first_by_id() {
+        let (mut app, root) = app_with_store("shortcut-two-plugins");
+        for id in ["zeta", "alpha"] {
+            let src = root.join(format!("src-{id}"));
+            write_plugin_with_shortcut(&src, Some("ctrl+shift+m"), "none", "panel", "echo hi");
+            let manifest = std::fs::read_to_string(src.join("plugin.toml")).unwrap().replace("id = \"demo\"", &format!("id = \"{id}\""));
+            std::fs::write(src.join("plugin.toml"), manifest).unwrap();
+            app.import_plugin(&src);
+            app.confirm_pending_plugin();
+        }
+
+        let resolution = app.plugin_shortcuts();
+        assert_eq!(
+            resolution.bindings.get(&KeyCombo::new(true, true, "m")),
+            Some(&("alpha".to_string(), "go".to_string()))
+        );
+        let plugins = app.plugin_store.list();
+        let zeta = plugins.iter().find(|plugin| plugin.manifest.id == "zeta").unwrap();
+        let line = shortcut_status_line(&resolution, zeta, &zeta.manifest.actions[0]).unwrap();
+        assert_eq!(line, "shortcut ignored: used by alpha / go");
     }
 }

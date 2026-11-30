@@ -10,6 +10,7 @@ mod layout;
 mod pane_arrange;
 mod pane_titles;
 mod palette;
+mod plugin_shortcuts;
 mod plugins;
 mod saved_layouts;
 mod session;

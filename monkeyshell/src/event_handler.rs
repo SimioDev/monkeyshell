@@ -629,15 +629,18 @@ impl ApplicationHandler for App {
                 let Some(pane_id) = self.tabs.get(self.active_tab).map(|tab| tab.focused) else {
                     return;
                 };
-                let Some(pane) = self.panes.get_mut(&pane_id) else {
-                    return;
-                };
                 if let Some(combo) = key_combo_from_event(self.modifiers, &event.logical_key)
                     && let Some(action) = self.config.keybindings.action_for(&combo)
                 {
                     self.perform_key_action(event_loop, action);
                     return;
                 }
+                if self.handle_plugin_shortcut(&event.logical_key) {
+                    return;
+                }
+                let Some(pane) = self.panes.get_mut(&pane_id) else {
+                    return;
+                };
                 if self.modifiers.alt_key()
                     && !self.modifiers.control_key()
                     && !self.modifiers.shift_key()

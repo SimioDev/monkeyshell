@@ -115,14 +115,32 @@ pub(crate) struct ContextMenu {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct PluginEntry {
     pub(crate) label: String,
+    pub(crate) shortcut: Option<String>,
+    pub(crate) menu_label: String,
     pub(crate) plugin_id: String,
     pub(crate) action_id: String,
+}
+
+impl PluginEntry {
+    pub(crate) fn new(label: String, shortcut: Option<String>, plugin_id: String, action_id: String) -> PluginEntry {
+        let menu_label = match &shortcut {
+            Some(shortcut) => format!("{label}  ({shortcut})"),
+            None => label.clone(),
+        };
+        PluginEntry {
+            label,
+            shortcut,
+            menu_label,
+            plugin_id,
+            action_id,
+        }
+    }
 }
 
 impl ContextMenu {
     pub(crate) fn label_of(&self, action: MenuAction) -> &str {
         match action {
-            MenuAction::PluginAction(index) => self.plugin_entries.get(index).map_or("Plugin", |entry| entry.label.as_str()),
+            MenuAction::PluginAction(index) => self.plugin_entries.get(index).map_or("Plugin", |entry| entry.menu_label.as_str()),
             other => other.label(),
         }
     }
@@ -362,11 +380,16 @@ mod context_menu_tests {
     }
 
     fn entry(label: &str) -> PluginEntry {
-        PluginEntry {
-            label: label.to_string(),
-            plugin_id: "demo".to_string(),
-            action_id: "go".to_string(),
-        }
+        PluginEntry::new(label.to_string(), None, "demo".to_string(), "go".to_string())
+    }
+
+    #[test]
+    fn a_plugin_entry_with_a_shortcut_shows_it_in_the_menu_label() {
+        let mut menu = build_context_menu(10.0, 10.0, false, 8.0, 16.0, 800.0, 600.0);
+        let with_shortcut = PluginEntry::new("Shout".into(), Some("ctrl+shift+m".into()), "demo".into(), "go".into());
+        attach_plugin_actions(&mut menu, vec![with_shortcut, entry("Plain")], 10.0, 10.0, 8.0, 16.0, 800.0, 600.0);
+        assert_eq!(menu.label_of(MenuAction::PluginAction(0)), "Shout  (ctrl+shift+m)");
+        assert_eq!(menu.label_of(MenuAction::PluginAction(1)), "Plain");
     }
 
     #[test]
