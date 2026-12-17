@@ -185,6 +185,7 @@ pub(crate) struct App {
     pub(crate) claude_text: String,
     pub(crate) claude_status: Option<ClaudeStatus>,
     pub(crate) claude_open: bool,
+    pub(crate) branch_cache: crate::branch_cache::BranchCache,
     pub(crate) changes_open: bool,
     pub(crate) changes_dirty: bool,
     pub(crate) changes: crate::git_changes::ChangesState,
@@ -207,6 +208,8 @@ pub(crate) struct App {
     pub(crate) touch_pinch_accumulator: f64,
     pub(crate) touch_device_id: Option<winit::event::DeviceId>,
 }
+
+type TitleRenderData = (PixelRect, String, Option<String>, bool, Option<AgentStatus>);
 
 impl App {
     pub(crate) fn new(config: Config, config_path: PathBuf) -> App {
@@ -306,6 +309,7 @@ impl App {
             claude_text: String::new(),
             claude_status: None,
             claude_open: false,
+            branch_cache: crate::branch_cache::BranchCache::default(),
             changes_open: false,
             changes_dirty: false,
             changes: crate::git_changes::ChangesState::default(),
@@ -1029,6 +1033,7 @@ impl App {
                                 });
                                 ui.checkbox(&mut features.clickable_urls, "Clickable URLs (Ctrl+click)");
                                 ui.checkbox(&mut features.pane_titlebar, "Title bar on every pane");
+                                ui.checkbox(&mut features.pane_branch, "Git branch in the pane title");
                                 ui.add_space(8.0);
                                 ui.separator();
                                 ui.checkbox(&mut features.control_socket, "Control socket");
@@ -3233,7 +3238,9 @@ impl App {
         let selection_background = self.config.colors.selection_background;
         let clickable_urls_enabled = self.config.features.clickable_urls;
         let mut panel_cells: Vec<PanelRenderData> = Vec::with_capacity(pane_ids.len());
-        let mut title_data: Vec<(PixelRect, String, bool, Option<AgentStatus>)> = Vec::new();
+        let mut title_data: Vec<TitleRenderData> = Vec::new();
+        let pane_branch_enabled = self.config.features.pane_branch;
+        let branch_now = Instant::now();
         for pane_id in &pane_ids {
             let Some(rect) = rects.get(pane_id).copied() else {
                 continue;
@@ -3312,6 +3319,12 @@ impl App {
                 title_data.push((
                     PixelRect { x: rect.x, y: rect.y, width: rect.width, height: title_height.min(rect.height) },
                     pane_titles::pane_title_text(pane),
+                    pane_titles::pane_branch_text(
+                        &mut self.branch_cache,
+                        pane_branch_enabled,
+                        pane.vt.cwd(),
+                        branch_now,
+                    ),
                     focused,
                     agent_status,
                 ));
@@ -3408,12 +3421,13 @@ impl App {
 
         let title_views: Vec<monkeyshell_renderer::PaneTitleView<'_>> = title_data
             .iter()
-            .map(|(rect, text, focused, status)| monkeyshell_renderer::PaneTitleView {
+            .map(|(rect, text, branch, focused, status)| monkeyshell_renderer::PaneTitleView {
                 x: rect.x,
                 y: rect.y,
                 width: rect.width,
                 height: rect.height,
                 text: text.as_str(),
+                branch: branch.as_deref(),
                 focused: *focused,
                 status: *status,
             })

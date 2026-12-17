@@ -328,6 +328,8 @@ pub struct Features {
     #[serde(default = "default_true")]
     pub pane_titlebar: bool,
     #[serde(default = "default_true")]
+    pub pane_branch: bool,
+    #[serde(default = "default_true")]
     pub long_command_notifications: bool,
     #[serde(default = "default_long_command_seconds", deserialize_with = "deserialize_long_command_seconds")]
     pub long_command_seconds: u32,
@@ -378,6 +380,7 @@ impl Default for Features {
             clickable_urls: true,
             control_socket: true,
             pane_titlebar: true,
+            pane_branch: true,
             long_command_notifications: true,
             long_command_seconds: DEFAULT_LONG_COMMAND_SECONDS,
         }
@@ -781,6 +784,7 @@ mod features_tests {
         assert!(features.clickable_urls);
         assert!(features.control_socket);
         assert!(features.pane_titlebar);
+        assert!(features.pane_branch);
     }
 
     #[test]
@@ -831,6 +835,7 @@ mod features_tests {
         assert!(cfg.features.clickable_urls);
         assert!(cfg.features.control_socket);
         assert!(cfg.features.pane_titlebar);
+        assert!(cfg.features.pane_branch);
 
         std::fs::remove_dir_all(&dir).ok();
     }
@@ -843,6 +848,14 @@ mod features_tests {
         let loaded = Config::load_or_default(&path).features;
         std::fs::remove_dir_all(&dir).ok();
         loaded
+    }
+
+    #[test]
+    fn pane_branch_defaults_to_on_and_can_be_switched_off_in_the_file() {
+        assert!(load_features("branch-default", "bell_flash = false").pane_branch);
+        let off = load_features("branch-off", "pane_branch = false\nbell_flash = false");
+        assert!(!off.pane_branch);
+        assert!(!off.bell_flash);
     }
 
     #[test]
@@ -897,6 +910,7 @@ mod features_tests {
         config.features.control_socket = false;
         config.features.agent_notifications = false;
         config.features.pane_titlebar = false;
+        config.features.pane_branch = false;
         config.save(&path).expect("save should succeed");
 
         let loaded = Config::load_or_default(&path);
@@ -904,6 +918,7 @@ mod features_tests {
         assert!(!loaded.features.control_socket);
         assert!(!loaded.features.agent_notifications);
         assert!(!loaded.features.pane_titlebar);
+        assert!(!loaded.features.pane_branch);
         assert!(loaded.features.bell_flash);
 
         std::fs::remove_dir_all(&dir).ok();

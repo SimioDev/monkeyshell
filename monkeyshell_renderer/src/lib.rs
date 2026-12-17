@@ -87,6 +87,7 @@ pub struct PaneTitleView<'a> {
     pub width: f32,
     pub height: f32,
     pub text: &'a str,
+    pub branch: Option<&'a str>,
     pub focused: bool,
     pub status: Option<monkeyshell_vt::AgentStatus>,
 }

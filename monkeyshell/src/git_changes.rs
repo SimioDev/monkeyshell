@@ -378,6 +378,50 @@ fn run_git(dir: &Path, args: &[&str], timeout: Duration, max_bytes: usize) -> Re
     Ok(GitOutput { stdout, stdout_truncated, stderr, success })
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PaneBranch {
+    pub(crate) name: String,
+    pub(crate) agent_worktree: bool,
+}
+
+const BRANCH_TIMEOUT: Duration = Duration::from_secs(2);
+const BRANCH_MAX_BYTES: usize = 4096;
+
+pub(crate) fn is_agent_worktree_path(root: &Path) -> bool {
+    let components: Vec<_> = root.components().collect();
+    components.windows(2).any(|pair| {
+        matches!((pair[0], pair[1]), (Component::Normal(a), Component::Normal(b))
+            if a == ".monkeyshell" && b == "agent-worktrees")
+    })
+}
+
+pub(crate) fn read_pane_branch(dir: &Path) -> Option<PaneBranch> {
+    if !dir.is_dir() {
+        return None;
+    }
+    let top = run_git(dir, &["rev-parse", "--show-toplevel"], BRANCH_TIMEOUT, BRANCH_MAX_BYTES).ok()?;
+    if !top.success {
+        return None;
+    }
+    let root = String::from_utf8_lossy(&top.stdout).trim_end_matches(['\n', '\r']).to_string();
+    if root.is_empty() {
+        return None;
+    }
+    let symbolic = run_git(dir, &["symbolic-ref", "--short", "-q", "HEAD"], BRANCH_TIMEOUT, BRANCH_MAX_BYTES).ok()?;
+    let mut name = if symbolic.success { first_line(&String::from_utf8_lossy(&symbolic.stdout)) } else { String::new() };
+    if name.is_empty() {
+        let short = run_git(dir, &["rev-parse", "--short", "HEAD"], BRANCH_TIMEOUT, BRANCH_MAX_BYTES).ok()?;
+        if !short.success {
+            return None;
+        }
+        name = first_line(&String::from_utf8_lossy(&short.stdout));
+    }
+    if name.is_empty() {
+        return None;
+    }
+    Some(PaneBranch { name, agent_worktree: is_agent_worktree_path(Path::new(&root)) })
+}
+
 fn first_line(text: &str) -> String {
     text.lines().next().unwrap_or("").trim().to_string()
 }
@@ -1141,5 +1185,76 @@ mod tests {
         state.refresh(None);
         state.refresh(None);
         assert_eq!(state.restore_path.as_deref(), Some("kept.txt"));
+    }
+
+    #[test]
+    fn the_pane_branch_is_the_checked_out_branch() {
+        if !git_available() {
+            return;
+        }
+        let dir = init_repo("pane-branch");
+        std::fs::write(dir.join("f.txt"), "x\n").unwrap();
+        git(&dir, &["add", "."]);
+        git(&dir, &["commit", "-q", "-m", "init"]);
+        git(&dir, &["checkout", "-q", "-b", "feature/x"]);
+        let sub = dir.join("sub");
+        std::fs::create_dir_all(&sub).unwrap();
+        assert_eq!(read_pane_branch(&sub), Some(PaneBranch { name: "feature/x".to_string(), agent_worktree: false }));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_detached_head_shows_the_short_hash_and_an_unborn_branch_its_name() {
+        if !git_available() {
+            return;
+        }
+        let dir = init_repo("pane-detached");
+        assert_eq!(read_pane_branch(&dir).map(|b| b.name), Some("main".to_string()));
+        std::fs::write(dir.join("f.txt"), "x\n").unwrap();
+        git(&dir, &["add", "."]);
+        git(&dir, &["commit", "-q", "-m", "init"]);
+        git(&dir, &["checkout", "-q", "--detach"]);
+        let branch = read_pane_branch(&dir).unwrap();
+        assert!(branch.name.len() >= 4 && branch.name.chars().all(|c| c.is_ascii_hexdigit()), "{branch:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn no_repo_missing_dir_or_broken_repo_yield_nothing_without_panicking() {
+        if !git_available() {
+            return;
+        }
+        let plain = unique_dir("pane-norepo");
+        assert_eq!(read_pane_branch(&plain), None);
+        assert_eq!(read_pane_branch(&std::env::temp_dir().join("monkeyshell-missing-branch-dir")), None);
+        let broken = init_repo("pane-broken");
+        std::fs::write(broken.join(".git/HEAD"), b"garbage").unwrap();
+        assert_eq!(read_pane_branch(&broken), None);
+        let _ = std::fs::remove_dir_all(&plain);
+        let _ = std::fs::remove_dir_all(&broken);
+    }
+
+    #[test]
+    fn agent_worktrees_are_recognised_by_their_location() {
+        assert!(is_agent_worktree_path(Path::new("/r/.monkeyshell/agent-worktrees/fix-bug")));
+        assert!(!is_agent_worktree_path(Path::new("/r/.monkeyshell/other")));
+        assert!(!is_agent_worktree_path(Path::new("/r/agent-worktrees")));
+    }
+
+    #[test]
+    fn the_pane_branch_query_ignores_repo_configured_commands() {
+        if !git_available() {
+            return;
+        }
+        use std::os::unix::fs::PermissionsExt;
+        let dir = init_repo("pane-hostile");
+        let marker = dir.join("MARKER_RAN");
+        let hook = dir.join("hook.sh");
+        std::fs::write(&hook, format!("#!/bin/sh\ntouch '{}'\nexit 0\n", marker.display())).unwrap();
+        std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+        git(&dir, &["config", "core.fsmonitor", hook.to_str().unwrap()]);
+        assert!(read_pane_branch(&dir).is_some());
+        assert!(!marker.exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

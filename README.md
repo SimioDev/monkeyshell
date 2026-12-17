@@ -17,6 +17,7 @@ GPU-accelerated terminal emulator for Linux/GNOME/Wayland, built in Rust on top 
 - Ask Claude: send the selection, the last finished command block or the visible screen to the `claude` CLI and read the answer in a panel, without leaving the terminal. Nothing is sent until you ask. The panel header shows model, time, tokens, cost and context use; set `[claude] model = "haiku"` (or pick it in Preferences) to choose the model, and `show_usage = false` to hide the header details. The CLI runs without tools or MCP servers, so terminal text cannot make it execute anything.
 - Prompt jumping and last-output actions built on OSC 133: scroll to the previous or next prompt, copy or select the output of the last finished command without its prompt.
 - Desktop notification when a long command finishes while the window or pane is not in front (`long_command_notifications`, `long_command_seconds`, default 15 s, 3 to 3600), with the command, exit status and duration. Needs the shell integration and `notify-send`.
+- Git branch at the end of each pane title (`pane_branch`, on by default; detached HEAD shows the short hash, agent worktrees are marked). It is read with a hardened read-only `git` call in a background thread and cached for a few seconds, so drawing never waits for git. When the title is too long the branch is kept and the shell title is shortened first.
 
 ## Why MonkeyShell
 

@@ -35,6 +35,19 @@ pub(crate) fn pane_title_text(pane: &Pane) -> String {
     }
 }
 
+pub(crate) fn pane_branch_text(
+    cache: &mut crate::branch_cache::BranchCache,
+    enabled: bool,
+    cwd: Option<&str>,
+    now: std::time::Instant,
+) -> Option<String> {
+    if !enabled {
+        return None;
+    }
+    let cwd = cwd.filter(|cwd| !cwd.is_empty())?;
+    cache.lookup(std::path::Path::new(cwd), now).map(|branch| crate::branch_cache::branch_label(&branch))
+}
+
 pub(crate) const TITLE_DOUBLE_CLICK_MS: u128 = 400;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -403,5 +416,23 @@ mod tests {
         app.commit_tab_rename();
         assert_eq!(app.tabs[0].name, "tab-name");
         assert_eq!(app.panes[&pane].custom_title, None);
+    }
+
+    #[test]
+    fn the_branch_text_needs_the_option_on_and_a_known_directory() {
+        use crate::branch_cache::BranchCache;
+        use crate::git_changes::PaneBranch;
+        let mut cache = BranchCache::with_loader(|_| Some(PaneBranch { name: "main".to_string(), agent_worktree: false }));
+        let now = std::time::Instant::now();
+        assert_eq!(pane_branch_text(&mut cache, false, Some("/r"), now), None);
+        assert_eq!(pane_branch_text(&mut cache, true, None, now), None);
+        assert_eq!(pane_branch_text(&mut cache, true, Some(""), now), None);
+        assert_eq!(pane_branch_text(&mut cache, true, Some("/r"), now), None);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while pane_branch_text(&mut cache, true, Some("/r"), now).is_none() && std::time::Instant::now() < deadline {
+            cache.poll(now);
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        assert_eq!(pane_branch_text(&mut cache, true, Some("/r"), now).as_deref(), Some("main"));
     }
 }

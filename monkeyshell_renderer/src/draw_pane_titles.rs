@@ -24,6 +24,30 @@ pub(crate) fn fit_title(text: &str, max_chars: usize) -> String {
     }
 }
 
+const BRANCH_MARKER: char = '\u{2387}';
+const BRANCH_MARKER_FALLBACK: char = '@';
+const BRANCH_SEPARATOR: &str = "  ";
+const MIN_TITLE_CHARS_WITH_BRANCH: usize = 3;
+
+pub(crate) fn compose_title(text: &str, branch: Option<&str>, marker: char, max_chars: usize) -> String {
+    let Some(branch) = branch.filter(|branch| !branch.is_empty()) else {
+        return fit_title(text, max_chars);
+    };
+    let tag = format!("{marker} {branch}");
+    let tag_len = tag.chars().count();
+    let sep_len = BRANCH_SEPARATOR.chars().count();
+    let text_len = text.chars().count();
+    if text_len + sep_len + tag_len <= max_chars {
+        return format!("{text}{BRANCH_SEPARATOR}{tag}");
+    }
+    let tag_budget = tag_len.min(max_chars * 3 / 5);
+    let title_budget = max_chars.saturating_sub(tag_budget + sep_len);
+    if title_budget < MIN_TITLE_CHARS_WITH_BRANCH || text.is_empty() {
+        return fit_title(&tag, max_chars);
+    }
+    format!("{}{}{}", fit_title(text, title_budget), BRANCH_SEPARATOR, fit_title(&tag, tag_budget))
+}
+
 impl<'window> Renderer<'window> {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn build_pane_titles_render(
@@ -48,6 +72,23 @@ impl<'window> Renderer<'window> {
         let mut glyphs = Vec::new();
         let close_width = pane_title_close_width(cell_width);
         let text_padding = cell_width * 0.75;
+        let marker = if titles.iter().any(|title| title.branch.is_some())
+            && Self::glyph_id_for_char(
+                glyph_cache,
+                BRANCH_MARKER,
+                font_system,
+                swash_cache,
+                metrics,
+                attrs,
+                f32::MAX,
+                f32::MAX,
+            )
+            .is_some()
+        {
+            BRANCH_MARKER
+        } else {
+            BRANCH_MARKER_FALLBACK
+        };
 
         for title in titles {
             if title.width <= 0.0 || title.height <= 0.0 {
@@ -90,7 +131,8 @@ impl<'window> Renderer<'window> {
             let dot = (title.height * 0.4).max(4.0);
             let dot_extent = if status.is_some() { dot + cell_width * 0.5 } else { 0.0 };
             let free = (title.width - text_padding * 2.0 - close_width).max(0.0);
-            let fitted = fit_title(title.text, ((free - dot_extent).max(0.0) / cell_width).floor() as usize);
+            let fitted =
+                compose_title(title.text, title.branch, marker, ((free - dot_extent).max(0.0) / cell_width).floor() as usize);
             let group_width = dot_extent + fitted.chars().count() as f32 * cell_width;
             let group_x = title.x + text_padding + ((free - group_width) / 2.0).max(0.0);
             if let Some(status) = status {
@@ -177,7 +219,7 @@ mod tests {
     }
 
     fn title(text: &str, focused: bool, width: f32) -> PaneTitleView<'_> {
-        PaneTitleView { x: 0.0, y: 40.0, width, height: 26.0, text, focused, status: None }
+        PaneTitleView { x: 0.0, y: 40.0, width, height: 26.0, text, branch: None, focused, status: None }
     }
 
     #[test]
@@ -269,6 +311,70 @@ mod tests {
         let last = glyphs.iter().rfind(|glyph| glyph.left < close_left).unwrap();
         let group_middle = (dot_x + last.left + last.width) / 2.0;
         assert!((group_middle - close_left / 2.0).abs() < 8.0, "{group_middle} vs {}", close_left / 2.0);
+    }
+
+    #[test]
+    fn compose_title_without_a_branch_is_plain_fit_title() {
+        assert_eq!(compose_title("zsh", None, '@', 10), "zsh");
+        assert_eq!(compose_title("zsh", Some(""), '@', 10), "zsh");
+        assert_eq!(compose_title("abcdefghij", None, '@', 6), "abcde…");
+    }
+
+    #[test]
+    fn compose_title_appends_the_branch_after_the_title_when_everything_fits() {
+        assert_eq!(compose_title("zsh", Some("main"), '@', 40), "zsh  @ main");
+    }
+
+    #[test]
+    fn the_branch_survives_truncation_better_than_the_shell_title() {
+        let out = compose_title("user@host: ~/projects/some/very/long/path", Some("main"), '@', 24);
+        assert!(out.chars().count() <= 24, "{out}");
+        assert!(out.ends_with("@ main"), "{out}");
+        assert!(out.contains('…'), "{out}");
+    }
+
+    #[test]
+    fn a_very_long_branch_is_capped_to_three_fifths_and_keeps_part_of_the_title() {
+        let branch = "feature/".to_string() + &"x".repeat(80);
+        let out = compose_title("deploy", Some(&branch), '@', 30);
+        assert!(out.chars().count() <= 30, "{out}");
+        assert!(out.starts_with("dep") || out.starts_with("de…") || out.starts_with("deploy"), "{out}");
+        assert!(out.contains("@ feature"), "{out}");
+    }
+
+    #[test]
+    fn when_there_is_no_room_for_the_title_only_the_branch_is_shown() {
+        let out = compose_title("shell", Some("main"), '@', 8);
+        assert_eq!(out, "@ main");
+        assert_eq!(compose_title("shell", Some("main"), '@', 4), "@ m…");
+        assert_eq!(compose_title("shell", Some("main"), '@', 0), "");
+    }
+
+    #[test]
+    fn compose_title_never_exceeds_the_budget_for_any_width() {
+        for max in 0..60 {
+            for branch in [None, Some("main"), Some("a-very-long-branch-name-here")] {
+                let out = compose_title("some shell title here", branch, '@', max);
+                assert!(out.chars().count() <= max, "{max}: {out}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_branch_draws_extra_glyphs_and_never_reaches_the_close_button() {
+        let plain = title("zsh", false, 400.0);
+        let with_branch = PaneTitleView { branch: Some("main"), ..title("zsh", false, 400.0) };
+        let (_, plain_glyphs) = render(&[plain]);
+        let (_, branch_glyphs) = render(&[with_branch]);
+        assert!(branch_glyphs.len() > plain_glyphs.len());
+        let close_left = 400.0 - pane_title_close_width(10.0);
+        let long = "y".repeat(120);
+        let crowded = PaneTitleView { branch: Some("release-branch"), ..title(&long, false, 220.0) };
+        let (_, glyphs) = render(&[crowded]);
+        let close_left_narrow = 220.0 - pane_title_close_width(10.0);
+        let rightmost = glyphs.iter().filter(|g| g.left < close_left_narrow).map(|g| g.left + g.width).fold(0.0f32, f32::max);
+        assert!(rightmost <= close_left_narrow + 1.0, "{rightmost}");
+        assert!(close_left > 0.0);
     }
 
     #[test]

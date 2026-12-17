@@ -777,6 +777,7 @@ impl ApplicationHandler for App {
         let pending_close_dirty = std::mem::take(&mut self.pending_close_dirty);
         let changes_polled = self.poll_changes();
         let changes_dirty = std::mem::take(&mut self.changes_dirty) || changes_polled;
+        let branch_polled = self.branch_cache.poll(Instant::now());
         let claude_polled = self.poll_claude();
         let claude_dirty = std::mem::take(&mut self.claude_dirty) || claude_polled;
         let layout_dirty = std::mem::take(&mut self.layout_dirty);
@@ -796,6 +797,7 @@ impl ApplicationHandler for App {
             || pending_close_dirty
             || claude_dirty
             || changes_dirty
+            || branch_polled
             || layout_dirty
             || bell_flash_pending)
             && let Some(window) = self.window.as_ref()
