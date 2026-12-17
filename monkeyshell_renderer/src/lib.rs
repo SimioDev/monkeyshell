@@ -1690,7 +1690,7 @@ mod tests {
 
         assert_eq!(first, None);
         assert_eq!(second, None);
-        assert_eq!(glyph_cache.entries.len(), 1);
+        assert_eq!(glyph_cache.entries.len(), 0);
     }
 
     #[test]

@@ -24,19 +24,18 @@ export const CONFIG: CfgSection[] = [
       { k: 'selection_background', type: 'hex', def: 'unset' },
       { k: 'divider_color', type: 'hex', def: '"#3a3a3a"' },
       { k: 'focus_border_color', type: 'hex', def: '"#5e9eff"' },
-      { k: 'palette', type: 'list of 16 hex', def: 'built-in palette', next: true },
-      { k: 'bold_is_bright', type: 'bool', def: 'false', next: true },
-      { k: 'allow_bold', type: 'bool', def: 'true', next: true },
-      { k: 'inactive_pane_dim', type: 'float', def: '0.0', next: true },
-      { k: 'title_active_color', type: 'hex', def: 'unset', next: true },
-      { k: 'title_inactive_color', type: 'hex', def: 'unset', next: true },
-      { k: 'title_broadcast_color', type: 'hex', def: 'unset', next: true },
+      { k: 'palette', type: 'list of 16 hex', def: 'built-in palette' },
+      { k: 'bold_is_bright', type: 'bool', def: 'false' },
+      { k: 'allow_bold', type: 'bool', def: 'true' },
+      { k: 'inactive_pane_dim', type: 'float', def: '0.0' },
+      { k: 'title_active_color', type: 'hex', def: 'unset' },
+      { k: 'title_inactive_color', type: 'hex', def: 'unset' },
+      { k: 'title_broadcast_color', type: 'hex', def: 'unset' },
     ],
   },
   {
     id: 'cursor',
     head: '[cursor]',
-    next: true,
     rows: [
       { k: 'shape', type: 'string', def: '"block"' },
       { k: 'blink', type: 'bool', def: 'false' },
@@ -48,7 +47,6 @@ export const CONFIG: CfgSection[] = [
   {
     id: 'terminal',
     head: '[terminal]',
-    next: true,
     rows: [
       { k: 'shell', type: 'string', def: '""' },
       { k: 'login_shell', type: 'bool', def: 'false' },
@@ -76,20 +74,19 @@ export const CONFIG: CfgSection[] = [
       { k: 'clickable_urls', type: 'bool', def: 'true' },
       { k: 'control_socket', type: 'bool', def: 'true' },
       { k: 'pane_titlebar', type: 'bool', def: 'true' },
-      { k: 'pane_branch', type: 'bool', def: 'true', next: true },
-      { k: 'long_command_notifications', type: 'bool', def: 'true', next: true },
-      { k: 'long_command_seconds', type: 'integer', def: '15', next: true },
+      { k: 'pane_branch', type: 'bool', def: 'true' },
+      { k: 'long_command_notifications', type: 'bool', def: 'true' },
+      { k: 'long_command_seconds', type: 'integer', def: '15' },
     ],
   },
   {
     id: 'claude',
     head: '[claude]',
-    next: true,
     rows: [
       { k: 'model', type: 'string', def: 'unset' },
       { k: 'show_usage', type: 'bool', def: 'true' },
-      { k: 'enabled', type: 'bool', def: 'false', next: true },
-      { k: 'reply_language', type: 'string', def: 'unset', next: true },
+      { k: 'enabled', type: 'bool', def: 'false' },
+      { k: 'reply_language', type: 'string', def: 'unset' },
     ],
   },
 ];
@@ -123,12 +120,12 @@ export const BINDABLE: KeyRow[] = [
   { id: 'open_palette', configKey: 'open_palette', combos: [[C, S, 'Space']] },
   { id: 'open_preferences', configKey: 'open_preferences', combos: [[C, S, 'P']] },
   { id: 'ask_claude', configKey: 'ask_claude', combos: [[C, S, 'Y']] },
-  { id: 'show_changes', configKey: 'show_changes', combos: [[C, S, 'J']], next: true },
-  { id: 'show_agents', configKey: 'show_agents', combos: [[C, S, 'D']], next: true },
-  { id: 'prev_prompt', configKey: 'prev_prompt', combos: [[C, S, 'Z']], next: true },
-  { id: 'next_prompt', configKey: 'next_prompt', combos: [[C, S, 'N']], next: true },
-  { id: 'copy_last_output', configKey: 'copy_last_output', combos: [[C, S, 'L']], next: true },
-  { id: 'select_last_output', configKey: 'select_last_output', combos: [[C, S, 'S']], next: true },
+  { id: 'show_changes', configKey: 'show_changes', combos: [[C, S, 'J']] },
+  { id: 'show_agents', configKey: 'show_agents', combos: [[C, S, 'D']] },
+  { id: 'prev_prompt', configKey: 'prev_prompt', combos: [[C, S, 'Z']] },
+  { id: 'next_prompt', configKey: 'next_prompt', combos: [[C, S, 'N']] },
+  { id: 'copy_last_output', configKey: 'copy_last_output', combos: [[C, S, 'L']] },
+  { id: 'select_last_output', configKey: 'select_last_output', combos: [[C, S, 'S']] },
 ];
 
 export const FIXED: KeyRow[] = [
@@ -140,7 +137,7 @@ export const FIXED: KeyRow[] = [
   { id: 'scroll_ends', combos: [[S, 'Home'], [S, 'End']] },
   { id: 'wheel_zoom', combos: [[C, 'Wheel']] },
   { id: 'open_url', combos: [[C, 'Click']] },
-  { id: 'plugin', combos: [[C, S, 'letter / digit / F1-F12 …']], next: true },
+  { id: 'plugin', combos: [[C, S, 'letter / digit / F1-F12 …']] },
 ];
 
 export const CODE: Record<string, { lang: string; title: string; code: string }> = {

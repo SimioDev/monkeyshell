@@ -10,7 +10,7 @@ const d = useDocs(lang);
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const home = localePath(lang, base);
 const repo = 'https://github.com/SimioDev/monkeyshell';
-const tag = `<span class="nr">${d.t('ui.nextRelease')}</span>`;
+const tag = '';
 const fill = (s: string) => s.replaceAll('{docs}', `${home}docs/`).replaceAll('{repo}', repo).replaceAll('{next}', tag);
 const copyLabel = d.t('ui.copyLink');
 const keyLabels = d.pick<Record<string, string>>('keys.labels');

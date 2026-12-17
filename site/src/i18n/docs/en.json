@@ -33,7 +33,7 @@
     "eyebrow": "Documentation",
     "h1": "Everything you can configure, bind and extend.",
     "lede": "Reference pages written against the source code, not the marketing. If a page and the code ever disagree, the code is right and the page is a bug: please open an issue.",
-    "versionLine": "Written for v0.3.0 and main. Features that are only in main carry a \"Next release\" tag.",
+    "versionLine": "Written for v0.4.0.",
     "open": "Read the guide",
     "changelogCard": "Every release, newest first, with its own page, a feed you can subscribe to and links to the downloads."
   },
@@ -69,7 +69,7 @@
             {
               "t": "note",
               "kind": "info",
-              "html": "Keys below tagged {next} are in the main branch only. v0.3.0 ignores them: unknown keys never cause an error."
+              "html": "Keys introduced in v0.4.0 are ignored by v0.3.0 and earlier: unknown keys never cause an error."
             }
           ]
         },
@@ -105,7 +105,6 @@
         {
           "id": "cursor",
           "h": "[cursor]",
-          "next": true,
           "blocks": [
             {
               "t": "p",
@@ -120,7 +119,6 @@
         {
           "id": "terminal",
           "h": "[terminal]",
-          "next": true,
           "blocks": [
             {
               "t": "p",
@@ -153,7 +151,6 @@
         {
           "id": "claude",
           "h": "[claude]",
-          "next": true,
           "blocks": [
             {
               "t": "p",
@@ -459,7 +456,6 @@
         {
           "id": "shortcuts",
           "h": "Shortcuts",
-          "next": true,
           "blocks": [
             {
               "t": "p",
@@ -712,7 +708,6 @@
         {
           "id": "flags",
           "h": "Safety flags and cost",
-          "next": true,
           "blocks": [
             {
               "t": "p",
@@ -769,7 +764,6 @@
         {
           "id": "model",
           "h": "Choosing the model",
-          "next": true,
           "blocks": [
             {
               "t": "p",
@@ -784,7 +778,6 @@
         {
           "id": "usage",
           "h": "The usage header",
-          "next": true,
           "blocks": [
             {
               "t": "p",

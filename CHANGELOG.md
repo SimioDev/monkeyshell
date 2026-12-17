@@ -2,7 +2,7 @@
 
 All notable changes to MonkeyShell are listed here. The project follows semantic versioning while it is below 1.0: minor versions may change behavior.
 
-## Unreleased
+## 0.4.0 - 2026-12-17
 
 - Changed: Ask Claude is now off by default and can be enabled in Preferences or with `[claude] enabled = true`. Configs that already have a `[claude]` table without `enabled` keep it on. When off, the menu entry, palette action and shortcut are gone; when on without the Claude CLI installed, the panel says so.
 - Added: `[claude] reply_language` (and a Preferences field) to force the language of the reply.

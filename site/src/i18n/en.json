@@ -33,7 +33,7 @@
     "lede": "MonkeyShell is a terminal emulator for Linux, drawn on wgpu. Split panes with title bars, a command palette, a git diff view, plugins and a Claude panel that sends nothing until you ask. One process, no GTK.",
     "build": "Builds in release mode, a few minutes.",
     "binary": "Prefer a binary?",
-    "download": "Download v0.3.0",
+    "download": "Download v0.4.0",
     "source": "View source",
     "copyLabel": "Copy install commands",
     "meta": [
@@ -326,7 +326,7 @@
     "lede": "MonkeyShell is below 1.0 and minor versions may change behavior. This list comes from the changelog and the design notes, not from a promise.",
     "items": [
       {
-        "small": "Next release",
+        "small": "Latest",
         "h": "v0.4.0",
         "p": "Plugin shortcuts, the git changes view, centered pane titles, and an Ask Claude panel that streams with model, tokens, cost and context in its header."
       },
@@ -415,7 +415,7 @@
       "rows": [
         {
           "k": "Version",
-          "v": "0.3.0"
+          "v": "0.4.0"
         },
         {
           "k": "License",
