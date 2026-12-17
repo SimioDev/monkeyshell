@@ -135,10 +135,17 @@ mod tests {
         assert_eq!(branch_label(&branch), "dev (agent)");
     }
 
+    static TTL_CALLS: AtomicUsize = AtomicUsize::new(0);
+
+    fn ttl_counting_loader(_: &Path) -> Option<PaneBranch> {
+        TTL_CALLS.fetch_add(1, Ordering::SeqCst);
+        Some(PaneBranch { name: "main".to_string(), agent_worktree: false })
+    }
+
     #[test]
     fn a_fresh_entry_is_not_reloaded_until_the_ttl_expires() {
-        CALLS.store(0, Ordering::SeqCst);
-        let mut cache = BranchCache::with_loader(counting_loader);
+        TTL_CALLS.store(0, Ordering::SeqCst);
+        let mut cache = BranchCache::with_loader(ttl_counting_loader);
         let t0 = Instant::now();
         cache.lookup(Path::new("/ttl"), t0);
         settle(&mut cache, t0);
@@ -146,10 +153,10 @@ mod tests {
             cache.lookup(Path::new("/ttl"), t0 + Duration::from_secs(1));
         }
         settle(&mut cache, t0);
-        assert_eq!(CALLS.load(Ordering::SeqCst), 1);
+        assert_eq!(TTL_CALLS.load(Ordering::SeqCst), 1);
         cache.lookup(Path::new("/ttl"), t0 + BRANCH_TTL + Duration::from_secs(1));
         settle(&mut cache, t0 + BRANCH_TTL + Duration::from_secs(1));
-        assert_eq!(CALLS.load(Ordering::SeqCst), 2);
+        assert_eq!(TTL_CALLS.load(Ordering::SeqCst), 2);
     }
 
     #[test]

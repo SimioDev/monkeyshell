@@ -85,7 +85,7 @@ scroll_on_output = false
 scroll_on_keystroke = true
 exit_action = "close"       # close | hold | restart
 bell = ["visual"]           # none | visual | audible | urgent (string or list)
-copy_on_selection = false   # also fill the clipboard, not only the primary selection
+copy_on_selection = true    # also fill the clipboard, not only the primary selection
 smart_copy = false          # Ctrl+C copies the selection when there is one
 disable_mouse_paste = false # middle-click does not paste
 word_chars = "-,./?%&#:_=+@~"  # kept inside a word on double-click

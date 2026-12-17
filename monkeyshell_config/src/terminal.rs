@@ -100,7 +100,7 @@ impl Default for TerminalSettings {
             scroll_on_keystroke: true,
             exit_action: ExitAction::Close,
             bell: BellSettings { visual: true, audible: false, urgent: false },
-            copy_on_selection: false,
+            copy_on_selection: true,
             smart_copy: false,
             disable_mouse_paste: false,
             word_chars: DEFAULT_WORD_CHARS.to_string(),

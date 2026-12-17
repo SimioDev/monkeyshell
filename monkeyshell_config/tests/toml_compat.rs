@@ -151,7 +151,7 @@ scroll_on_output = false
 scroll_on_keystroke = true
 exit_action = "close"
 bell = ["none"]
-copy_on_selection = false
+copy_on_selection = true
 smart_copy = false
 disable_mouse_paste = false
 word_chars = "-,./?%&#:_=+@~"
@@ -186,7 +186,7 @@ fn an_old_file_without_the_terminal_section_gets_the_documented_defaults() {
     assert!(terminal.scroll_on_keystroke);
     assert_eq!(terminal.exit_action, ExitAction::Close);
     assert_eq!(terminal.bell, BellSettings { visual: true, audible: false, urgent: false });
-    assert!(!terminal.copy_on_selection && !terminal.smart_copy && !terminal.disable_mouse_paste);
+    assert!(terminal.copy_on_selection && !terminal.smart_copy && !terminal.disable_mouse_paste);
     assert_eq!(terminal.word_chars, "-,./?%&#:_=+@~");
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }

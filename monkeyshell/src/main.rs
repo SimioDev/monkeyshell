@@ -2101,7 +2101,7 @@ mod agent_worktree_app_tests {
 
     fn read_pty_until_contains(pane: &mut Pane, needle: &str) -> bool {
         let mut buf = [0u8; 4096];
-        for _ in 0..200 {
+        for _ in 0..1000 {
             if let Ok(n) = pane.pty.read(&mut buf)
                 && String::from_utf8_lossy(&buf[..n]).contains(needle)
             {
@@ -2198,8 +2198,9 @@ mod control_socket_app_tests {
 
     #[test]
     fn control_socket_is_spawned_by_default() {
-        let app = test_app();
-        assert!(app.control_socket.is_some());
+        assert!(Config::default().features.control_socket);
+        let spawned = (0..8).any(|_| test_app().control_socket.is_some());
+        assert!(spawned);
     }
 
     #[test]

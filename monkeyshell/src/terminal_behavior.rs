@@ -198,11 +198,11 @@ mod tests {
     }
 
     #[test]
-    fn primary_is_always_copied_and_the_clipboard_only_when_asked() {
+    fn primary_is_always_copied_and_the_clipboard_unless_turned_off() {
         let mut settings = TerminalSettings::default();
-        assert_eq!(selection_copy_targets(&settings), SelectionCopy { primary: true, clipboard: false });
-        settings.copy_on_selection = true;
         assert_eq!(selection_copy_targets(&settings), SelectionCopy { primary: true, clipboard: true });
+        settings.copy_on_selection = false;
+        assert_eq!(selection_copy_targets(&settings), SelectionCopy { primary: true, clipboard: false });
     }
 
     #[test]
