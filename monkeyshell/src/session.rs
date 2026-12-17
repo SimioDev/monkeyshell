@@ -1,9 +1,9 @@
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use monkeyshell_config::Config;
-use monkeyshell_pty::Pty;
+use monkeyshell_config::{Config, TerminalSettings};
+use monkeyshell_pty::{Pty, SpawnSpec, expand_working_directory, resolve_shell, shell_spec};
 use monkeyshell_renderer::Renderer;
 use monkeyshell_vt::{AgentStatus, Vt};
 
@@ -36,12 +36,18 @@ const PENDING_WRITE_CAP: usize = 64 * 1024 * 1024;
 
 impl Pane {
     pub fn spawn(rows: u16, cols: u16, config: &Config) -> io::Result<Pane> {
-        Pane::spawn_in(rows, cols, config, None)
+        let cwd = configured_working_directory(&config.terminal);
+        Pane::spawn_in(rows, cols, config, cwd.as_deref())
     }
 
     pub fn spawn_in(rows: u16, cols: u16, config: &Config, cwd: Option<&Path>) -> io::Result<Pane> {
-        let pty = Pty::spawn_in_dir(rows, cols, cwd)?;
-        let vt = Vt::new(rows, cols, config.colors.foreground, config.colors.background);
+        let (pty, notice) = spawn_pty(rows, cols, &config.terminal, cwd)?;
+        let mut vt = Vt::new(rows, cols, config.colors.foreground, config.colors.background);
+        vt.set_scrollback_lines(config.terminal.scrollback_lines as usize);
+        vt.set_word_chars(&config.terminal.word_chars);
+        if let Some(notice) = notice {
+            vt.feed(notice.as_bytes());
+        }
         let cell_size = Renderer::measure_cell_size(&config.font_family, config.font_size);
         Ok(Pane {
             vt,
@@ -106,6 +112,38 @@ impl Pane {
             Err(_) => {
                 self.pending_write.clear();
             }
+        }
+    }
+}
+
+pub fn configured_working_directory(terminal: &TerminalSettings) -> Option<PathBuf> {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    expand_working_directory(&terminal.working_directory, home.as_deref())
+}
+
+pub fn launch_spec(terminal: &TerminalSettings, env_shell: Option<&str>, cwd: Option<&Path>) -> SpawnSpec {
+    let shell = resolve_shell(&terminal.shell, env_shell);
+    shell_spec(&shell, terminal.login_shell, &terminal.command).with_cwd(cwd.map(Path::to_path_buf))
+}
+
+fn spawn_pty(
+    rows: u16,
+    cols: u16,
+    terminal: &TerminalSettings,
+    cwd: Option<&Path>,
+) -> io::Result<(Pty, Option<String>)> {
+    let env_shell = std::env::var("SHELL").ok();
+    let spec = launch_spec(terminal, env_shell.as_deref(), cwd);
+    match Pty::spawn_spec(rows, cols, &spec) {
+        Ok(pty) => Ok((pty, None)),
+        Err(err) => {
+            let fallback_shell = resolve_shell("", env_shell.as_deref());
+            let fallback = shell_spec(&fallback_shell, false, "").with_cwd(cwd.map(Path::to_path_buf));
+            let pty = Pty::spawn_spec(rows, cols, &fallback)?;
+            let notice = format!(
+                "\x1b[31mmonkeyshell: could not start the configured shell or command: {err}\x1b[0m\r\nmonkeyshell: using {fallback_shell} instead; check [terminal] in your config\r\n"
+            );
+            Ok((pty, Some(notice)))
         }
     }
 }
@@ -225,5 +263,59 @@ mod tests {
         assert_eq!(tab.panes, vec![pane_id]);
         assert_eq!(tab.focused, pane_id);
         assert_eq!(tab.zoomed, None);
+    }
+
+    #[test]
+    fn launch_spec_applies_shell_login_command_and_cwd() {
+        let mut terminal = TerminalSettings::default();
+        let plain = launch_spec(&terminal, Some("/bin/bash"), None);
+        assert_eq!(plain.program, std::ffi::OsString::from("/bin/bash"));
+        terminal.shell = "/bin/zsh".into();
+        terminal.login_shell = true;
+        terminal.command = "htop".into();
+        let spec = launch_spec(&terminal, Some("/bin/bash"), Some(Path::new("/tmp")));
+        assert_eq!(spec.program, std::ffi::OsString::from("/bin/zsh"));
+        assert_eq!(spec.argv[0], std::ffi::OsString::from("-zsh"));
+        assert_eq!(spec.argv[1..], [std::ffi::OsString::from("-c"), std::ffi::OsString::from("htop")]);
+        assert_eq!(spec.cwd, Some(PathBuf::from("/tmp")));
+    }
+
+    #[test]
+    fn a_missing_configured_shell_falls_back_and_shows_a_message_in_the_pane() {
+        let mut config = Config::default();
+        config.terminal.shell = "/definitely/not/a/shell".into();
+        let mut pane = Pane::spawn(24, 80, &config).expect("the fallback shell must start");
+        let text: String = (0..80).map(|c| pane.vt.cell(0, c).c).collect();
+        assert!(text.contains("could not start"), "{text}");
+        pane.pty.write(b"echo fallback-pane-$((1+1))\n").unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        let mut out = Vec::new();
+        let mut buf = [0u8; 4096];
+        while std::time::Instant::now() < deadline && !String::from_utf8_lossy(&out).contains("fallback-pane-2") {
+            if let Ok(n) = pane.pty.read(&mut buf) {
+                out.extend_from_slice(&buf[..n]);
+            }
+        }
+        assert!(String::from_utf8_lossy(&out).contains("fallback-pane-2"));
+    }
+
+    #[test]
+    fn a_configured_command_runs_in_the_pane_and_the_shell_exits() {
+        let mut config = Config::default();
+        config.terminal.shell = "/bin/sh".into();
+        config.terminal.command = "echo pane-cmd-$((5+5)); exit 7".into();
+        let mut pane = Pane::spawn(24, 80, &config).unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        let mut out = Vec::new();
+        let mut buf = [0u8; 4096];
+        let mut status = None;
+        while std::time::Instant::now() < deadline && status.is_none() {
+            if let Ok(n) = pane.pty.read(&mut buf) {
+                out.extend_from_slice(&buf[..n]);
+            }
+            status = pane.pty.try_wait();
+        }
+        assert!(String::from_utf8_lossy(&out).contains("pane-cmd-10"));
+        assert_eq!(status.and_then(|s| s.code()), Some(7));
     }
 }

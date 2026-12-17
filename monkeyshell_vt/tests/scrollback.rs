@@ -161,3 +161,47 @@ fn cell_out_of_range_still_returns_default_while_scrolled_back() {
     let cell = vt.cell(100, 100);
     assert_eq!(cell, monkeyshell_vt::Cell::default());
 }
+
+fn oldest_reachable_line(vt: &mut monkeyshell_vt::Vt, cols: u16) -> String {
+    vt.scroll(monkeyshell_vt::Scroll::Top);
+    row_text(vt, 0, cols).trim().to_string()
+}
+
+#[test]
+fn history_capacity_follows_the_configured_scrollback_limit() {
+    let mut vt = monkeyshell_vt::Vt::new(3, 20, tango_default_fg(), tango_default_bg());
+    vt.set_scrollback_lines(50);
+    feed_numbered_lines(&mut vt, 0..500);
+    assert_eq!(vt.scrollback_len(), 50);
+    assert_eq!(vt.scrollback_limit(), 50);
+    let top = oldest_reachable_line(&mut vt, 20);
+    assert_eq!(top, "line448");
+}
+
+#[test]
+fn zero_scrollback_keeps_no_history_at_all() {
+    let mut vt = monkeyshell_vt::Vt::new(3, 20, tango_default_fg(), tango_default_bg());
+    vt.set_scrollback_lines(0);
+    feed_numbered_lines(&mut vt, 0..100);
+    assert_eq!(vt.scrollback_len(), 0);
+    vt.scroll(monkeyshell_vt::Scroll::Top);
+    assert!(!vt.is_scrolled_back());
+}
+
+#[test]
+fn shrinking_the_limit_trims_existing_history_and_growing_it_keeps_more() {
+    let mut vt = monkeyshell_vt::Vt::new(3, 20, tango_default_fg(), tango_default_bg());
+    feed_numbered_lines(&mut vt, 0..300);
+    assert_eq!(vt.scrollback_len(), 298);
+    vt.set_scrollback_lines(20);
+    assert_eq!(vt.scrollback_len(), 20);
+    vt.set_scrollback_lines(100_000);
+    feed_numbered_lines(&mut vt, 0..2000);
+    assert!(vt.scrollback_len() > 1900);
+}
+
+#[test]
+fn default_limit_is_ten_thousand_lines() {
+    let vt = monkeyshell_vt::Vt::new(3, 20, tango_default_fg(), tango_default_bg());
+    assert_eq!(vt.scrollback_limit(), 10_000);
+}

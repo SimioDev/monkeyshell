@@ -1045,6 +1045,18 @@ fn apply_kitty_event_to_stack(stack: &mut Vec<u8>, pending_writes: &mut Vec<u8>,
     }
 }
 
+pub fn semantic_escape_chars_for(word_chars: &str) -> String {
+    let mut escape: String = (0u8..=0x7f)
+        .map(char::from)
+        .filter(|c| !c.is_ascii_alphanumeric() && !c.is_ascii_control() || *c == '\t')
+        .filter(|c| !word_chars.contains(*c))
+        .collect();
+    if !word_chars.contains('│') {
+        escape.push('│');
+    }
+    escape
+}
+
 const TITLE_MAX_CHARS: usize = 256;
 
 fn sanitize_title(title: &str) -> String {
@@ -1069,6 +1081,7 @@ impl EventListener for TermEventSink {
 /// VT100/xterm engine instance: a grid of cells driven by an ANSI parser.
 pub struct Vt {
     term: Term<TermEventSink>,
+    term_options: Config,
     parser: vte::ansi::Processor,
     default_fg: Rgb,
     default_bg: Rgb,
@@ -1099,9 +1112,11 @@ impl Vt {
     pub fn new(rows: u16, cols: u16, default_fg: Rgb, default_bg: Rgb) -> Vt {
         let size = TermSize::new(cols as usize, rows as usize);
         let events = TermEventSink::default();
-        let term = Term::new(Config::default(), &size, events.clone());
+        let term_options = Config::default();
+        let term = Term::new(term_options.clone(), &size, events.clone());
         Vt {
             term,
+            term_options,
             parser: vte::ansi::Processor::new(),
             default_fg,
             default_bg,
@@ -1611,6 +1626,32 @@ impl Vt {
             Scroll::Bottom => VendoredScroll::Bottom,
         };
         self.term.scroll_display(scroll);
+    }
+
+    pub fn set_scrollback_lines(&mut self, lines: usize) {
+        if self.term_options.scrolling_history == lines {
+            return;
+        }
+        self.term_options.scrolling_history = lines;
+        self.term.set_options(self.term_options.clone());
+        self.selection_damaged = true;
+    }
+
+    pub fn scrollback_limit(&self) -> usize {
+        self.term_options.scrolling_history
+    }
+
+    pub fn scrollback_len(&self) -> usize {
+        self.term.grid().history_size()
+    }
+
+    pub fn set_word_chars(&mut self, word_chars: &str) {
+        let escape_chars = semantic_escape_chars_for(word_chars);
+        if self.term_options.semantic_escape_chars == escape_chars {
+            return;
+        }
+        self.term_options.semantic_escape_chars = escape_chars;
+        self.term.set_options(self.term_options.clone());
     }
 
     pub fn is_scrolled_back(&self) -> bool {

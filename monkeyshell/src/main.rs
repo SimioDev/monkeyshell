@@ -20,6 +20,7 @@ mod plugins;
 mod saved_layouts;
 mod session;
 mod tab_bar;
+mod terminal_prefs;
 mod touch;
 
 use app::{App, BroadcastMode};
@@ -423,6 +424,7 @@ fn open_url_in_browser(url: &str) {
 enum PreferencesSection {
     #[default]
     Global,
+    Terminal,
     Features,
     Profiles,
     Layouts,
@@ -433,8 +435,9 @@ enum PreferencesSection {
 }
 
 impl PreferencesSection {
-    const ALL: [PreferencesSection; 8] = [
+    const ALL: [PreferencesSection; 9] = [
         PreferencesSection::Global,
+        PreferencesSection::Terminal,
         PreferencesSection::Features,
         PreferencesSection::Profiles,
         PreferencesSection::Layouts,
@@ -447,6 +450,7 @@ impl PreferencesSection {
     fn label(self) -> &'static str {
         match self {
             PreferencesSection::Global => "Global",
+            PreferencesSection::Terminal => "Terminal",
             PreferencesSection::Features => "Features",
             PreferencesSection::Profiles => "Profiles",
             PreferencesSection::Layouts => "Layouts",
@@ -481,6 +485,7 @@ mod preferences_section_tests {
             PreferencesSection::ALL,
             [
                 PreferencesSection::Global,
+                PreferencesSection::Terminal,
                 PreferencesSection::Features,
                 PreferencesSection::Profiles,
                 PreferencesSection::Layouts,

@@ -19,30 +19,123 @@ pub struct Pty {
     exited: bool,
 }
 
+pub const FALLBACK_SHELL: &str = "/bin/sh";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpawnSpec {
+    pub program: OsString,
+    pub argv: Vec<OsString>,
+    pub cwd: Option<PathBuf>,
+    pub env: Vec<(OsString, OsString)>,
+}
+
+impl SpawnSpec {
+    pub fn new(program: impl Into<OsString>, argv: Vec<OsString>) -> SpawnSpec {
+        SpawnSpec { program: program.into(), argv, cwd: None, env: Vec::new() }
+    }
+
+    pub fn with_cwd(mut self, cwd: Option<PathBuf>) -> SpawnSpec {
+        self.cwd = cwd;
+        self
+    }
+
+    pub fn with_env(mut self, env: Vec<(OsString, OsString)>) -> SpawnSpec {
+        self.env = env;
+        self
+    }
+}
+
+pub fn resolve_shell(configured: &str, env_shell: Option<&str>) -> String {
+    [Some(configured), env_shell]
+        .into_iter()
+        .flatten()
+        .map(str::trim)
+        .find(|candidate| !candidate.is_empty() && !candidate.contains('\0'))
+        .unwrap_or(FALLBACK_SHELL)
+        .to_string()
+}
+
+pub fn shell_spec(shell: &str, login: bool, command: &str) -> SpawnSpec {
+    let base = Path::new(shell)
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| shell.to_string());
+    let argv0 = if login { format!("-{base}") } else { shell.to_string() };
+    let mut argv = vec![OsString::from(argv0)];
+    if !command.trim().is_empty() {
+        argv.push(OsString::from("-c"));
+        argv.push(OsString::from(command));
+    }
+    SpawnSpec::new(shell, argv)
+}
+
+pub fn expand_working_directory(configured: &str, home: Option<&Path>) -> Option<PathBuf> {
+    let trimmed = configured.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if trimmed == "~" {
+        return home.map(Path::to_path_buf);
+    }
+    if let Some(rest) = trimmed.strip_prefix("~/") {
+        return home.map(|home| home.join(rest));
+    }
+    Some(PathBuf::from(trimmed))
+}
+
+pub fn find_executable(program: &OsString, path_var: Option<&OsString>) -> Option<PathBuf> {
+    let is_runnable = |path: &Path| {
+        use std::os::unix::fs::PermissionsExt;
+        path.metadata().is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
+    };
+    if program.as_bytes().contains(&b'/') {
+        let path = PathBuf::from(program);
+        return is_runnable(&path).then_some(path);
+    }
+    if program.is_empty() {
+        return None;
+    }
+    std::env::split_paths(path_var?)
+        .map(|dir| dir.join(program))
+        .find(|candidate| is_runnable(candidate))
+}
+
 impl Pty {
     pub fn spawn(rows: u16, cols: u16) -> io::Result<Pty> {
         Pty::spawn_in_dir(rows, cols, None)
     }
 
-    /// Same as `spawn`, but the shell's current directory is set to `cwd`
-    /// before it execs. `cwd: None` behaves exactly like `spawn` (inherits
-    /// this process's own cwd, no `chdir` call at all). A `cwd: Some(path)`
-    /// that does not exist (or is not a directory) falls back to `$HOME`;
-    /// if that is unusable too, it is silently dropped and the shell starts
-    /// wherever it would have without this call — never a hard failure.
     pub fn spawn_in_dir(rows: u16, cols: u16, cwd: Option<&Path>) -> io::Result<Pty> {
-        let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
-        let shell_cstring =
-            CString::new(shell).map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
-        let args = [shell_cstring.clone()];
+        let shell = resolve_shell("", std::env::var("SHELL").ok().as_deref());
+        let spec = shell_spec(&shell, false, "").with_cwd(cwd.map(Path::to_path_buf));
+        Pty::spawn_spec(rows, cols, &spec)
+    }
+
+    pub fn spawn_spec(rows: u16, cols: u16, spec: &SpawnSpec) -> io::Result<Pty> {
+        let path_var = std::env::var_os("PATH");
+        let resolved = find_executable(&spec.program, path_var.as_ref()).ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::NotFound,
+                format!("{} was not found or is not executable", spec.program.to_string_lossy()),
+            )
+        })?;
+        let program = CString::new(resolved.as_os_str().as_bytes().to_vec())
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
+        let args = spec
+            .argv
+            .iter()
+            .map(|arg| CString::new(arg.as_bytes().to_vec()))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
         let winsize = Winsize {
             ws_row: rows,
             ws_col: cols,
             ws_xpixel: 0,
             ws_ypixel: 0,
         };
-        let child_envp = build_child_envp();
-        let cwd_cstring = resolve_spawn_cwd(cwd);
+        let child_envp = build_child_envp(&spec.env);
+        let cwd_cstring = resolve_spawn_cwd(spec.cwd.as_deref());
 
         match unsafe { forkpty(&winsize, None) }.map_err(io::Error::from)? {
             ForkptyResult::Child => {
@@ -52,8 +145,10 @@ impl Pty {
                 if let Some(dir) = cwd_cstring.as_deref() {
                     let _ = chdir(dir);
                 }
-                let _ = execvpe(&shell_cstring, &args, &child_envp);
+                let _ = execvpe(&program, &args, &child_envp);
+                const MESSAGE: &[u8] = b"monkeyshell: failed to execute the shell\r\n";
                 unsafe {
+                    libc::write(2, MESSAGE.as_ptr().cast(), MESSAGE.len());
                     libc::_exit(127);
                 }
             }
@@ -154,11 +249,16 @@ fn env_keys_to_scrub_from(vars: impl IntoIterator<Item = (OsString, OsString)>) 
         .collect()
 }
 
-fn build_child_envp() -> Vec<CString> {
+fn build_child_envp(extra: &[(OsString, OsString)]) -> Vec<CString> {
     let scrub_keys = env_keys_to_scrub_from(std::env::vars_os());
     let mut env: BTreeMap<OsString, OsString> = std::env::vars_os()
         .filter(|(key, _)| !scrub_keys.contains(key))
         .collect();
+    for (key, value) in extra {
+        if !key.is_empty() && !key.as_bytes().contains(&b'=') {
+            env.insert(key.clone(), value.clone());
+        }
+    }
     env.insert(OsString::from("TERM"), OsString::from("xterm-256color"));
     env.insert(OsString::from("COLORTERM"), OsString::from("truecolor"));
     env.into_iter()
@@ -271,5 +371,48 @@ mod tests {
             FdFlag::from_bits_truncate(flags).contains(FdFlag::FD_CLOEXEC),
             "a pane's pty master fd must not survive into another pane's exec'd shell"
         );
+    }
+
+    #[test]
+    fn resolve_shell_prefers_the_configured_then_env_then_bin_sh() {
+        assert_eq!(resolve_shell("/bin/zsh", Some("/bin/bash")), "/bin/zsh");
+        assert_eq!(resolve_shell("  ", Some("/bin/bash")), "/bin/bash");
+        assert_eq!(resolve_shell("", None), "/bin/sh");
+        assert_eq!(resolve_shell("", Some("")), "/bin/sh");
+    }
+
+    #[test]
+    fn shell_spec_builds_plain_login_and_command_argv() {
+        let plain = shell_spec("/bin/zsh", false, "");
+        assert_eq!(plain.argv, vec![OsString::from("/bin/zsh")]);
+        let login = shell_spec("/usr/bin/bash", true, "");
+        assert_eq!(login.program, OsString::from("/usr/bin/bash"));
+        assert_eq!(login.argv, vec![OsString::from("-bash")]);
+        let command = shell_spec("/bin/sh", false, "ls -la");
+        assert_eq!(
+            command.argv,
+            vec![OsString::from("/bin/sh"), OsString::from("-c"), OsString::from("ls -la")]
+        );
+        let blank = shell_spec("/bin/sh", false, "   ");
+        assert_eq!(blank.argv.len(), 1);
+    }
+
+    #[test]
+    fn expand_working_directory_handles_empty_tilde_and_plain_paths() {
+        let home = PathBuf::from("/home/u");
+        assert_eq!(expand_working_directory("", Some(&home)), None);
+        assert_eq!(expand_working_directory(" ~ ", Some(&home)), Some(home.clone()));
+        assert_eq!(expand_working_directory("~/src", Some(&home)), Some(PathBuf::from("/home/u/src")));
+        assert_eq!(expand_working_directory("~/src", None), None);
+        assert_eq!(expand_working_directory("/tmp", None), Some(PathBuf::from("/tmp")));
+    }
+
+    #[test]
+    fn find_executable_checks_paths_and_the_path_variable() {
+        assert!(find_executable(&OsString::from("/bin/sh"), None).is_some());
+        assert!(find_executable(&OsString::from("/nope/sh"), None).is_none());
+        assert!(find_executable(&OsString::from("sh"), Some(&OsString::from("/nonexistent:/bin:/usr/bin"))).is_some());
+        assert!(find_executable(&OsString::from("sh"), None).is_none());
+        assert!(find_executable(&OsString::new(), Some(&OsString::from("/bin"))).is_none());
     }
 }

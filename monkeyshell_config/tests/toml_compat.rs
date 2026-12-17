@@ -1,4 +1,4 @@
-use monkeyshell_config::{Config, KeyAction, KeyCombo};
+use monkeyshell_config::{BellSettings, Config, ExitAction, KeyAction, KeyCombo, TerminalSettings};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const USER_FILE: &str = r##"# my terminal
@@ -140,6 +140,21 @@ long_command_seconds = 45
 [claude]
 model = "opus"
 show_usage = false
+
+[terminal]
+shell = ""
+login_shell = false
+command = ""
+working_directory = ""
+scrollback_lines = 10000
+scroll_on_output = false
+scroll_on_keystroke = true
+exit_action = "close"
+bell = ["none"]
+copy_on_selection = false
+smart_copy = false
+disable_mouse_paste = false
+word_chars = "-,./?%&#:_=+@~"
 "##;
 
 #[test]
@@ -151,5 +166,93 @@ fn floats_written_in_the_widened_f32_form_of_older_releases_load_to_the_same_val
     let new = Config::load_or_default(&path);
     assert_eq!(old, new);
     assert_eq!(new.colors.background_opacity, 0.85);
+    std::fs::remove_dir_all(path.parent().unwrap()).ok();
+}
+
+#[test]
+fn an_old_file_without_the_terminal_section_gets_the_documented_defaults() {
+    let path = tmp_path("old_no_terminal");
+    std::fs::write(&path, "font_size = 14\n").unwrap();
+    let (config, status) = Config::load_with_status(&path);
+    assert_eq!(status, None);
+    assert_eq!(config.terminal, TerminalSettings::default());
+    let terminal = &config.terminal;
+    assert_eq!(terminal.shell, "");
+    assert!(!terminal.login_shell);
+    assert_eq!(terminal.command, "");
+    assert_eq!(terminal.working_directory, "");
+    assert_eq!(terminal.scrollback_lines, 10_000);
+    assert!(!terminal.scroll_on_output);
+    assert!(terminal.scroll_on_keystroke);
+    assert_eq!(terminal.exit_action, ExitAction::Close);
+    assert_eq!(terminal.bell, BellSettings { visual: true, audible: false, urgent: false });
+    assert!(!terminal.copy_on_selection && !terminal.smart_copy && !terminal.disable_mouse_paste);
+    assert_eq!(terminal.word_chars, "-,./?%&#:_=+@~");
+    std::fs::remove_dir_all(path.parent().unwrap()).ok();
+}
+
+#[test]
+fn legacy_bell_flash_false_without_a_bell_key_keeps_the_flash_off() {
+    let path = tmp_path("legacy_bell");
+    std::fs::write(&path, "[features]\nbell_flash = false\n").unwrap();
+    let config = Config::load_or_default(&path);
+    assert!(config.terminal.bell.is_none());
+    assert!(!config.features.bell_flash);
+    std::fs::remove_dir_all(path.parent().unwrap()).ok();
+}
+
+#[test]
+fn an_explicit_bell_list_wins_over_the_legacy_flag() {
+    let path = tmp_path("bell_list");
+    std::fs::write(&path, "[features]\nbell_flash = false\n[terminal]\nbell = [\"visual\", \"audible\"]\n").unwrap();
+    let config = Config::load_or_default(&path);
+    assert_eq!(config.terminal.bell, BellSettings { visual: true, audible: true, urgent: false });
+    assert!(config.features.bell_flash);
+    std::fs::remove_dir_all(path.parent().unwrap()).ok();
+}
+
+#[test]
+fn a_fully_customised_terminal_section_round_trips() {
+    let path = tmp_path("terminal_round_trip");
+    let config = Config {
+        terminal: TerminalSettings {
+        shell: "/bin/zsh".into(),
+        login_shell: true,
+        command: "htop".into(),
+        working_directory: "~/work".into(),
+        scrollback_lines: 0,
+        scroll_on_output: true,
+        scroll_on_keystroke: false,
+        exit_action: ExitAction::Restart,
+        bell: BellSettings { visual: false, audible: true, urgent: true },
+        copy_on_selection: true,
+        smart_copy: true,
+        disable_mouse_paste: true,
+        word_chars: "-_".into(),
+        },
+        ..Config::default()
+    };
+    config.save(&path).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("\"audible\"") && text.contains("\"urgent\""));
+    assert_eq!(Config::load_or_default(&path), {
+        let mut expected = config.clone();
+        expected.features.bell_flash = false;
+        expected
+    });
+    std::fs::remove_dir_all(path.parent().unwrap()).ok();
+}
+
+#[test]
+fn a_malformed_terminal_section_never_discards_the_rest_of_the_file() {
+    let path = tmp_path("terminal_malformed");
+    std::fs::write(&path, "font_size = 16\n[terminal]\nscrollback_lines = \"x\"\nexit_action = 7\nword_chars = false\nsmart_copy = true\n").unwrap();
+    let (config, status) = Config::load_with_status(&path);
+    assert_eq!(status, None);
+    assert_eq!(config.font_size, 16.0);
+    assert_eq!(config.terminal.scrollback_lines, 10_000);
+    assert_eq!(config.terminal.exit_action, ExitAction::Close);
+    assert_eq!(config.terminal.word_chars, "-,./?%&#:_=+@~");
+    assert!(config.terminal.smart_copy);
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }

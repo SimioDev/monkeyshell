@@ -6,6 +6,13 @@ use std::path::{Path, PathBuf};
 use monkeyshell_vt::Rgb;
 use serde::{Deserialize, Serialize};
 
+mod terminal;
+pub use terminal::{
+    BellSettings, DEFAULT_SCROLLBACK_LINES, DEFAULT_WORD_CHARS, ExitAction, MAX_SCROLLBACK_LINES, TerminalSettings,
+    clamp_scrollback_lines,
+};
+use terminal::RawTerminal;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum KeyAction {
     CopySelection,
@@ -421,6 +428,7 @@ pub struct Config {
     pub keybindings: Keybindings,
     pub features: Features,
     pub claude: ClaudeSettings,
+    pub terminal: TerminalSettings,
 }
 
 impl Default for Config {
@@ -433,6 +441,7 @@ impl Default for Config {
             keybindings: Keybindings::default(),
             features: Features::default(),
             claude: ClaudeSettings::default(),
+            terminal: TerminalSettings::default(),
         }
     }
 }
@@ -456,6 +465,8 @@ struct RawConfig {
     features: Features,
     #[serde(default)]
     claude: ClaudeSettings,
+    #[serde(default)]
+    terminal: RawTerminal,
 }
 
 fn default_font_family() -> String {
@@ -566,6 +577,7 @@ impl TryFrom<RawConfig> for Config {
             keybindings.set_exact(action, combo);
         }
 
+        let terminal = raw.terminal.resolve(raw.features.bell_flash);
         Ok(Config {
             font_family: raw.font_family,
             font_size: clamp_font_size(raw.font_size),
@@ -586,9 +598,11 @@ impl TryFrom<RawConfig> for Config {
             keybindings,
             features: Features {
                 long_command_seconds: clamp_long_command_seconds(raw.features.long_command_seconds as i64),
+                bell_flash: terminal.bell.visual,
                 ..raw.features
             },
             claude: raw.claude,
+            terminal,
         })
     }
 }
@@ -653,8 +667,9 @@ impl Config {
                 .iter()
                 .map(|(action, combo)| (action.config_key().to_string(), combo.format()))
                 .collect(),
-            features: self.features,
+            features: Features { bell_flash: self.terminal.bell.visual, ..self.features },
             claude: self.claude.clone(),
+            terminal: RawTerminal::from_settings(&self.terminal),
         }
     }
 

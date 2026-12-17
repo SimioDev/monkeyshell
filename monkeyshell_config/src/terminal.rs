@@ -1,0 +1,342 @@
+use serde::{Deserialize, Serialize};
+
+pub const MAX_SCROLLBACK_LINES: u32 = 100_000;
+pub const DEFAULT_SCROLLBACK_LINES: u32 = 10_000;
+pub const DEFAULT_WORD_CHARS: &str = "-,./?%&#:_=+@~";
+const MAX_TEXT_LEN: usize = 4096;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ExitAction {
+    #[default]
+    Close,
+    Hold,
+    Restart,
+}
+
+impl ExitAction {
+    pub const ALL: [ExitAction; 3] = [ExitAction::Close, ExitAction::Hold, ExitAction::Restart];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            ExitAction::Close => "Close the pane",
+            ExitAction::Hold => "Keep the pane open",
+            ExitAction::Restart => "Restart the shell",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct BellSettings {
+    pub visual: bool,
+    pub audible: bool,
+    pub urgent: bool,
+}
+
+impl BellSettings {
+    pub const NONE: BellSettings = BellSettings { visual: false, audible: false, urgent: false };
+
+    pub fn parse<'a>(tokens: impl IntoIterator<Item = &'a str>) -> BellSettings {
+        let mut bell = BellSettings::NONE;
+        for token in tokens {
+            match token.trim().to_lowercase().as_str() {
+                "visual" => bell.visual = true,
+                "audible" => bell.audible = true,
+                "urgent" => bell.urgent = true,
+                _ => {}
+            }
+        }
+        bell
+    }
+
+    pub fn to_tokens(self) -> Vec<String> {
+        let mut tokens = Vec::new();
+        if self.visual {
+            tokens.push("visual".to_string());
+        }
+        if self.audible {
+            tokens.push("audible".to_string());
+        }
+        if self.urgent {
+            tokens.push("urgent".to_string());
+        }
+        if tokens.is_empty() {
+            tokens.push("none".to_string());
+        }
+        tokens
+    }
+
+    pub fn is_none(self) -> bool {
+        self == BellSettings::NONE
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TerminalSettings {
+    pub shell: String,
+    pub login_shell: bool,
+    pub command: String,
+    pub working_directory: String,
+    pub scrollback_lines: u32,
+    pub scroll_on_output: bool,
+    pub scroll_on_keystroke: bool,
+    pub exit_action: ExitAction,
+    pub bell: BellSettings,
+    pub copy_on_selection: bool,
+    pub smart_copy: bool,
+    pub disable_mouse_paste: bool,
+    pub word_chars: String,
+}
+
+impl Default for TerminalSettings {
+    fn default() -> Self {
+        TerminalSettings {
+            shell: String::new(),
+            login_shell: false,
+            command: String::new(),
+            working_directory: String::new(),
+            scrollback_lines: DEFAULT_SCROLLBACK_LINES,
+            scroll_on_output: false,
+            scroll_on_keystroke: true,
+            exit_action: ExitAction::Close,
+            bell: BellSettings { visual: true, audible: false, urgent: false },
+            copy_on_selection: false,
+            smart_copy: false,
+            disable_mouse_paste: false,
+            word_chars: DEFAULT_WORD_CHARS.to_string(),
+        }
+    }
+}
+
+pub fn clamp_scrollback_lines(value: i64) -> u32 {
+    value.clamp(0, MAX_SCROLLBACK_LINES as i64) as u32
+}
+
+pub fn sanitize_text(value: &str) -> String {
+    let cleaned: String = value.chars().filter(|c| *c != '\0').take(MAX_TEXT_LEN).collect();
+    cleaned.trim().to_string()
+}
+
+fn sanitize_word_chars(value: &str) -> String {
+    value.chars().filter(|c| !c.is_control()).take(MAX_TEXT_LEN).collect()
+}
+
+impl TerminalSettings {
+    pub fn sanitized(mut self) -> TerminalSettings {
+        self.shell = sanitize_text(&self.shell);
+        self.command = sanitize_text(&self.command);
+        self.working_directory = sanitize_text(&self.working_directory);
+        self.scrollback_lines = self.scrollback_lines.min(MAX_SCROLLBACK_LINES);
+        self.word_chars = sanitize_word_chars(&self.word_chars);
+        self
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Lenient<T> {
+    Value(T),
+    Other(serde::de::IgnoredAny),
+}
+
+fn lenient<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Ok(match Lenient::<T>::deserialize(deserializer)? {
+        Lenient::Value(value) => Some(value),
+        Lenient::Other(_) => None,
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum LenientInt {
+    Int(i64),
+    Float(f64),
+    Other(serde::de::IgnoredAny),
+}
+
+fn lenient_int<'de, D>(deserializer: D) -> Result<Option<i64>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Ok(match LenientInt::deserialize(deserializer)? {
+        LenientInt::Int(value) => Some(value),
+        LenientInt::Float(value) if value.is_finite() => Some(value as i64),
+        _ => None,
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum LenientBell {
+    One(String),
+    Many(Vec<String>),
+    Other(serde::de::IgnoredAny),
+}
+
+fn lenient_bell<'de, D>(deserializer: D) -> Result<Option<Vec<String>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Ok(match LenientBell::deserialize(deserializer)? {
+        LenientBell::One(token) => Some(vec![token]),
+        LenientBell::Many(tokens) => Some(tokens),
+        LenientBell::Other(_) => None,
+    })
+}
+
+#[derive(Deserialize, Serialize, Default)]
+pub(crate) struct RawTerminal {
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    shell: Option<String>,
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    login_shell: Option<bool>,
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    command: Option<String>,
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    working_directory: Option<String>,
+    #[serde(default, deserialize_with = "lenient_int", skip_serializing_if = "Option::is_none")]
+    scrollback_lines: Option<i64>,
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    scroll_on_output: Option<bool>,
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    scroll_on_keystroke: Option<bool>,
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    exit_action: Option<ExitAction>,
+    #[serde(default, deserialize_with = "lenient_bell", skip_serializing_if = "Option::is_none")]
+    bell: Option<Vec<String>>,
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    copy_on_selection: Option<bool>,
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    smart_copy: Option<bool>,
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    disable_mouse_paste: Option<bool>,
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    word_chars: Option<String>,
+}
+
+impl RawTerminal {
+    pub(crate) fn resolve(self, legacy_bell_flash: bool) -> TerminalSettings {
+        let defaults = TerminalSettings::default();
+        let bell = match self.bell {
+            Some(tokens) => BellSettings::parse(tokens.iter().map(String::as_str)),
+            None => BellSettings { visual: legacy_bell_flash, ..BellSettings::NONE },
+        };
+        TerminalSettings {
+            shell: self.shell.unwrap_or(defaults.shell),
+            login_shell: self.login_shell.unwrap_or(defaults.login_shell),
+            command: self.command.unwrap_or(defaults.command),
+            working_directory: self.working_directory.unwrap_or(defaults.working_directory),
+            scrollback_lines: self.scrollback_lines.map_or(defaults.scrollback_lines, clamp_scrollback_lines),
+            scroll_on_output: self.scroll_on_output.unwrap_or(defaults.scroll_on_output),
+            scroll_on_keystroke: self.scroll_on_keystroke.unwrap_or(defaults.scroll_on_keystroke),
+            exit_action: self.exit_action.unwrap_or(defaults.exit_action),
+            bell,
+            copy_on_selection: self.copy_on_selection.unwrap_or(defaults.copy_on_selection),
+            smart_copy: self.smart_copy.unwrap_or(defaults.smart_copy),
+            disable_mouse_paste: self.disable_mouse_paste.unwrap_or(defaults.disable_mouse_paste),
+            word_chars: self.word_chars.unwrap_or(defaults.word_chars),
+        }
+        .sanitized()
+    }
+
+    pub(crate) fn from_settings(settings: &TerminalSettings) -> RawTerminal {
+        RawTerminal {
+            shell: Some(settings.shell.clone()),
+            login_shell: Some(settings.login_shell),
+            command: Some(settings.command.clone()),
+            working_directory: Some(settings.working_directory.clone()),
+            scrollback_lines: Some(settings.scrollback_lines as i64),
+            scroll_on_output: Some(settings.scroll_on_output),
+            scroll_on_keystroke: Some(settings.scroll_on_keystroke),
+            exit_action: Some(settings.exit_action),
+            bell: Some(settings.bell.to_tokens()),
+            copy_on_selection: Some(settings.copy_on_selection),
+            smart_copy: Some(settings.smart_copy),
+            disable_mouse_paste: Some(settings.disable_mouse_paste),
+            word_chars: Some(settings.word_chars.clone()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(text: &str) -> TerminalSettings {
+        #[derive(Deserialize)]
+        struct Wrapper {
+            #[serde(default)]
+            terminal: RawTerminal,
+        }
+        toml::from_str::<Wrapper>(text).unwrap().terminal.resolve(true)
+    }
+
+    #[test]
+    fn missing_section_yields_defaults() {
+        assert_eq!(parse(""), TerminalSettings::default());
+    }
+
+    #[test]
+    fn wrong_types_fall_back_per_field_without_discarding_the_rest() {
+        let settings = parse(
+            "[terminal]\nshell = 5\nlogin_shell = \"yes\"\nscrollback_lines = \"lots\"\nexit_action = \"explode\"\nbell = 3\nsmart_copy = true\n",
+        );
+        let defaults = TerminalSettings::default();
+        assert_eq!(settings.shell, defaults.shell);
+        assert_eq!(settings.login_shell, defaults.login_shell);
+        assert_eq!(settings.scrollback_lines, defaults.scrollback_lines);
+        assert_eq!(settings.exit_action, ExitAction::Close);
+        assert_eq!(settings.bell, defaults.bell);
+        assert!(settings.smart_copy);
+    }
+
+    #[test]
+    fn scrollback_is_clamped_to_the_documented_range() {
+        assert_eq!(parse("[terminal]\nscrollback_lines = -5").scrollback_lines, 0);
+        assert_eq!(parse("[terminal]\nscrollback_lines = 0").scrollback_lines, 0);
+        assert_eq!(parse("[terminal]\nscrollback_lines = 999999999").scrollback_lines, MAX_SCROLLBACK_LINES);
+        assert_eq!(parse("[terminal]\nscrollback_lines = 2500.7").scrollback_lines, 2500);
+    }
+
+    #[test]
+    fn bell_accepts_a_string_a_list_and_ignores_unknown_entries() {
+        assert_eq!(parse("[terminal]\nbell = \"audible\"").bell, BellSettings { visual: false, audible: true, urgent: false });
+        assert_eq!(
+            parse("[terminal]\nbell = [\"Visual\", \"urgent\", \"nope\"]").bell,
+            BellSettings { visual: true, audible: false, urgent: true }
+        );
+        assert!(parse("[terminal]\nbell = \"none\"").bell.is_none());
+        assert!(parse("[terminal]\nbell = []").bell.is_none());
+    }
+
+    #[test]
+    fn text_fields_are_trimmed_and_stripped_of_nul_and_bounded() {
+        let settings = parse("[terminal]\nshell = \"  /bin/zsh \\u0000 \"\nword_chars = \"a\\nb\"");
+        assert_eq!(settings.shell, "/bin/zsh");
+        assert_eq!(settings.word_chars, "ab");
+        let long = sanitize_text(&"x".repeat(MAX_TEXT_LEN * 2));
+        assert_eq!(long.len(), MAX_TEXT_LEN);
+    }
+
+    #[test]
+    fn exit_action_parses_every_variant() {
+        assert_eq!(parse("[terminal]\nexit_action = \"hold\"").exit_action, ExitAction::Hold);
+        assert_eq!(parse("[terminal]\nexit_action = \"restart\"").exit_action, ExitAction::Restart);
+        assert_eq!(parse("[terminal]\nexit_action = \"close\"").exit_action, ExitAction::Close);
+    }
+
+    #[test]
+    fn legacy_bell_flash_false_disables_visual_when_no_bell_key() {
+        #[derive(Deserialize)]
+        struct Wrapper {
+            #[serde(default)]
+            terminal: RawTerminal,
+        }
+        let settings = toml::from_str::<Wrapper>("").unwrap().terminal.resolve(false);
+        assert!(settings.bell.is_none());
+    }
+}

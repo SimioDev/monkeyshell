@@ -889,6 +889,8 @@ impl App {
         let mut selection = [fallback_selection.r, fallback_selection.g, fallback_selection.b];
         let config_notice = self.config_notice.clone();
         let mut features = self.config.features;
+        let mut terminal = self.config.terminal.clone();
+        let terminal_issues = crate::terminal_prefs::validate(&terminal);
         let mut claude_model_text = self.config.claude.model.clone().unwrap_or_default();
         let mut claude_show_usage = self.config.claude.show_usage;
         let mut should_close = false;
@@ -1019,6 +1021,43 @@ impl App {
                                     }
                                 });
                             }
+                            PreferencesSection::Terminal => {
+                                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                                    ui.heading("Terminal");
+                                    ui.label("Shell, startup and behaviour. Changes to the shell apply to new panes.");
+                                    ui.add_space(8.0);
+                                    ui.label(egui::RichText::new("Shell and command").strong());
+                                    ui.horizontal(|ui| {
+                                        ui.label("Shell");
+                                        ui.add(
+                                            egui::TextEdit::singleline(&mut terminal.shell)
+                                                .hint_text("empty = $SHELL, then /bin/sh")
+                                                .desired_width(260.0),
+                                        );
+                                    });
+                                    ui.checkbox(&mut terminal.login_shell, "Run the shell as a login shell");
+                                    ui.horizontal(|ui| {
+                                        ui.label("Command");
+                                        ui.add(
+                                            egui::TextEdit::singleline(&mut terminal.command)
+                                                .hint_text("empty = interactive shell")
+                                                .desired_width(260.0),
+                                        );
+                                    });
+                                    ui.label("A command runs as: shell -c \"command\", passed as one argument with no substitution by MonkeyShell.");
+                                    ui.horizontal(|ui| {
+                                        ui.label("Start folder");
+                                        ui.add(
+                                            egui::TextEdit::singleline(&mut terminal.working_directory)
+                                                .hint_text("empty = same folder as the focused pane")
+                                                .desired_width(260.0),
+                                        );
+                                    });
+                                    for issue in &terminal_issues {
+                                        ui.colored_label(egui::Color32::from_rgb(230, 160, 60), issue);
+                                    }
+                                });
+                            }
                             PreferencesSection::Features => {
                                 ui.heading("Features");
                                 ui.checkbox(
@@ -1026,7 +1065,6 @@ impl App {
                                     "Agent status indicator",
                                 );
                                 ui.checkbox(&mut features.external_input_flash, "External input flash");
-                                ui.checkbox(&mut features.bell_flash, "Bell flash");
                                 ui.checkbox(
                                     &mut features.agent_notifications,
                                     "Desktop notifications on agent status change",
@@ -1478,6 +1516,11 @@ impl App {
             self.open_pane_for_worktree(path, "");
         }
 
+        if terminal != self.config.terminal {
+            self.config.terminal = terminal.sanitized();
+            self.config.features.bell_flash = self.config.terminal.bell.visual;
+            self.apply_terminal_change();
+        }
         let new_font_size = monkeyshell_config::clamp_font_size(font_size);
         if new_font_size != self.config.font_size {
             self.apply_font_size_change(new_font_size);
@@ -1688,6 +1731,24 @@ impl App {
         }
         self.layout_dirty = true;
         true
+    }
+
+    pub(crate) fn apply_terminal_change(&mut self) {
+        let scrollback = self.config.terminal.scrollback_lines as usize;
+        for pane in self.panes.values_mut() {
+            pane.vt.set_scrollback_lines(scrollback);
+            pane.vt.set_word_chars(&self.config.terminal.word_chars);
+        }
+    }
+
+    pub(crate) fn spawn_cwd(&self) -> Option<PathBuf> {
+        crate::session::configured_working_directory(&self.config.terminal).or_else(|| {
+            self.tabs
+                .get(self.active_tab)
+                .and_then(|tab| self.panes.get(&tab.focused))
+                .and_then(|pane| pane.vt.cwd())
+                .map(PathBuf::from)
+        })
     }
 
     pub(crate) fn apply_colors_change(&mut self) {
@@ -2115,7 +2176,8 @@ impl App {
             .get(&focused)
             .map(|pane| (pane.rows, pane.cols))
             .unwrap_or((24, 80));
-        let Ok(mut new_pane) = Pane::spawn(rows, cols, &self.config) else {
+        let cwd = self.spawn_cwd();
+        let Ok(mut new_pane) = Pane::spawn_in(rows, cols, &self.config, cwd.as_deref()) else {
             return;
         };
         new_pane.font_size = self.config.font_size;
@@ -2711,7 +2773,8 @@ impl App {
             .and_then(|id| self.panes.get(&id))
             .map(|pane| (pane.rows, pane.cols))
             .unwrap_or((24, 80));
-        let Ok(mut new_pane) = Pane::spawn(rows, cols, &self.config) else {
+        let cwd = self.spawn_cwd();
+        let Ok(mut new_pane) = Pane::spawn_in(rows, cols, &self.config, cwd.as_deref()) else {
             return;
         };
         new_pane.font_size = self.config.font_size;

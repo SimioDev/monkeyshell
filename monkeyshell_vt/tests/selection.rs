@@ -123,3 +123,46 @@ fn block_selection_round_trips_through_the_kind_mapping() {
     assert!(text.contains("klm"));
     assert!(text.contains("stu"));
 }
+
+fn word_at(text: &str, col: u16, word_chars: Option<&str>) -> Option<String> {
+    let mut vt = Vt::new(1, 80, tango_default_fg(), tango_default_bg());
+    if let Some(chars) = word_chars {
+        vt.set_word_chars(chars);
+    }
+    vt.feed(text.as_bytes());
+    vt.start_selection(SelectionKind::Semantic, 0, col, CellEdge::Left);
+    vt.selected_text()
+}
+
+#[test]
+fn the_default_word_chars_keep_paths_urls_and_dashes_in_one_word() {
+    let default = monkeyshell_config_default_word_chars();
+    assert_eq!(word_at("cd /usr/local/bin/foo-bar now", 8, Some(&default)).as_deref(), Some("/usr/local/bin/foo-bar"));
+    assert_eq!(
+        word_at("see https://example.com/a?b=1&c=2#x ok", 12, Some(&default)).as_deref(),
+        Some("https://example.com/a?b=1&c=2#x")
+    );
+    assert_eq!(word_at("a my-long-name b", 5, Some(&default)).as_deref(), Some("my-long-name"));
+}
+
+#[test]
+fn an_empty_word_chars_splits_on_every_punctuation_mark() {
+    assert_eq!(word_at("cd /usr/local/bin now", 9, Some("")).as_deref(), Some("local"));
+    assert_eq!(word_at("a my-long-name b", 2, Some("")).as_deref(), Some("my"));
+}
+
+#[test]
+fn word_chars_can_be_changed_after_creation_and_only_affects_listed_characters() {
+    assert_eq!(word_at("x foo.bar y", 3, Some(".")).as_deref(), Some("foo.bar"));
+    assert_eq!(word_at("x foo.bar y", 3, Some("-")).as_deref(), Some("foo"));
+    assert_eq!(word_at("x foo bar y", 3, Some(" ")).as_deref(), Some("x foo bar y"));
+}
+
+#[test]
+fn the_engine_default_still_applies_when_word_chars_were_never_set() {
+    assert_eq!(word_at("hello world", 8, None).as_deref(), Some("world"));
+}
+
+fn monkeyshell_config_default_word_chars() -> String {
+    "-,./?%&#:_=+@~".to_string()
+}
