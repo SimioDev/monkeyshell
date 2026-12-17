@@ -1,5 +1,10 @@
 use std::path::Path;
 
+fn unique_tmp(name: impl AsRef<str>) -> std::path::PathBuf {
+    std::env::temp_dir().join(format!("{}-{}", std::process::id(), name.as_ref()))
+}
+
+
 #[test]
 fn loads_valid_toml() {
     let cfg = monkeyshell_config::Config::load_or_default(Path::new("tests/fixtures/sample.toml"));
@@ -33,7 +38,7 @@ fn missing_file_returns_default() {
 
 #[test]
 fn loads_valid_background_opacity_from_toml() {
-    let path = std::env::temp_dir().join("monkeyshell_config_valid_opacity_test.toml");
+    let path = unique_tmp("monkeyshell_config_valid_opacity_test.toml");
     std::fs::write(
         &path,
         "font_family = \"x\"\n[colors]\nbackground = \"#1e1e2e\"\nforeground = \"#cdd6f4\"\nbackground_opacity = 0.85\n",
@@ -52,7 +57,7 @@ fn missing_background_opacity_key_defaults_to_fully_opaque() {
 
 #[test]
 fn nan_background_opacity_falls_back_to_default_not_nan() {
-    let path = std::env::temp_dir().join("monkeyshell_config_opacity_nan.toml");
+    let path = unique_tmp("monkeyshell_config_opacity_nan.toml");
     std::fs::write(
         &path,
         "font_family = \"x\"\n[colors]\nbackground = \"#1e1e2e\"\nforeground = \"#cdd6f4\"\nbackground_opacity = nan\n",
@@ -72,7 +77,7 @@ fn nan_background_opacity_falls_back_to_default_not_nan() {
 fn out_of_range_background_opacity_is_clamped_not_panicking() {
     let cases = [(1.5_f32, 1.0_f32), (-0.2_f32, 0.0_f32)];
     for (i, (input, expected)) in cases.iter().enumerate() {
-        let path = std::env::temp_dir().join(format!("monkeyshell_config_opacity_clamp_{i}.toml"));
+        let path = unique_tmp(format!("monkeyshell_config_opacity_clamp_{i}.toml"));
         std::fs::write(
             &path,
             format!(
@@ -91,7 +96,7 @@ fn out_of_range_background_opacity_is_clamped_not_panicking() {
 
 #[test]
 fn zero_font_size_falls_back_to_a_sane_minimum() {
-    let path = std::env::temp_dir().join("monkeyshell_config_font_size_zero.toml");
+    let path = unique_tmp("monkeyshell_config_font_size_zero.toml");
     std::fs::write(
         &path,
         "font_family = \"x\"\nfont_size = 0.0\n[colors]\nbackground = \"#1e1e2e\"\nforeground = \"#cdd6f4\"\n",
@@ -109,7 +114,7 @@ fn zero_font_size_falls_back_to_a_sane_minimum() {
 
 #[test]
 fn tiny_font_size_is_clamped_instead_of_blowing_up_the_grid() {
-    let path = std::env::temp_dir().join("monkeyshell_config_font_size_tiny.toml");
+    let path = unique_tmp("monkeyshell_config_font_size_tiny.toml");
     std::fs::write(
         &path,
         "font_family = \"x\"\nfont_size = 0.01\n[colors]\nbackground = \"#1e1e2e\"\nforeground = \"#cdd6f4\"\n",
@@ -127,7 +132,7 @@ fn tiny_font_size_is_clamped_instead_of_blowing_up_the_grid() {
 
 #[test]
 fn nan_font_size_falls_back_to_default_not_nan() {
-    let path = std::env::temp_dir().join("monkeyshell_config_font_size_nan.toml");
+    let path = unique_tmp("monkeyshell_config_font_size_nan.toml");
     std::fs::write(
         &path,
         "font_family = \"x\"\nfont_size = nan\n[colors]\nbackground = \"#1e1e2e\"\nforeground = \"#cdd6f4\"\n",
@@ -141,7 +146,7 @@ fn nan_font_size_falls_back_to_default_not_nan() {
 
 #[test]
 fn sane_font_size_passes_through_unchanged() {
-    let path = std::env::temp_dir().join("monkeyshell_config_font_size_sane.toml");
+    let path = unique_tmp("monkeyshell_config_font_size_sane.toml");
     std::fs::write(
         &path,
         "font_family = \"x\"\nfont_size = 18.0\n[colors]\nbackground = \"#1e1e2e\"\nforeground = \"#cdd6f4\"\n",
@@ -154,7 +159,7 @@ fn sane_font_size_passes_through_unchanged() {
 
 #[test]
 fn malformed_toml_returns_default_instead_of_panicking() {
-    let path = std::env::temp_dir().join("monkeyshell_config_malformed_test.toml");
+    let path = unique_tmp("monkeyshell_config_malformed_test.toml");
     std::fs::write(&path, "this is not : valid toml [[[").unwrap();
     let cfg = monkeyshell_config::Config::load_or_default(&path);
     assert_eq!(cfg.font_family, "JetBrainsMono Nerd Font Mono");
@@ -205,7 +210,7 @@ fn missing_divider_color_key_falls_back_to_the_default() {
 
 #[test]
 fn custom_divider_color_round_trips_from_toml() {
-    let path = std::env::temp_dir().join("monkeyshell_config_divider_color_test.toml");
+    let path = unique_tmp("monkeyshell_config_divider_color_test.toml");
     std::fs::write(
         &path,
         "font_family = \"x\"\n[colors]\nbackground = \"#1e1e2e\"\nforeground = \"#cdd6f4\"\ndivider_color = \"#808080\"\n",
@@ -248,7 +253,7 @@ fn missing_focus_border_color_key_falls_back_to_the_default() {
 
 #[test]
 fn custom_focus_border_color_round_trips_from_toml() {
-    let path = std::env::temp_dir().join("monkeyshell_config_focus_border_color_test.toml");
+    let path = unique_tmp("monkeyshell_config_focus_border_color_test.toml");
     std::fs::write(
         &path,
         "font_family = \"x\"\n[colors]\nbackground = \"#1e1e2e\"\nforeground = \"#cdd6f4\"\nfocus_border_color = \"#ff8000\"\n",
@@ -268,7 +273,7 @@ fn custom_focus_border_color_round_trips_from_toml() {
 
 #[test]
 fn selection_background_round_trips_through_toml_when_set() {
-    let path = std::env::temp_dir().join("monkeyshell_config_selection_bg_set.toml");
+    let path = unique_tmp("monkeyshell_config_selection_bg_set.toml");
     std::fs::write(
         &path,
         "font_family = \"x\"\n[colors]\nbackground = \"#1e1e2e\"\nforeground = \"#cdd6f4\"\nselection_background = \"#44475a\"\n",
@@ -294,7 +299,7 @@ fn missing_selection_background_defaults_to_none() {
 
 #[test]
 fn invalid_selection_background_falls_back_to_default_instead_of_panicking() {
-    let path = std::env::temp_dir().join("monkeyshell_config_selection_bg_invalid.toml");
+    let path = unique_tmp("monkeyshell_config_selection_bg_invalid.toml");
     std::fs::write(
         &path,
         "font_family = \"x\"\n[colors]\nbackground = \"#1e1e2e\"\nforeground = \"#cdd6f4\"\nselection_background = \"nope\"\n",
@@ -320,7 +325,7 @@ fn invalid_color_value_in_otherwise_valid_toml_returns_default_instead_of_panick
     ];
 
     for (i, toml) in cases.iter().enumerate() {
-        let path = std::env::temp_dir().join(format!("monkeyshell_config_bad_color_{i}.toml"));
+        let path = unique_tmp(format!("monkeyshell_config_bad_color_{i}.toml"));
         std::fs::write(&path, toml).unwrap();
         let cfg = monkeyshell_config::Config::load_or_default(&path);
         assert_eq!(

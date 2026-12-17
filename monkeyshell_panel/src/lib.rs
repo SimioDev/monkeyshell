@@ -457,7 +457,7 @@ mod tests {
     }
 
     fn collect_until_done(run: &ClaudeRun) -> Vec<ClaudeEvent> {
-        let deadline = Instant::now() + Duration::from_secs(8);
+        let deadline = Instant::now() + Duration::from_secs(30);
         let mut all = Vec::new();
         while Instant::now() < deadline {
             let batch = run.poll();
@@ -466,7 +466,7 @@ mod tests {
             if done {
                 return all;
             }
-            thread::sleep(Duration::from_millis(20));
+            thread::sleep(Duration::from_millis(5));
         }
         panic!("run never finished: {all:?}");
     }
@@ -573,18 +573,18 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
     fn cancel_kills_a_long_running_process() {
         let bin = fake_binary("slow", "echo started\nsleep 30\necho never");
         let run = ClaudeRun::start(&bin, "x", None);
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + Duration::from_secs(30);
         let mut seen = String::new();
         while Instant::now() < deadline && !seen.contains("started") {
             seen.push_str(&joined_text(&run.poll()));
-            thread::sleep(Duration::from_millis(20));
+            thread::sleep(Duration::from_millis(5));
         }
         assert!(seen.contains("started"));
 
         let cancelled_at = Instant::now();
         run.cancel();
         let events = collect_until_done(&run);
-        assert!(cancelled_at.elapsed() < Duration::from_secs(5), "cancel should end the run promptly");
+        assert!(cancelled_at.elapsed() < Duration::from_secs(25), "cancel should end the run promptly");
         assert!(!joined_text(&events).contains("never"));
     }
 

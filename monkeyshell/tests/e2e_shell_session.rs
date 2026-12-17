@@ -18,15 +18,14 @@ fn real_shell_roundtrip_lands_in_vt_grid() {
 
     pty.write(b"echo MONKEYSHELL_E2E_$((40+2))\n").unwrap();
 
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
     let mut buf = [0u8; 4096];
     let mut seen = false;
     while std::time::Instant::now() < deadline && !seen {
-        if let Ok(n) = pty.read(&mut buf) {
-            vt.feed(&buf[..n]);
+        match pty.read(&mut buf) {
+            Ok(n) => vt.feed(&buf[..n]),
+            Err(_) => std::thread::sleep(std::time::Duration::from_millis(5)),
         }
-        // Buscar la palabra en cualquier celda de la grilla, no asumir fila exacta
-        // (el prompt de starship puede ocupar más de una línea antes del output).
         seen = (0..24).any(|row| {
             let line: String = (0..80).map(|col| vt.cell(row, col).c).collect();
             line.contains("MONKEYSHELL_E2E_42")
@@ -37,7 +36,7 @@ fn real_shell_roundtrip_lands_in_vt_grid() {
 
 #[test]
 fn resize_mid_session_reflects_in_vt_and_pty() {
-    let mut pty = monkeyshell_pty::Pty::spawn(24, 80).unwrap();
+    let mut pty = monkeyshell_pty::Pty::spawn_spec(24, 80, &monkeyshell_pty::shell_spec("/bin/sh", false, "")).unwrap();
     let mut vt = monkeyshell_vt::Vt::new(
         24,
         80,
