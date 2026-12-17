@@ -116,7 +116,15 @@ fn broken_shebang_script(tag: &str) -> PathBuf {
 fn a_program_that_exists_but_cannot_be_executed_is_reported_as_a_spawn_error() {
     let script = broken_shebang_script("pty");
     let spec = SpawnSpec::new(script.clone().into_os_string(), vec![OsString::from("broken")]);
-    let result = Pty::spawn_spec(24, 80, &spec);
+    let mut result = Pty::spawn_spec(24, 80, &spec);
+    for _ in 0..50 {
+        let busy = matches!(&result, Err(err) if err.kind() == std::io::ErrorKind::ExecutableFileBusy);
+        if !busy {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        result = Pty::spawn_spec(24, 80, &spec);
+    }
     let _ = std::fs::remove_file(&script);
     let err = match result {
         Ok(_) => panic!("a script with a missing interpreter must not spawn successfully"),
