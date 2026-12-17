@@ -61,8 +61,12 @@ EOF
 if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "$DESKTOP_DIR" 2>/dev/null || true
 fi
-if command -v gtk-update-icon-cache >/dev/null 2>&1; then
-    gtk-update-icon-cache "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
+ICON_THEME_DIR="$HOME/.local/share/icons/hicolor"
+if [ -f "$ICON_THEME_DIR/index.theme" ] && command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -f "$ICON_THEME_DIR" 2>/dev/null || true
+else
+    rm -f "$ICON_THEME_DIR/icon-theme.cache"
+    touch "$ICON_THEME_DIR"
 fi
 
 LEGACY_CONFIG="$HOME/.config/monkeycode"
