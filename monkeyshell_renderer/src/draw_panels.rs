@@ -253,6 +253,9 @@ impl<'window> Renderer<'window> {
         max_width: f32,
         max_height: f32,
     ) -> Option<u16> {
+        if c.is_whitespace() || c.is_control() {
+            return None;
+        }
         glyph_cache.tick += 1;
         let tick = glyph_cache.tick;
         let key: GlyphCacheKey = (c, attrs.weight, attrs.style, metrics.font_size.to_bits());
@@ -895,5 +898,36 @@ mod style_tests {
         assert_eq!(cache.rows[0].glyphs.len(), 1);
         assert_ne!(cache.rows[0].glyphs[0].color, bright);
         assert_eq!(cache.prev_style.dim, 0.5);
+    }
+}
+
+#[cfg(test)]
+mod whitespace_glyph_tests {
+    use super::*;
+
+    fn lookup(c: char, cache: &mut GlyphCache) -> Option<u16> {
+        let mut font_system = glyphon::FontSystem::new();
+        let metrics = glyphon::Metrics::new(16.0, 20.0);
+        let attrs = glyphon::Attrs::new().family(Renderer::resolve_family("monospace"));
+        let mut swash_cache = glyphon::SwashCache::new();
+        Renderer::glyph_id_for_char(cache, c, &mut font_system, &mut swash_cache, metrics, &attrs, f32::MAX, f32::MAX)
+    }
+
+    #[test]
+    fn whitespace_and_control_characters_never_scan_fallback_fonts_or_enter_the_cache() {
+        let mut cache = GlyphCache::default();
+        for c in [' ', '\t', '\u{a0}', '\u{2003}', '\n', '\u{0}', '\u{7f}'] {
+            assert_eq!(lookup(c, &mut cache), None, "{c:?}");
+        }
+        assert!(cache.fallback_families_by_char.is_empty(), "a space must not trigger the all-fonts scan");
+        assert!(cache.entries.is_empty());
+        assert!(cache.by_char.is_empty());
+    }
+
+    #[test]
+    fn a_visible_character_still_gets_a_glyph_after_whitespace_was_skipped() {
+        let mut cache = GlyphCache::default();
+        assert_eq!(lookup(' ', &mut cache), None);
+        assert!(lookup('a', &mut cache).is_some());
     }
 }

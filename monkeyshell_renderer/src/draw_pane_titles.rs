@@ -421,6 +421,37 @@ mod tests {
     }
 
     #[test]
+    fn a_title_with_spaces_does_not_trigger_the_fallback_font_scan() {
+        let mut font_system = glyphon::FontSystem::new();
+        let metrics = glyphon::Metrics::new(16.0, 20.0);
+        let attrs = glyphon::Attrs::new().family(Renderer::resolve_family("monospace"));
+        let mut swash_cache = glyphon::SwashCache::new();
+        let mut glyph_cache = GlyphCache::default();
+        let titles = [title("cargo test -p monkeyshell", true, 600.0)];
+        let (_, glyphs) = Renderer::build_pane_titles_render(
+            &mut glyph_cache,
+            &mut font_system,
+            &mut swash_cache,
+            metrics,
+            &attrs,
+            10.0,
+            20.0,
+            16.0,
+            false,
+            800.0,
+            600.0,
+            monkeyshell_vt::Rgb { r: 0, g: 0, b: 0 },
+            monkeyshell_vt::Rgb { r: 255, g: 255, b: 255 },
+            monkeyshell_vt::Rgb { r: 128, g: 128, b: 128 },
+            monkeyshell_vt::Rgb { r: 60, g: 60, b: 60 },
+            &TitleColors::default(),
+            &titles,
+        );
+        assert!(!glyphs.is_empty());
+        assert!(!glyph_cache.fallback_families_by_char.contains_key(&' '));
+    }
+
+    #[test]
     fn an_empty_or_zero_size_title_bar_draws_nothing() {
         let (bg, glyphs) = render(&[title("x", true, 0.0)]);
         assert!(bg.is_empty() && glyphs.is_empty());
