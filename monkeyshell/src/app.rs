@@ -1092,6 +1092,24 @@ impl App {
                                     ui.checkbox(&mut terminal.bell.visual, "Visual flash");
                                     ui.checkbox(&mut terminal.bell.audible, "Play the system bell sound");
                                     ui.checkbox(&mut terminal.bell.urgent, "Flag the window as urgent while unfocused");
+                                    ui.add_space(8.0);
+                                    ui.separator();
+                                    ui.label(egui::RichText::new("Copy and paste").strong());
+                                    ui.checkbox(&mut terminal.copy_on_selection, "Copy to the clipboard when a selection is made");
+                                    ui.label("The selection is always copied to the primary selection (middle-click paste).");
+                                    ui.checkbox(&mut terminal.smart_copy, "Ctrl+C copies the selection when there is one");
+                                    ui.checkbox(&mut terminal.disable_mouse_paste, "Disable middle-click paste");
+                                    ui.horizontal(|ui| {
+                                        ui.label("Word characters");
+                                        ui.add(
+                                            egui::TextEdit::singleline(&mut terminal.word_chars)
+                                                .hint_text("kept inside a word on double-click")
+                                                .desired_width(200.0),
+                                        );
+                                        if ui.button("Reset").clicked() {
+                                            terminal.word_chars = monkeyshell_config::DEFAULT_WORD_CHARS.to_string();
+                                        }
+                                    });
                                     for issue in &terminal_issues {
                                         ui.colored_label(egui::Color32::from_rgb(230, 160, 60), issue);
                                     }

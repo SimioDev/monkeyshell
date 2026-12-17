@@ -462,4 +462,28 @@ mod tests {
         let outcome = pane.handle_exit(5, &config);
         assert!(matches!(outcome, PaneExit::Restarted | PaneExit::Held));
     }
+
+    fn double_click_word(word_chars: &str, text: &str, col: u16) -> Option<String> {
+        let mut config = Config::default();
+        config.terminal.shell = "/bin/sh".into();
+        config.terminal.word_chars = word_chars.into();
+        let mut pane = Pane::spawn(24, 80, &config).unwrap();
+        pane.vt.feed(b"\x1b[2J\x1b[H");
+        pane.vt.feed(text.as_bytes());
+        pane.vt.start_selection(monkeyshell_vt::SelectionKind::Semantic, 0, col, monkeyshell_vt::CellEdge::Left);
+        pane.vt.selected_text()
+    }
+
+    #[test]
+    fn configured_word_chars_decide_what_a_double_click_selects_in_a_real_pane() {
+        assert_eq!(
+            double_click_word(monkeyshell_config::DEFAULT_WORD_CHARS, "open /var/log/syslog-1 now", 8).as_deref(),
+            Some("/var/log/syslog-1")
+        );
+        assert_eq!(double_click_word("", "open /var/log/syslog-1 now", 11).as_deref(), Some("log"));
+        assert_eq!(
+            double_click_word(monkeyshell_config::DEFAULT_WORD_CHARS, "go https://a.io/x?y=1 ok", 8).as_deref(),
+            Some("https://a.io/x?y=1")
+        );
+    }
 }

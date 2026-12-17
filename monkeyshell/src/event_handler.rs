@@ -473,8 +473,13 @@ impl ApplicationHandler for App {
                             pane.mouse_button_down = false;
                             match pane.vt.selected_text() {
                                 Some(text) if !text.is_empty() => {
-                                    copy_to_clipboard(&mut self.clipboard, &text);
-                                    copy_to_primary(&mut self.clipboard, &text);
+                                    let targets = crate::terminal_behavior::selection_copy_targets(&self.config.terminal);
+                                    if targets.clipboard {
+                                        copy_to_clipboard(&mut self.clipboard, &text);
+                                    }
+                                    if targets.primary {
+                                        copy_to_primary(&mut self.clipboard, &text);
+                                    }
                                 }
                                 _ => pane.vt.clear_selection(),
                             }
@@ -488,7 +493,9 @@ impl ApplicationHandler for App {
                         self.close_tab_at(x, y);
                         return;
                     }
-                    self.paste_primary_into_focused();
+                    if crate::terminal_behavior::middle_click_pastes(&self.config.terminal) {
+                        self.paste_primary_into_focused();
+                    }
                 }
                 MouseButton::Right if state == ElementState::Pressed => {
                     if self.mouse_pos.1 < tab_bar_height(self.chrome_cell_size.1) as f64 {
@@ -675,6 +682,15 @@ impl ApplicationHandler for App {
                 let Some(pane) = self.panes.get_mut(&pane_id) else {
                     return;
                 };
+                let typed_combo = key_combo_from_event(self.modifiers, &event.logical_key);
+                if let Some(text) =
+                    crate::terminal_behavior::smart_copy_text(&self.config.terminal, typed_combo.as_ref(), &pane.vt)
+                {
+                    copy_to_clipboard(&mut self.clipboard, &text);
+                    pane.vt.clear_selection();
+                    self.selection_dirty = true;
+                    return;
+                }
                 if self.modifiers.alt_key()
                     && !self.modifiers.control_key()
                     && !self.modifiers.shift_key()

@@ -2,7 +2,7 @@ use std::os::unix::process::ExitStatusExt;
 use std::process::ExitStatus;
 use std::time::Duration;
 
-use monkeyshell_config::{ExitAction, TerminalSettings};
+use monkeyshell_config::{ExitAction, KeyCombo, TerminalSettings};
 use monkeyshell_vt::{Scroll, Vt};
 
 pub fn scroll_for_keystroke(vt: &mut Vt, settings: &TerminalSettings) -> bool {
@@ -19,6 +19,27 @@ pub fn scroll_for_output(vt: &mut Vt, settings: &TerminalSettings) -> bool {
         return true;
     }
     false
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SelectionCopy {
+    pub primary: bool,
+    pub clipboard: bool,
+}
+
+pub fn selection_copy_targets(settings: &TerminalSettings) -> SelectionCopy {
+    SelectionCopy { primary: true, clipboard: settings.copy_on_selection }
+}
+
+pub fn middle_click_pastes(settings: &TerminalSettings) -> bool {
+    !settings.disable_mouse_paste
+}
+
+pub fn smart_copy_text(settings: &TerminalSettings, combo: Option<&KeyCombo>, vt: &Vt) -> Option<String> {
+    if !settings.smart_copy || combo != Some(&KeyCombo::new(true, false, "c")) {
+        return None;
+    }
+    vt.selected_text().filter(|text| !text.is_empty())
 }
 
 pub const FAST_EXIT_WINDOW: Duration = Duration::from_secs(2);
@@ -174,5 +195,52 @@ mod tests {
         assert!(hold_message(7).contains("Process exited with code 7, press Enter to close"));
         assert!(restart_message(1).contains("code 1, restarting"));
         assert!(restart_loop_message(2).contains("not restarting"));
+    }
+
+    #[test]
+    fn primary_is_always_copied_and_the_clipboard_only_when_asked() {
+        let mut settings = TerminalSettings::default();
+        assert_eq!(selection_copy_targets(&settings), SelectionCopy { primary: true, clipboard: false });
+        settings.copy_on_selection = true;
+        assert_eq!(selection_copy_targets(&settings), SelectionCopy { primary: true, clipboard: true });
+    }
+
+    #[test]
+    fn middle_click_paste_can_be_disabled() {
+        let mut settings = TerminalSettings::default();
+        assert!(middle_click_pastes(&settings));
+        settings.disable_mouse_paste = true;
+        assert!(!middle_click_pastes(&settings));
+    }
+
+    fn vt_with_selection() -> Vt {
+        let mut vt = Vt::new(2, 20, monkeyshell_vt::Rgb { r: 1, g: 1, b: 1 }, monkeyshell_vt::Rgb { r: 0, g: 0, b: 0 });
+        vt.feed(b"hello world");
+        vt.start_selection(monkeyshell_vt::SelectionKind::Simple, 0, 0, monkeyshell_vt::CellEdge::Left);
+        vt.update_selection(0, 4, monkeyshell_vt::CellEdge::Right);
+        vt
+    }
+
+    #[test]
+    fn smart_copy_copies_the_selection_on_ctrl_c_only_when_enabled() {
+        let vt = vt_with_selection();
+        let ctrl_c = KeyCombo::new(true, false, "c");
+        let mut settings = TerminalSettings::default();
+        assert_eq!(smart_copy_text(&settings, Some(&ctrl_c), &vt), None);
+        settings.smart_copy = true;
+        assert_eq!(smart_copy_text(&settings, Some(&ctrl_c), &vt).as_deref(), Some("hello"));
+    }
+
+    #[test]
+    fn smart_copy_falls_through_to_sigint_without_a_selection_or_with_other_keys() {
+        let settings = TerminalSettings { smart_copy: true, ..TerminalSettings::default() };
+        let ctrl_c = KeyCombo::new(true, false, "c");
+        let empty = Vt::new(2, 20, monkeyshell_vt::Rgb { r: 1, g: 1, b: 1 }, monkeyshell_vt::Rgb { r: 0, g: 0, b: 0 });
+        assert_eq!(smart_copy_text(&settings, Some(&ctrl_c), &empty), None);
+        let vt = vt_with_selection();
+        assert_eq!(smart_copy_text(&settings, Some(&KeyCombo::new(true, false, "x")), &vt), None);
+        assert_eq!(smart_copy_text(&settings, Some(&KeyCombo::new(true, true, "c")), &vt), None);
+        assert_eq!(smart_copy_text(&settings, Some(&KeyCombo::new(false, false, "c")), &vt), None);
+        assert_eq!(smart_copy_text(&settings, None, &vt), None);
     }
 }
