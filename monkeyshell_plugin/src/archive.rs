@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::fmt;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
@@ -5,6 +6,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use zip::write::SimpleFileOptions;
+use zip::result::ZipError;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 const MAX_ENTRIES: usize = 200;
@@ -19,6 +21,8 @@ pub enum ArchiveError {
     Zip(String),
     UnsafePath(String),
     Symlink(String),
+    Encrypted(String),
+    Duplicate(String),
     TooManyEntries,
     TooLarge,
     MissingManifest,
@@ -31,6 +35,8 @@ impl fmt::Display for ArchiveError {
             ArchiveError::Zip(message) => write!(f, "not a valid plugin archive: {message}"),
             ArchiveError::UnsafePath(path) => write!(f, "archive entry `{path}` would escape the plugin folder"),
             ArchiveError::Symlink(path) => write!(f, "archive entry `{path}` is a symbolic link"),
+            ArchiveError::Encrypted(path) => write!(f, "archive entry `{path}` is encrypted"),
+            ArchiveError::Duplicate(path) => write!(f, "archive contains `{path}` more than once"),
             ArchiveError::TooManyEntries => write!(f, "archive has more than {MAX_ENTRIES} entries"),
             ArchiveError::TooLarge => write!(f, "archive is larger than the allowed size"),
             ArchiveError::MissingManifest => write!(f, "archive does not contain a plugin.toml"),
@@ -52,6 +58,10 @@ impl From<zip::result::ZipError> for ArchiveError {
     }
 }
 
+fn entry_label(entry: &zip::read::ZipFile<'_, File>) -> String {
+    String::from_utf8_lossy(entry.name_raw()).into_owned()
+}
+
 fn common_top_folder(names: &[PathBuf]) -> Option<PathBuf> {
     let first = names.first()?.components().next()?;
     let all_share = names.iter().all(|name| {
@@ -67,14 +77,32 @@ pub fn extract(archive: &Path, dest: &Path) -> Result<(), ArchiveError> {
         return Err(ArchiveError::TooManyEntries);
     }
     let mut names = Vec::with_capacity(zip.len());
+    let mut seen = HashSet::new();
     let mut declared_total: u64 = 0;
     for index in 0..zip.len() {
-        let entry = zip.by_index(index)?;
+        let entry = match zip.by_index(index) {
+            Ok(entry) => entry,
+            Err(ZipError::UnsupportedArchive(reason)) if reason.to_lowercase().contains("password") => {
+                let label = format!("#{index}");
+                return Err(ArchiveError::Encrypted(label));
+            }
+            Err(err) => return Err(err.into()),
+        };
+        if entry.encrypted() {
+            return Err(ArchiveError::Encrypted(entry_label(&entry)));
+        }
+        let raw_name = entry.name_raw();
+        if raw_name.first().is_some_and(|byte| matches!(byte, b'/' | b'\\')) || raw_name.contains(&b'\\') {
+            return Err(ArchiveError::UnsafePath(entry_label(&entry)));
+        }
         let name = entry
             .enclosed_name()
-            .ok_or_else(|| ArchiveError::UnsafePath(entry.name().to_string()))?;
+            .ok_or_else(|| ArchiveError::UnsafePath(entry_label(&entry)))?;
         if entry.unix_mode().is_some_and(|mode| mode & FILE_TYPE_MASK == SYMLINK_MODE) {
-            return Err(ArchiveError::Symlink(entry.name().to_string()));
+            return Err(ArchiveError::Symlink(entry_label(&entry)));
+        }
+        if !seen.insert(name.clone()) {
+            return Err(ArchiveError::Duplicate(name.to_string_lossy().into_owned()));
         }
         if entry.size() > MAX_FILE_BYTES {
             return Err(ArchiveError::TooLarge);
@@ -184,6 +212,84 @@ mod tests {
         writer.finish().unwrap();
     }
 
+
+    struct RawEntry<'a> {
+        local_name: &'a [u8],
+        central_name: &'a [u8],
+        data: &'a [u8],
+        mode: u32,
+        flags: u16,
+    }
+
+    fn raw<'a>(name: &'a [u8], data: &'a [u8], mode: u32) -> RawEntry<'a> {
+        RawEntry { local_name: name, central_name: name, data, mode, flags: 0 }
+    }
+
+    fn crc32(data: &[u8]) -> u32 {
+        let mut crc = !0u32;
+        for byte in data {
+            crc ^= u32::from(*byte);
+            for _ in 0..8 {
+                crc = if crc & 1 == 1 { (crc >> 1) ^ 0xEDB8_8320 } else { crc >> 1 };
+            }
+        }
+        !crc
+    }
+
+    fn write_raw_zip(path: &Path, entries: &[RawEntry<'_>]) {
+        let mut body: Vec<u8> = Vec::new();
+        let mut central: Vec<u8> = Vec::new();
+        for entry in entries {
+            let offset = body.len() as u32;
+            let crc = crc32(entry.data);
+            let size = entry.data.len() as u32;
+            body.extend_from_slice(&0x0403_4b50u32.to_le_bytes());
+            body.extend_from_slice(&20u16.to_le_bytes());
+            body.extend_from_slice(&entry.flags.to_le_bytes());
+            body.extend_from_slice(&0u16.to_le_bytes());
+            body.extend_from_slice(&0u16.to_le_bytes());
+            body.extend_from_slice(&0x21u16.to_le_bytes());
+            body.extend_from_slice(&crc.to_le_bytes());
+            body.extend_from_slice(&size.to_le_bytes());
+            body.extend_from_slice(&size.to_le_bytes());
+            body.extend_from_slice(&(entry.local_name.len() as u16).to_le_bytes());
+            body.extend_from_slice(&0u16.to_le_bytes());
+            body.extend_from_slice(entry.local_name);
+            body.extend_from_slice(entry.data);
+
+            central.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
+            central.extend_from_slice(&((3u16 << 8) | 20).to_le_bytes());
+            central.extend_from_slice(&20u16.to_le_bytes());
+            central.extend_from_slice(&entry.flags.to_le_bytes());
+            central.extend_from_slice(&0u16.to_le_bytes());
+            central.extend_from_slice(&0u16.to_le_bytes());
+            central.extend_from_slice(&0x21u16.to_le_bytes());
+            central.extend_from_slice(&crc.to_le_bytes());
+            central.extend_from_slice(&size.to_le_bytes());
+            central.extend_from_slice(&size.to_le_bytes());
+            central.extend_from_slice(&(entry.central_name.len() as u16).to_le_bytes());
+            central.extend_from_slice(&0u16.to_le_bytes());
+            central.extend_from_slice(&0u16.to_le_bytes());
+            central.extend_from_slice(&0u16.to_le_bytes());
+            central.extend_from_slice(&0u16.to_le_bytes());
+            central.extend_from_slice(&(entry.mode << 16).to_le_bytes());
+            central.extend_from_slice(&offset.to_le_bytes());
+            central.extend_from_slice(entry.central_name);
+        }
+        let central_offset = body.len() as u32;
+        let central_size = central.len() as u32;
+        body.extend_from_slice(&central);
+        body.extend_from_slice(&0x0605_4b50u32.to_le_bytes());
+        body.extend_from_slice(&0u16.to_le_bytes());
+        body.extend_from_slice(&0u16.to_le_bytes());
+        body.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+        body.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+        body.extend_from_slice(&central_size.to_le_bytes());
+        body.extend_from_slice(&central_offset.to_le_bytes());
+        body.extend_from_slice(&0u16.to_le_bytes());
+        fs::write(path, body).unwrap();
+    }
+
     #[test]
     fn pack_then_extract_round_trips_files_and_the_executable_bit() {
         let tmp = tempdir().unwrap();
@@ -228,8 +334,13 @@ mod tests {
         assert!(!tmp.path().join("escaped.txt").exists());
 
         let absolute = tmp.path().join("abs.zip");
-        make_zip(&absolute, &[("/tmp/absolute-escape", b"pwn", 0o644)]);
+        write_raw_zip(&absolute, &[raw(b"plugin.toml", b"x", 0o644), raw(b"/tmp/absolute-escape", b"pwn", 0o644)]);
         assert!(matches!(extract(&absolute, &tmp.path().join("out2")), Err(ArchiveError::UnsafePath(_))));
+
+        let dotted = tmp.path().join("dotted.zip");
+        write_raw_zip(&dotted, &[raw(b"plugin.toml", b"x", 0o644), raw(b"a/../../up.txt", b"pwn", 0o644)]);
+        assert!(matches!(extract(&dotted, &tmp.path().join("out3")), Err(ArchiveError::UnsafePath(_))));
+        assert!(!tmp.path().join("up.txt").exists());
     }
 
     #[test]
@@ -277,5 +388,92 @@ mod tests {
             extract(&tmp.path().join("missing.zip"), &tmp.path().join("out")),
             Err(ArchiveError::Io(_))
         ));
+    }
+
+    #[test]
+    fn setuid_setgid_and_sticky_bits_are_never_preserved() {
+        let tmp = tempdir().unwrap();
+        let archive = tmp.path().join("suid.zip");
+        write_raw_zip(
+            &archive,
+            &[
+                raw(b"plugin.toml", b"x", 0o104644),
+                raw(b"run.sh", b"y", 0o106755),
+                raw(b"tool", b"z", 0o103777),
+            ],
+        );
+        let out = tmp.path().join("out");
+        extract(&archive, &out).unwrap();
+        for (name, expected) in [("plugin.toml", 0o644), ("run.sh", 0o755), ("tool", 0o755)] {
+            let mode = fs::metadata(out.join(name)).unwrap().permissions().mode() & 0o7777;
+            assert_eq!(mode, expected, "{name}");
+        }
+    }
+
+    #[test]
+    fn encrypted_entries_are_rejected_without_panicking() {
+        let tmp = tempdir().unwrap();
+        let archive = tmp.path().join("enc.zip");
+        let mut encrypted = raw(b"secret.txt", b"0123456789ab", 0o644);
+        encrypted.flags = 1;
+        write_raw_zip(&archive, &[raw(b"plugin.toml", b"x", 0o644), encrypted]);
+        assert!(matches!(extract(&archive, &tmp.path().join("out")), Err(ArchiveError::Encrypted(_))));
+
+        let aes = tmp.path().join("aes.zip");
+        let mut entry = raw(b"plugin.toml", b"\x01\x00\x00\x00", 0o644);
+        entry.flags = 1;
+        write_raw_zip(&aes, &[entry]);
+        assert!(extract(&aes, &tmp.path().join("out2")).is_err());
+    }
+
+    #[test]
+    fn a_local_header_name_that_differs_from_the_central_directory_is_never_trusted() {
+        let tmp = tempdir().unwrap();
+        let archive = tmp.path().join("mismatch.zip");
+        let mut sneaky = raw(b"harmless.txt", b"pwn", 0o644);
+        sneaky.local_name = b"../escape.t";
+        write_raw_zip(&archive, &[raw(b"plugin.toml", b"x", 0o644), sneaky]);
+        let out = tmp.path().join("out");
+        let result = extract(&archive, &out);
+        assert!(!tmp.path().join("escape.t").exists());
+        assert!(!out.join("escape.t").exists());
+        if result.is_ok() {
+            assert!(out.join("harmless.txt").is_file());
+        }
+    }
+
+    #[test]
+    fn duplicate_entries_are_rejected() {
+        let tmp = tempdir().unwrap();
+        let archive = tmp.path().join("dup.zip");
+        write_raw_zip(
+            &archive,
+            &[raw(b"plugin.toml", b"x", 0o644), raw(b"run.sh", b"a", 0o755), raw(b"./run.sh", b"b", 0o755)],
+        );
+        assert!(matches!(extract(&archive, &tmp.path().join("out")), Err(ArchiveError::Duplicate(_))));
+    }
+
+    #[test]
+    fn unusual_and_unicode_names_extract_inside_the_destination() {
+        let tmp = tempdir().unwrap();
+        let archive = tmp.path().join("names.zip");
+        let names: [&[u8]; 4] =
+            ["plugin.toml", "docs/ünï-cödé 猿.txt", "with space/a b.txt", "emoji-🐒.sh"].map(str::as_bytes);
+        let entries: Vec<RawEntry<'_>> = names.iter().map(|n| raw(n, b"x", 0o644)).collect();
+        write_raw_zip(&archive, &entries);
+        let out = tmp.path().join("out");
+        extract(&archive, &out).unwrap();
+        assert!(out.join("docs/ünï-cödé 猿.txt").is_file());
+        assert!(out.join("with space/a b.txt").is_file());
+        assert!(out.join("emoji-🐒.sh").is_file());
+
+        let invalid = tmp.path().join("invalid.zip");
+        write_raw_zip(&invalid, &[raw(b"plugin.toml", b"x", 0o644), raw(b"bad\xff\xfename", b"y", 0o644)]);
+        let _ = extract(&invalid, &tmp.path().join("out2"));
+        let backslash = tmp.path().join("backslash.zip");
+        write_raw_zip(&backslash, &[raw(b"plugin.toml", b"x", 0o644), raw(b"..\\evil.txt", b"y", 0o644)]);
+        let _ = extract(&backslash, &tmp.path().join("out3"));
+        assert!(!tmp.path().join("evil.txt").exists());
+        assert!(!tmp.path().join("out3").join("..").join("evil.txt").exists());
     }
 }
