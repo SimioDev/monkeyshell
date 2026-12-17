@@ -70,6 +70,27 @@ cd monkeyshell
 
 `install.sh` installs the binary to `~/.local/bin`, the icons and a desktop entry. Inside a release it installs the bundled binary; in a clone it builds in release mode first (several minutes). Run it again to update.
 
+## Configuration
+
+Settings live in `~/.config/monkeyshell/monkeyshell.toml` and are edited from Preferences. Every key is optional and a malformed value falls back to its default without discarding the rest of the file. The `[terminal]` section:
+
+```toml
+[terminal]
+shell = ""                  # empty = $SHELL, then /bin/sh
+login_shell = false         # start the shell as a login shell (argv0 "-zsh")
+command = ""                # empty = interactive shell; otherwise run as: shell -c "command"
+working_directory = ""      # new tabs; empty = same folder as the focused pane
+scrollback_lines = 10000    # 0 to 100000, 0 = no history
+scroll_on_output = false
+scroll_on_keystroke = true
+exit_action = "close"       # close | hold | restart
+bell = ["visual"]           # none | visual | audible | urgent (string or list)
+copy_on_selection = false   # also fill the clipboard, not only the primary selection
+smart_copy = false          # Ctrl+C copies the selection when there is one
+disable_mouse_paste = false # middle-click does not paste
+word_chars = "-,./?%&#:_=+@~"  # kept inside a word on double-click
+```
+
 ## Plugins
 
 Plugins add actions to the right-click menu and the command palette, optionally with their own keyboard shortcut (the app's own shortcuts always win), and are managed from Preferences, Plugins: import, enable, disable, remove and export, so they can be shared as a single `.mcplugin` file. Importing never runs anything until you review and trust it. See [docs/plugins.md](docs/plugins.md) and `examples/plugins/`.

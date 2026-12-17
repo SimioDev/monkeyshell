@@ -4,6 +4,12 @@ All notable changes to MonkeyShell are listed here. The project follows semantic
 
 ## Unreleased
 
+- New `[terminal]` config section with a Terminal page in Preferences. Shell and startup: `shell` (empty means `$SHELL`, then `/bin/sh`; a missing shell falls back and prints a warning in the pane), `login_shell` (argv0 gets a leading dash), `command` (run as `shell -c "command"`, passed as one argument with no substitution) and `working_directory` (new tabs and splits; `~` is expanded; empty inherits the focused pane's folder when the shell reports it via OSC 7).
+- Scrollback: `scrollback_lines` (0 to 100000, default 10000, 0 means no history), `scroll_on_output` (default off) and `scroll_on_keystroke` (default on). Unlimited history is not offered.
+- `exit_action`: `close` (default), `hold` (keeps the pane with "Process exited with code N, press Enter to close") or `restart` (relaunches the shell; three exits under 2 s in a row stop it and hold the pane).
+- `bell`: `none`, `visual`, `audible` and `urgent`, as a string or a list. `features.bell_flash` still works and maps to `visual` when `bell` is absent. Audible plays the system bell sound without blocking (at most one per 250 ms), urgent flags the window only while it is unfocused.
+- Copy and paste: `copy_on_selection`, `smart_copy`, `disable_mouse_paste` and `word_chars` (default `-,./?%&#:_=+@~`). Behaviour change: releasing a selection now copies to the primary selection only; set `copy_on_selection = true` to also fill the clipboard, as before.
+- Malformed `[terminal]` values fall back per field to their defaults and never discard the rest of the config. The saved file now always includes the `[terminal]` section.
 - Security: plugin archive import moved to `zip` 9.9 (fixes RUSTSEC-2026-0367, 0368, 0369, 0429, 0545 and 0548) and `serde_json` 1.0.157 (RUSTSEC-2026-0649, 0650, 0659). Import now also rejects encrypted entries, duplicate names, absolute and backslash paths, and never keeps setuid, setgid or sticky bits.
 - Dependencies: `toml` 1.x, `base64` 0.23, `sha2` 0.11, `pollster` 1.0, `ab_glyph` 0.2.33, and replacements for yanked `serde`, `pin-project-lite` and `owned_ttf_parser` releases. Config, layout and plugin state files keep their format; floats such as `background_opacity` are now written in shortest form (`0.85`), and the old long form still loads.
 - CI: `actions/checkout` v7 and `softprops/action-gh-release` v3.
