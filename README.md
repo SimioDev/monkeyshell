@@ -4,6 +4,13 @@
 
 <h1 align="center">MonkeyShell</h1>
 
+<p align="center">
+  <a href="https://github.com/SimioDev/monkeyshell/actions/workflows/ci.yml"><img src="https://github.com/SimioDev/monkeyshell/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/SimioDev/monkeyshell/releases/latest"><img src="https://img.shields.io/github/v/release/SimioDev/monkeyshell" alt="Latest release"></a>
+  <a href="LICENSE-MIT"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue" alt="License"></a>
+  <a href="https://simiodev.github.io/monkeyshell/"><img src="https://img.shields.io/badge/website-simiodev.github.io%2Fmonkeyshell-3cf47e" alt="Website"></a>
+</p>
+
 GPU-accelerated terminal emulator for Linux/GNOME/Wayland, built in Rust on top of `alacritty_terminal`, `wgpu` and `glyphon`.
 
 ## Features
