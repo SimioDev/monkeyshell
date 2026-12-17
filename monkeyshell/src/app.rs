@@ -214,6 +214,8 @@ pub(crate) struct App {
     pub(crate) touch_device_id: Option<winit::event::DeviceId>,
     pub(crate) cursor_blink: crate::appearance::CursorBlink,
     pub(crate) palette_preset_selected: usize,
+    pub(crate) ui_control_enabled: bool,
+    pub(crate) ui_waiters: Vec<crate::ui_control::UiWaiter>,
 }
 
 type TitleRenderData = (PixelRect, String, Option<String>, bool, bool, Option<AgentStatus>);
@@ -345,10 +347,12 @@ impl App {
             touch_device_id: None,
             cursor_blink: crate::appearance::CursorBlink::new(Instant::now()),
             palette_preset_selected: 0,
+            ui_control_enabled: crate::ui_control::ui_control_enabled_from_env(),
+            ui_waiters: Vec::new(),
         }
     }
 
-    pub(crate) fn handle_context_menu_click(&mut self, event_loop: &ActiveEventLoop, x: f64, y: f64) {
+    pub(crate) fn handle_context_menu_click(&mut self, x: f64, y: f64) {
         let Some(menu) = self.context_menu.take() else {
             return;
         };
@@ -366,7 +370,7 @@ impl App {
                 return;
             }
             MenuAction::ClosePane => {
-                self.request_close_focused_pane(event_loop);
+                self.request_close_focused_pane();
                 return;
             }
             MenuAction::NewTab => {
@@ -2336,9 +2340,9 @@ impl App {
         }
     }
 
-    pub(crate) fn perform_key_action(&mut self, event_loop: &ActiveEventLoop, action: KeyAction) {
+    pub(crate) fn perform_key_action(&mut self, action: KeyAction) {
         match action {
-            KeyAction::ClosePane => self.request_close_focused_pane(event_loop),
+            KeyAction::ClosePane => self.request_close_focused_pane(),
             other => self.perform_key_action_without_loop(other),
         }
     }
@@ -2726,7 +2730,7 @@ impl App {
         }
     }
 
-    pub(crate) fn request_close_focused_pane(&mut self, event_loop: &ActiveEventLoop) {
+    pub(crate) fn request_close_focused_pane(&mut self) {
         let Some(focused) = self.tabs.get(self.active_tab).map(|tab| tab.focused) else {
             return;
         };
@@ -2734,7 +2738,7 @@ impl App {
             self.pending_close = Some(CloseRequest::Pane(focused));
             self.pending_close_dirty = true;
         } else {
-            self.close_focused_pane(event_loop);
+            self.close_focused_pane();
         }
     }
 
@@ -2814,14 +2818,14 @@ impl App {
         Some(full_output)
     }
 
-    pub(crate) fn close_focused_pane(&mut self, event_loop: &ActiveEventLoop) {
+    pub(crate) fn close_focused_pane(&mut self) {
         let Some(tab) = self.tabs.get(self.active_tab) else {
             return;
         };
         let focused = tab.focused;
         self.close_pane(focused);
         if self.tabs.is_empty() {
-            event_loop.exit();
+            self.quit_requested = true;
             return;
         }
         self.layout_dirty = true;
@@ -3328,6 +3332,7 @@ impl App {
             ControlRequest::ActivityLog { reply } => {
                 let _ = reply.send(self.control_activity_log());
             }
+            ControlRequest::Ui { op, reply } => self.handle_ui_request(op, reply),
         }
     }
 
@@ -3411,6 +3416,11 @@ impl App {
     }
 
     pub(crate) fn redraw(&mut self) {
+        self.redraw_frame();
+        self.finish_ui_waiters();
+    }
+
+    fn redraw_frame(&mut self) {
         self.pump_pty();
         self.ensure_layout_current();
         self.sync_window_title();
@@ -3695,7 +3705,7 @@ impl App {
         self.relayout_active_tab(width as f32, height as f32);
     }
 
-    pub(crate) fn handle_key_release(&mut self, event: &winit::event::KeyEvent) {
+    pub(crate) fn handle_key_release(&mut self, event: &crate::key_input::KeyInput) {
         if self.context_menu.is_some() {
             return;
         }

@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
+mod capture;
 mod glyph_cache;
 mod draw_context_menu;
 mod draw_pane_titles;
@@ -8,6 +9,7 @@ mod draw_panels;
 mod draw_tab_bar;
 mod pipeline;
 
+pub use capture::CapturedFrame;
 pub use glyph_cache::GlyphCache;
 use glyph_cache::{CachedGlyph, GLYPH_CACHE_CAPACITY, GlyphCacheKey};
 
@@ -332,6 +334,9 @@ pub struct Renderer<'window> {
     egui_state: egui_winit::State,
     egui_renderer: egui_wgpu::Renderer,
     egui_pending_free: Vec<egui::TextureId>,
+    capture_requested: bool,
+    captured: Option<CapturedFrame>,
+    surface_can_copy: bool,
 }
 
 impl<'window> Renderer<'window> {
@@ -424,6 +429,11 @@ impl<'window> Renderer<'window> {
             surface_config.format = format;
         }
         let alpha_modes = capabilities.alpha_modes.clone();
+        let surface_can_copy = capabilities.usages.contains(wgpu::TextureUsages::COPY_SRC)
+            && capture::PixelLayout::from_format(surface_config.format).is_some();
+        if surface_can_copy {
+            surface_config.usage |= wgpu::TextureUsages::COPY_SRC;
+        }
 
         let background_opacity = config.colors.background_opacity;
         let alpha_mode_basis_opaque = background_opacity >= 1.0;
@@ -575,6 +585,9 @@ impl<'window> Renderer<'window> {
             egui_state,
             egui_renderer,
             egui_pending_free: Vec::new(),
+            capture_requested: false,
+            captured: None,
+            surface_can_copy,
         })
     }
 
@@ -583,6 +596,19 @@ impl<'window> Renderer<'window> {
         current_basis_opaque != (new_opacity >= 1.0)
     }
 
+
+    pub fn request_capture(&mut self) -> bool {
+        self.capture_requested = self.surface_can_copy;
+        self.surface_can_copy
+    }
+
+    pub fn take_capture(&mut self) -> Option<CapturedFrame> {
+        self.captured.take()
+    }
+
+    pub fn egui_inject_events(&mut self, events: Vec<egui::Event>) {
+        self.egui_state.egui_input_mut().events.extend(events);
+    }
 
     pub fn egui_context(&self) -> egui::Context {
         self.egui_ctx.clone()
@@ -1242,7 +1268,15 @@ impl<'window> Renderer<'window> {
             self.egui_renderer.free_texture(&id);
         }
 
+        let capture_buffer = if std::mem::take(&mut self.capture_requested) {
+            Some(self.encode_capture_copy(&mut encoder, &surface_texture.texture))
+        } else {
+            None
+        };
         self.queue.submit(Some(encoder.finish()));
+        if let Some((buffer, padded_row)) = capture_buffer {
+            self.captured = self.read_capture(&buffer, padded_row, surface_texture.texture.width(), surface_texture.texture.height());
+        }
         self.queue.present(surface_texture);
         self.atlas.trim();
         false
@@ -1302,6 +1336,55 @@ impl<'window> Renderer<'window> {
                 style,
             );
         }
+    }
+
+    fn encode_capture_copy(&self, encoder: &mut wgpu::CommandEncoder, texture: &wgpu::Texture) -> (wgpu::Buffer, u32) {
+        let width = texture.width();
+        let height = texture.height();
+        let layout = capture::PixelLayout::from_format(texture.format()).unwrap_or(capture::PixelLayout::Rgba8);
+        let padded_row = capture::padded_bytes_per_row(width, layout.bytes_per_pixel());
+        let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("monkeyshell_renderer capture buffer"),
+            size: padded_row as u64 * height as u64,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        encoder.copy_texture_to_buffer(
+            texture.as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(padded_row),
+                    rows_per_image: Some(height),
+                },
+            },
+            wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+        );
+        (buffer, padded_row)
+    }
+
+    fn read_capture(&self, buffer: &wgpu::Buffer, padded_row: u32, width: u32, height: u32) -> Option<CapturedFrame> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        buffer.slice(..).map_async(wgpu::MapMode::Read, move |result| {
+            let _ = tx.send(result);
+        });
+        let _ = self.device.poll(wgpu::PollType::wait_indefinitely());
+        rx.recv().ok()?.ok()?;
+        let frame = {
+            let data = buffer.slice(..).get_mapped_range().ok()?;
+            let layout = capture::PixelLayout::from_format(self.surface_config.format)?;
+            capture::frame_from_padded(
+                &data,
+                width,
+                height,
+                padded_row,
+                layout,
+                self.premultiplied_alpha,
+            )
+        };
+        buffer.unmap();
+        Some(frame)
     }
 
     fn write_quad_instances(&mut self, instances: &[QuadInstance]) {

@@ -1,5 +1,4 @@
 use winit::keyboard::{Key, KeyCode, ModifiersState, NamedKey, PhysicalKey};
-use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
 
 use monkeyshell_vt::{
     KITTY_FLAG_REPORT_ALL_KEYS, KITTY_FLAG_REPORT_ALTERNATE_KEYS, KITTY_FLAG_REPORT_ASSOCIATED_TEXT,
@@ -70,8 +69,8 @@ fn kitty_modifier_value(modifiers: ModifiersState) -> u16 {
     1 + bits
 }
 
-fn kitty_codepoint_without_modifiers(event: &winit::event::KeyEvent) -> Option<u32> {
-    match event.key_without_modifiers() {
+fn kitty_codepoint_without_modifiers(event: &crate::key_input::KeyInput) -> Option<u32> {
+    match &event.key_without_modifiers {
         Key::Character(s) => s.chars().next().map(|c| c as u32),
         _ => None,
     }
@@ -262,7 +261,7 @@ fn kitty_encode_key(
 }
 
 pub(crate) fn kitty_key_event_to_bytes(
-    event: &winit::event::KeyEvent,
+    event: &crate::key_input::KeyInput,
     modifiers: ModifiersState,
     flags: u8,
     event_type: KittyEventType,

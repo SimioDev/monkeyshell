@@ -147,13 +147,13 @@ impl App {
         }
     }
 
-    pub(crate) fn press_pane_title(&mut self, event_loop: &ActiveEventLoop, hit: TitleHit) {
+    pub(crate) fn press_pane_title(&mut self, hit: TitleHit) {
         if let Some(tab) = self.tabs.get_mut(self.active_tab) {
             tab.focused = hit.pane;
             self.layout_dirty = true;
         }
         match self.register_title_click(hit, std::time::Instant::now()) {
-            TitleAction::Close => self.request_close_focused_pane(event_loop),
+            TitleAction::Close => self.request_close_focused_pane(),
             TitleAction::Rename => self.open_pane_rename(hit.pane),
             TitleAction::Drag => {
                 self.title_drag = Some(hit.pane);

@@ -1,4 +1,5 @@
 use super::*;
+use crate::key_input::KeyInput;
 
 impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
@@ -57,7 +58,105 @@ impl ApplicationHandler for App {
         }
     }
 
-    fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+    fn window_event(&mut self, _event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        self.handle_window_event(event);
+    }
+
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        self.drain_control_requests();
+        self.expire_ui_waiters(Instant::now());
+        if self.quit_requested {
+            event_loop.exit();
+            return;
+        }
+        // Pump the PTY even when no window event arrived this tick, so
+        // shell output shows up continuously rather than only on input.
+        let pty_dirty = self.pump_pty();
+        self.reap_exited_panes();
+        self.broadcast_control_events();
+        if self.tabs.is_empty() {
+            event_loop.exit();
+            return;
+        }
+        if let Some((x, y)) = self.touch_tracker.take_long_press(Instant::now())
+            && let Some(device_id) = self.touch_device_id
+        {
+            self.mouse_pos = (x, y);
+            if self.touch_pressed {
+                self.touch_pressed = false;
+                self.handle_window_event(WindowEvent::MouseInput {
+                    device_id,
+                    state: ElementState::Released,
+                    button: MouseButton::Left,
+                });
+            }
+            for state in [ElementState::Pressed, ElementState::Released] {
+                self.handle_window_event(WindowEvent::MouseInput {
+                    device_id,
+                    state,
+                    button: MouseButton::Right,
+                });
+            }
+        }
+        let autoscrolled = self.tick_selection_autoscroll();
+        let resize_dirty = std::mem::take(&mut self.resize_dirty);
+        let scroll_dirty = std::mem::take(&mut self.scroll_dirty);
+        let selection_dirty = std::mem::take(&mut self.selection_dirty) || autoscrolled;
+        let context_menu_dirty = std::mem::take(&mut self.context_menu_dirty);
+        let preferences_dirty = std::mem::take(&mut self.preferences_dirty);
+        let search_dirty = std::mem::take(&mut self.search_dirty);
+        let tab_rename_dirty = std::mem::take(&mut self.tab_rename_dirty);
+        let pending_close_dirty = std::mem::take(&mut self.pending_close_dirty);
+        let changes_polled = self.poll_changes();
+        let changes_dirty = std::mem::take(&mut self.changes_dirty) || changes_polled;
+        let branch_polled = self.branch_cache.poll(Instant::now());
+        let agents_ticked = self.tick_agents(Instant::now());
+        let agents_dirty = std::mem::take(&mut self.agents_dirty) || agents_ticked;
+        let claude_polled = self.poll_claude();
+        let claude_dirty = std::mem::take(&mut self.claude_dirty) || claude_polled;
+        let layout_dirty = std::mem::take(&mut self.layout_dirty);
+        let now = Instant::now();
+        let bell_flash_pending = self
+            .panes
+            .values()
+            .any(|pane| pane.bell_flash_started.is_some_and(|started| bell_flash_active(started, now)));
+        if (pty_dirty
+            || resize_dirty
+            || scroll_dirty
+            || selection_dirty
+            || context_menu_dirty
+            || preferences_dirty
+            || search_dirty
+            || tab_rename_dirty
+            || pending_close_dirty
+            || claude_dirty
+            || changes_dirty
+            || agents_dirty
+            || branch_polled
+            || layout_dirty
+            || bell_flash_pending)
+            && let Some(window) = self.window.as_ref()
+        {
+            window.request_redraw();
+        }
+        let blink_interval = Duration::from_millis(self.config.appearance.cursor.blink_interval_ms as u64);
+        let blink_now = Instant::now();
+        let blink_active = self.focused_cursor_blinks();
+        let mut wake = Duration::from_millis(WAIT_MS);
+        if self.cursor_blink.tick(blink_active, blink_now, blink_interval)
+            && let Some(window) = self.window.as_ref()
+        {
+            window.request_redraw();
+        }
+        if blink_active {
+            wake = wake.min(self.cursor_blink.next_wake(blink_now, blink_interval));
+        }
+        event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + wake));
+    }
+}
+
+impl App {
+    pub(crate) fn handle_window_event(&mut self, event: WindowEvent) {
         if (self.divider_drag.is_some() || self.title_drag.is_some())
             && (matches!(event, WindowEvent::Focused(false)) || self.palette_open || self.another_modal_is_open())
         {
@@ -212,7 +311,7 @@ impl ApplicationHandler for App {
             WindowEvent::RedrawRequested => {
                 self.redraw();
                 if let Some(action) = self.palette_pending_action.take() {
-                    self.perform_key_action(event_loop, action);
+                    self.perform_key_action(action);
                 }
             }
             WindowEvent::ModifiersChanged(modifiers) => {
@@ -373,7 +472,7 @@ impl ApplicationHandler for App {
                         && !over_chrome
                         && let Some(hit) = self.pane_title_hit(x, y)
                     {
-                        self.press_pane_title(event_loop, hit);
+                        self.press_pane_title(hit);
                         return;
                     }
                     if state == ElementState::Released && self.end_divider_drag() {
@@ -410,7 +509,7 @@ impl ApplicationHandler for App {
                     if self.context_menu.is_some() {
                         if state == ElementState::Pressed {
                             let (x, y) = self.mouse_pos;
-                            self.handle_context_menu_click(event_loop, x, y);
+                            self.handle_context_menu_click(x, y);
                         }
                         return;
                     }
@@ -578,10 +677,7 @@ impl ApplicationHandler for App {
                         if self.touch_tracker.finger_count() >= 2 {
                             if self.touch_pressed {
                                 self.touch_pressed = false;
-                                self.window_event(
-                                    event_loop,
-                                    _id,
-                                    WindowEvent::MouseInput {
+                                self.handle_window_event(WindowEvent::MouseInput {
                                         device_id,
                                         state: ElementState::Released,
                                         button: MouseButton::Left,
@@ -591,10 +687,7 @@ impl ApplicationHandler for App {
                             self.touch_scrolling = true;
                         } else {
                             self.touch_pressed = true;
-                            self.window_event(
-                                event_loop,
-                                _id,
-                                WindowEvent::MouseInput {
+                            self.handle_window_event(WindowEvent::MouseInput {
                                     device_id,
                                     state: ElementState::Pressed,
                                     button: MouseButton::Left,
@@ -611,10 +704,7 @@ impl ApplicationHandler for App {
                                     self.apply_pinch(pinch, midpoint);
                                 }
                             } else if dy != 0.0 {
-                                self.window_event(
-                                    event_loop,
-                                    _id,
-                                    WindowEvent::MouseWheel {
+                                self.handle_window_event(WindowEvent::MouseWheel {
                                         device_id,
                                         delta: MouseScrollDelta::PixelDelta(winit::dpi::PhysicalPosition::new(0.0, dy)),
                                         phase: TouchPhase::Moved,
@@ -622,10 +712,7 @@ impl ApplicationHandler for App {
                                 );
                             }
                         } else if self.touch_pressed {
-                            self.window_event(
-                                event_loop,
-                                _id,
-                                WindowEvent::CursorMoved { device_id, position: touch.location },
+                            self.handle_window_event(WindowEvent::CursorMoved { device_id, position: touch.location },
                             );
                         }
                     }
@@ -637,10 +724,7 @@ impl ApplicationHandler for App {
                         }
                         if self.touch_pressed {
                             self.touch_pressed = false;
-                            self.window_event(
-                                event_loop,
-                                _id,
-                                WindowEvent::MouseInput {
+                            self.handle_window_event(WindowEvent::MouseInput {
                                     device_id,
                                     state: ElementState::Released,
                                     button: MouseButton::Left,
@@ -651,6 +735,13 @@ impl ApplicationHandler for App {
                 }
             }
             WindowEvent::KeyboardInput { event, .. } => {
+                self.handle_key_input(KeyInput::from(&event));
+            }
+            _ => {}
+        }
+    }
+
+    pub(crate) fn handle_key_input(&mut self, event: KeyInput) {
                 if event.state != ElementState::Pressed {
                     self.handle_key_release(&event);
                     return;
@@ -669,7 +760,7 @@ impl ApplicationHandler for App {
                 if let Some(combo) = key_combo_from_event(self.modifiers, &event.logical_key)
                     && let Some(action) = self.config.keybindings.action_for(&combo)
                 {
-                    self.perform_key_action(event_loop, action);
+                    self.perform_key_action(action);
                     return;
                 }
                 if self.handle_plugin_shortcut(&event.logical_key) {
@@ -677,7 +768,7 @@ impl ApplicationHandler for App {
                 }
                 if self.panes.get(&pane_id).is_some_and(|pane| pane.is_held()) {
                     if event.logical_key == Key::Named(NamedKey::Enter) {
-                        self.close_focused_pane(event_loop);
+                        self.close_focused_pane();
                     }
                     return;
                 }
@@ -765,100 +856,5 @@ impl ApplicationHandler for App {
                         pane.queue_write(&bytes);
                     }
                 }
-            }
-            _ => {}
-        }
-    }
-
-    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        self.drain_control_requests();
-        if self.quit_requested {
-            event_loop.exit();
-            return;
-        }
-        // Pump the PTY even when no window event arrived this tick, so
-        // shell output shows up continuously rather than only on input.
-        let pty_dirty = self.pump_pty();
-        self.reap_exited_panes();
-        self.broadcast_control_events();
-        if self.tabs.is_empty() {
-            event_loop.exit();
-            return;
-        }
-        if let Some((x, y)) = self.touch_tracker.take_long_press(Instant::now())
-            && let Some(device_id) = self.touch_device_id
-            && let Some(window_id) = self.window.map(|w| w.id())
-        {
-            self.mouse_pos = (x, y);
-            if self.touch_pressed {
-                self.touch_pressed = false;
-                self.window_event(
-                    event_loop,
-                    window_id,
-                    WindowEvent::MouseInput { device_id, state: ElementState::Released, button: MouseButton::Left },
-                );
-            }
-            for state in [ElementState::Pressed, ElementState::Released] {
-                self.window_event(
-                    event_loop,
-                    window_id,
-                    WindowEvent::MouseInput { device_id, state, button: MouseButton::Right },
-                );
-            }
-        }
-        let autoscrolled = self.tick_selection_autoscroll();
-        let resize_dirty = std::mem::take(&mut self.resize_dirty);
-        let scroll_dirty = std::mem::take(&mut self.scroll_dirty);
-        let selection_dirty = std::mem::take(&mut self.selection_dirty) || autoscrolled;
-        let context_menu_dirty = std::mem::take(&mut self.context_menu_dirty);
-        let preferences_dirty = std::mem::take(&mut self.preferences_dirty);
-        let search_dirty = std::mem::take(&mut self.search_dirty);
-        let tab_rename_dirty = std::mem::take(&mut self.tab_rename_dirty);
-        let pending_close_dirty = std::mem::take(&mut self.pending_close_dirty);
-        let changes_polled = self.poll_changes();
-        let changes_dirty = std::mem::take(&mut self.changes_dirty) || changes_polled;
-        let branch_polled = self.branch_cache.poll(Instant::now());
-        let agents_ticked = self.tick_agents(Instant::now());
-        let agents_dirty = std::mem::take(&mut self.agents_dirty) || agents_ticked;
-        let claude_polled = self.poll_claude();
-        let claude_dirty = std::mem::take(&mut self.claude_dirty) || claude_polled;
-        let layout_dirty = std::mem::take(&mut self.layout_dirty);
-        let now = Instant::now();
-        let bell_flash_pending = self
-            .panes
-            .values()
-            .any(|pane| pane.bell_flash_started.is_some_and(|started| bell_flash_active(started, now)));
-        if (pty_dirty
-            || resize_dirty
-            || scroll_dirty
-            || selection_dirty
-            || context_menu_dirty
-            || preferences_dirty
-            || search_dirty
-            || tab_rename_dirty
-            || pending_close_dirty
-            || claude_dirty
-            || changes_dirty
-            || agents_dirty
-            || branch_polled
-            || layout_dirty
-            || bell_flash_pending)
-            && let Some(window) = self.window.as_ref()
-        {
-            window.request_redraw();
-        }
-        let blink_interval = Duration::from_millis(self.config.appearance.cursor.blink_interval_ms as u64);
-        let blink_now = Instant::now();
-        let blink_active = self.focused_cursor_blinks();
-        let mut wake = Duration::from_millis(WAIT_MS);
-        if self.cursor_blink.tick(blink_active, blink_now, blink_interval)
-            && let Some(window) = self.window.as_ref()
-        {
-            window.request_redraw();
-        }
-        if blink_active {
-            wake = wake.min(self.cursor_blink.next_wake(blink_now, blink_interval));
-        }
-        event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + wake));
     }
 }

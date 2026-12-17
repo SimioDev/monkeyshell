@@ -254,3 +254,43 @@ verb, since the verb itself could not be determined).
   user only, never cross-user, never network-reachable). There is
   deliberately no API-key/token layer on top, since the UID check already
   is the complete trust boundary this feature is scoped to.
+
+## UI control operations (opt-in, for automated UI testing)
+
+These verbs drive the real interface (keyboard, mouse, window size, frame
+capture) and exist so a test harness can open MonkeyShell and exercise it
+like a user (`tools/msui.py`, `tools/soak.py`, `docs/ui-testing.md`).
+
+They are **disabled unless the process was launched with
+`MONKEYSHELL_UI_CONTROL=1`**. Without it every `ui_*` verb answers
+`{"ok": false, "error": "ui control is disabled: start MonkeyShell with MONKEYSHELL_UI_CONTROL=1 to enable it"}`
+and does nothing. Rationale: the pty verbs above already let a same-user
+process type into a shell, but UI control additionally lets it change focus,
+open and confirm dialogs, rewrite the config through Preferences and take
+screenshots of the window, which is a bigger privilege than a normal
+terminal client needs. Handing that to every process of the user must be an
+explicit choice made by whoever launches the process. The socket keeps its
+`0600` mode inside the `0700` runtime directory and the `SO_PEERCRED` UID
+check; nothing about transport security changes.
+
+Any request (UI or not) may carry an `"id"` field of any JSON type; the
+response echoes it back as `"id"`.
+
+All UI verbs are executed on the event loop thread (the connection thread
+blocks until the reply is ready), through the same code paths the real
+events take: key actions go through `perform_key_action`, synthetic keys
+and mouse events through the same handlers as `WindowEvent`s.
+
+| Verb | Request | Result |
+| --- | --- | --- |
+| `ui_state` | `{"op":"ui_state"}` | window (size, scale, focus, tab bar and title bar heights), `tabs[]` with `panes[]` (id, `rect`, `content_rect`, rows, cols, cell size, focused, zoomed, drawn `title`, `custom_title`, `agent_status`, `branch`, `held`...), `overlays` (palette, search, preferences, changes, agents, claude, rename, `close_confirm`, `context_menu` with `entries`), `drag` (`divider_drag`, `title_drag`, `tab_drag`), `broadcast`, `process` (pid, threads, `rss_kib`, `open_fds`) |
+| `ui_action` | `{"op":"ui_action","name":"split_vertical"}` | any `KeyAction` by its config key |
+| `ui_key` | `{"op":"ui_key","key":"t","modifiers":["ctrl","shift"],"text":null,"state":"tap"}` | `state` is `tap` (default, press+release), `press` or `release`; `key` is a single character, `space` or a named key (`Enter`, `Escape`, `Tab`, `Backspace`, `ArrowUp`, `F1`...). While a modal egui overlay is open the key is injected into egui instead |
+| `ui_mouse` | `{"op":"ui_mouse","kind":"drag","x":100,"y":200,"dx":80,"dy":0,"steps":10,"button":"left","modifiers":[]}` | `kind` is `move`, `down`, `up`, `click`, `double_click`, `wheel` (`dx`/`dy` are line deltas) or `drag` (press at x,y, `steps` moves of the total offset dx,dy, release) |
+| `ui_resize` | `{"op":"ui_resize","width":1000,"height":700}` | asks the compositor for a new inner size; poll `ui_state` for the result |
+| `ui_screenshot` | `{"op":"ui_screenshot","path":"/tmp/a.png"}` | replies after the next presented frame was copied back and written as PNG (10 s timeout) |
+| `ui_sync` | `{"op":"ui_sync"}` | replies after the next redraw (`"redrawn": false` after 3 s without one) |
+| `ui_quit` | `{"op":"ui_quit"}` | exits the application |
+
+Screenshots add `COPY_SRC` to the surface usage when the adapter supports it
+and copy only when requested; the normal render path only tests one boolean.

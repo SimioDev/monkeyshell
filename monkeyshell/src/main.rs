@@ -11,6 +11,7 @@ mod control_socket;
 mod changes_panel;
 mod event_handler;
 mod git_changes;
+mod key_input;
 mod kitty_keyboard;
 mod layout;
 mod layout_sync;
@@ -26,6 +27,7 @@ mod tab_bar;
 mod terminal_behavior;
 mod terminal_prefs;
 mod touch;
+mod ui_control;
 
 use app::{App, BroadcastMode};
 use touch::TouchTracker;
@@ -40,7 +42,6 @@ use winit::application::ApplicationHandler;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{Key, ModifiersState, NamedKey};
-use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
 use winit::platform::wayland::WindowAttributesExtWayland;
 use winit::window::{Icon, Window, WindowId};
 
@@ -667,14 +668,15 @@ fn named_key_bytes(key: &NamedKey, app_cursor_keys: bool) -> Option<&'static [u8
     }
 }
 
-fn key_event_to_bytes(event: &winit::event::KeyEvent, app_cursor_keys: bool) -> Option<Vec<u8>> {
+fn key_event_to_bytes(event: &key_input::KeyInput, app_cursor_keys: bool) -> Option<Vec<u8>> {
     if let Key::Named(named) = &event.logical_key
         && let Some(bytes) = named_key_bytes(named, app_cursor_keys)
     {
         return Some(bytes.to_vec());
     }
     event
-        .text_with_all_modifiers()
+        .text_with_all_modifiers
+        .as_ref()
         .map(|text| text.as_bytes().to_vec())
 }
 

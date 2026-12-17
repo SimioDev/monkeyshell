@@ -12,6 +12,8 @@ use nix::unistd::Uid;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::ui_control::UiOp;
+
 pub enum ControlRequest {
     ListTabs { reply: Sender<Value> },
     ListPanes { tab_id: usize, reply: Sender<Value> },
@@ -20,6 +22,7 @@ pub enum ControlRequest {
     SendInput { pane_id: u64, bytes: Vec<u8>, reply: Sender<Value> },
     Subscribe { pane_id: u64, ack: Sender<Value>, events: Sender<Value> },
     ActivityLog { reply: Sender<Value> },
+    Ui { op: UiOp, reply: Sender<Value> },
 }
 
 #[derive(Deserialize)]
@@ -125,6 +128,37 @@ fn handle_connection(stream: UnixStream, requests: Sender<ControlRequest>) {
         if line.trim().is_empty() {
             continue;
         }
+        let parsed: Result<Value, _> = serde_json::from_str(&line);
+        let (request_id, is_ui) = match &parsed {
+            Ok(value) => (
+                value.get("id").cloned(),
+                value.get("op").and_then(Value::as_str).is_some_and(|op| op.starts_with("ui_")),
+            ),
+            Err(_) => (None, false),
+        };
+        let with_id = |mut response: Value| {
+            if let (Some(id), Some(object)) = (request_id.clone(), response.as_object_mut()) {
+                object.insert("id".to_string(), id);
+            }
+            response
+        };
+        if is_ui {
+            let response = match parsed.map_err(|err| err.to_string()).and_then(|value| {
+                serde_json::from_value::<UiOp>(value).map_err(|err| err.to_string())
+            }) {
+                Ok(op) => dispatch_ui(&requests, op),
+                Err(err) => Some(json!({ "ok": false, "error": format!("invalid request: {err}") })),
+            };
+            match response {
+                Some(response) => {
+                    if write_line(&mut writer, &with_id(response)).is_err() {
+                        break;
+                    }
+                }
+                None => break,
+            }
+            continue;
+        }
         match serde_json::from_str::<WireRequest>(&line) {
             Ok(WireRequest::Subscribe { pane_id }) => {
                 subscribe_and_stream(pane_id, &requests, &mut writer);
@@ -132,7 +166,7 @@ fn handle_connection(stream: UnixStream, requests: Sender<ControlRequest>) {
             }
             Ok(request) => match dispatch(&requests, request) {
                 Some(response) => {
-                    if write_line(&mut writer, &response).is_err() {
+                    if write_line(&mut writer, &with_id(response)).is_err() {
                         break;
                     }
                 }
@@ -140,12 +174,18 @@ fn handle_connection(stream: UnixStream, requests: Sender<ControlRequest>) {
             },
             Err(err) => {
                 let response = json!({ "ok": false, "error": format!("invalid request: {err}") });
-                if write_line(&mut writer, &response).is_err() {
+                if write_line(&mut writer, &with_id(response)).is_err() {
                     break;
                 }
             }
         }
     }
+}
+
+fn dispatch_ui(requests: &Sender<ControlRequest>, op: UiOp) -> Option<Value> {
+    let (reply, reply_rx) = mpsc::channel();
+    requests.send(ControlRequest::Ui { op, reply }).ok()?;
+    reply_rx.recv().ok()
 }
 
 fn dispatch(requests: &Sender<ControlRequest>, request: WireRequest) -> Option<Value> {
@@ -202,6 +242,15 @@ fn write_line(writer: &mut UnixStream, value: &Value) -> std::io::Result<()> {
 mod tests {
     use super::*;
     use std::os::unix::net::UnixListener as StdUnixListener;
+
+    #[test]
+    fn ui_requests_parse_into_ui_ops_and_carry_an_optional_id() {
+        let op: UiOp = serde_json::from_str(r#"{"op":"ui_action","name":"new_tab","id":7}"#).unwrap();
+        assert!(matches!(op, UiOp::Action { ref name } if name == "new_tab"));
+        let op: UiOp = serde_json::from_str(r#"{"op":"ui_state"}"#).unwrap();
+        assert!(matches!(op, UiOp::State));
+        assert!(serde_json::from_str::<UiOp>(r#"{"op":"ui_nope"}"#).is_err());
+    }
 
     #[test]
     fn list_tabs_request_parses_with_no_fields() {
