@@ -255,6 +255,18 @@ mod tests {
     use super::*;
     use tempfile::tempdir;
 
+    #[test]
+    fn content_hash_matches_the_digest_computed_by_earlier_releases() {
+        let tmp = tempdir().unwrap();
+        fs::create_dir_all(tmp.path().join("sub")).unwrap();
+        fs::write(tmp.path().join("a.txt"), "hello").unwrap();
+        fs::write(tmp.path().join("sub/b.txt"), "world").unwrap();
+        assert_eq!(
+            content_hash(tmp.path()).unwrap(),
+            "59dc8d3beabc0065656012374ea708854468cceebe7bb493f1b2bec7c2ed4f6d"
+        );
+    }
+
     fn write_plugin(dir: &Path, id: &str) {
         fs::create_dir_all(dir).unwrap();
         fs::write(
