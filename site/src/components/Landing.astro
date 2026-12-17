@@ -329,13 +329,12 @@ const navItems: [string, string][] = [
   </footer>
 
   <script>
-    import { startCells, startReveal } from '../lib/cells';
+    import { startCells } from '../lib/cells';
     const later = (fn: () => void, timeout: number) =>
       'requestIdleCallback' in window ? window.requestIdleCallback(fn, { timeout }) : window.setTimeout(fn, 600);
     const boot = () => {
       const c = document.getElementById('cells') as HTMLCanvasElement | null;
       if (c) startCells(c);
-      startReveal();
     };
     if (document.readyState === 'complete') later(boot, 2500);
     else window.addEventListener('load', () => later(boot, 2500), { once: true });
