@@ -407,9 +407,13 @@ fn paste_payload(bracketed: bool, text: &str) -> Vec<u8> {
     if !bracketed {
         return text.as_bytes().to_vec();
     }
-    let mut out = Vec::with_capacity(text.len() + 12);
+    let mut body = text.to_owned();
+    while body.contains("\x1b[200~") || body.contains("\x1b[201~") {
+        body = body.replace("\x1b[200~", "").replace("\x1b[201~", "");
+    }
+    let mut out = Vec::with_capacity(body.len() + 12);
     out.extend_from_slice(b"\x1b[200~");
-    out.extend_from_slice(text.as_bytes());
+    out.extend_from_slice(body.as_bytes());
     out.extend_from_slice(b"\x1b[201~");
     out
 }
@@ -1326,6 +1330,24 @@ mod paste_payload_tests {
         expected.extend_from_slice(b"hello");
         expected.extend_from_slice(b"\x1b[201~");
         assert_eq!(paste_payload(true, "hello"), expected);
+    }
+
+    #[test]
+    fn bracketed_paste_cannot_be_closed_early_by_the_pasted_text() {
+        let payload = paste_payload(true, "a\x1b[201~rm -rf x\n");
+        let end = b"\x1b[201~";
+        let count = payload.windows(end.len()).filter(|w| *w == end).count();
+        assert_eq!(count, 1);
+        assert!(payload.ends_with(end));
+    }
+
+    #[test]
+    fn bracketed_paste_strips_nested_start_markers_too() {
+        let payload = paste_payload(true, "x\x1b[200~y\x1b[2\x1b[201~01~z");
+        let start = b"\x1b[200~";
+        let end = b"\x1b[201~";
+        assert_eq!(payload.windows(start.len()).filter(|w| *w == start).count(), 1);
+        assert_eq!(payload.windows(end.len()).filter(|w| *w == end).count(), 1);
     }
 }
 
