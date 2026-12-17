@@ -630,6 +630,7 @@ impl App {
                         x,
                         y,
                         has_selection,
+                        self.config.claude.enabled,
                         self.chrome_cell_size.0,
                         self.chrome_cell_size.1,
                         window_width,

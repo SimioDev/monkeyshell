@@ -412,11 +412,15 @@ pub struct ClaudeSettings {
     pub model: Option<String>,
     #[serde(default = "default_true")]
     pub show_usage: bool,
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub reply_language: String,
 }
 
 impl Default for ClaudeSettings {
     fn default() -> Self {
-        ClaudeSettings { model: None, show_usage: true }
+        ClaudeSettings { model: None, show_usage: true, enabled: false, reply_language: String::new() }
     }
 }
 
@@ -1008,9 +1012,9 @@ mod claude_settings_tests {
 
     #[test]
     fn a_blank_model_means_the_cli_default() {
-        let settings = ClaudeSettings { model: Some("   ".to_string()), show_usage: true };
+        let settings = ClaudeSettings { model: Some("   ".to_string()), ..ClaudeSettings::default() };
         assert_eq!(settings.effective_model(), None);
-        let named = ClaudeSettings { model: Some(" opus ".to_string()), show_usage: true };
+        let named = ClaudeSettings { model: Some(" opus ".to_string()), ..ClaudeSettings::default() };
         assert_eq!(named.effective_model(), Some("opus"));
     }
 
@@ -1029,8 +1033,64 @@ mod claude_settings_tests {
         let mut config = Config::default();
         config.claude.model = Some("claude-haiku-4-5".to_string());
         config.claude.show_usage = false;
+        config.claude.enabled = true;
+        config.claude.reply_language = "Spanish".to_string();
         config.save(&path).unwrap();
         assert_eq!(Config::load_or_default(&path), config);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn ask_claude_is_off_by_default() {
+        let settings = ClaudeSettings::default();
+        assert!(!settings.enabled);
+        assert!(settings.reply_language.is_empty());
+        assert!(!Config::default().claude.enabled);
+    }
+
+    #[test]
+    fn an_absent_claude_table_leaves_it_disabled() {
+        let (dir, path) = temp_toml("absent_enabled", "font_size = 14.0\n");
+        assert!(!Config::load_or_default(&path).claude.enabled);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_claude_table_without_the_key_counts_as_enabled() {
+        let (dir, path) = temp_toml("legacy_enabled", "[claude]\nmodel = \"haiku\"\n");
+        assert!(Config::load_or_default(&path).claude.enabled);
+        let (dir2, path2) = temp_toml("legacy_enabled_empty", "[claude]\n");
+        assert!(Config::load_or_default(&path2).claude.enabled);
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::remove_dir_all(&dir2).ok();
+    }
+
+    #[test]
+    fn an_explicit_enabled_value_wins() {
+        let (dir, path) = temp_toml("explicit_false", "[claude]\nenabled = false\nmodel = \"haiku\"\n");
+        assert!(!Config::load_or_default(&path).claude.enabled);
+        let (dir2, path2) = temp_toml("explicit_true", "[claude]\nenabled = true\n");
+        assert!(Config::load_or_default(&path2).claude.enabled);
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::remove_dir_all(&dir2).ok();
+    }
+
+    #[test]
+    fn a_wrongly_typed_enabled_does_not_panic() {
+        let (dir, path) = temp_toml("bad_enabled", "[claude]\nenabled = \"yes\"\n");
+        let (config, status) = Config::load_with_status(&path);
+        assert!(!config.claude.enabled);
+        assert!(status.is_some());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_disabled_config_saves_enabled_false_and_reloads_disabled() {
+        let (dir, path) = temp_toml("save_disabled", "");
+        Config::default().save(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("enabled = false"));
+        assert!(!Config::load_or_default(&path).claude.enabled);
         std::fs::remove_dir_all(&dir).ok();
     }
 }

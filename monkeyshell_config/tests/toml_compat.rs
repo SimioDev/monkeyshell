@@ -55,6 +55,7 @@ fn a_config_written_by_an_older_release_loads_with_every_section_intact() {
     assert_eq!(config.features.long_command_seconds, 45);
     assert_eq!(config.claude.model.as_deref(), Some("opus"));
     assert!(!config.claude.show_usage);
+    assert!(config.claude.enabled);
     assert_eq!(
         config.keybindings.get(KeyAction::NewTab).format(),
         KeyCombo::parse("ctrl+shift+t").unwrap().format()
@@ -144,6 +145,7 @@ long_command_seconds = 45
 [claude]
 model = "opus"
 show_usage = false
+enabled = true
 
 [terminal]
 shell = ""

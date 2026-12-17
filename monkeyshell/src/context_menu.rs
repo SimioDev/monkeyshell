@@ -56,7 +56,7 @@ impl MenuAction {
     }
 }
 
-pub(crate) fn context_menu_actions(has_selection: bool) -> Vec<MenuAction> {
+pub(crate) fn context_menu_actions(has_selection: bool, claude_enabled: bool) -> Vec<MenuAction> {
     let mut actions = Vec::with_capacity(10);
     if has_selection {
         actions.push(MenuAction::Copy);
@@ -70,7 +70,9 @@ pub(crate) fn context_menu_actions(has_selection: bool) -> Vec<MenuAction> {
     actions.push(MenuAction::ClosePane);
     actions.push(MenuAction::NewTab);
     actions.push(MenuAction::NewAgentWorktree);
-    actions.push(MenuAction::AskClaude);
+    if claude_enabled {
+        actions.push(MenuAction::AskClaude);
+    }
     actions.push(MenuAction::Preferences);
     actions
 }
@@ -167,16 +169,18 @@ pub(crate) fn position_menu_within_bounds(
     (x, y)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn build_context_menu(
     x: f64,
     y: f64,
     has_selection: bool,
+    claude_enabled: bool,
     cell_width: f32,
     cell_height: f32,
     window_width: f32,
     window_height: f32,
 ) -> ContextMenu {
-    let actions = context_menu_actions(has_selection);
+    let actions = context_menu_actions(has_selection, claude_enabled);
     let item_width = context_menu_width(cell_width, &actions);
     let item_height = cell_height * MENU_ITEM_HEIGHT_SCALE;
     let total_height = item_height * actions.len() as f32;
@@ -333,6 +337,7 @@ pub(crate) fn open_or_reposition_context_menu(
     x: f64,
     y: f64,
     has_selection: bool,
+    claude_enabled: bool,
     cell_width: f32,
     cell_height: f32,
     window_width: f32,
@@ -342,6 +347,7 @@ pub(crate) fn open_or_reposition_context_menu(
         x,
         y,
         has_selection,
+        claude_enabled,
         cell_width,
         cell_height,
         window_width,
@@ -368,7 +374,7 @@ mod context_menu_tests {
 
     #[test]
     fn attaching_a_link_puts_open_and_copy_first_and_remembers_the_url() {
-        let mut menu = build_context_menu(10.0, 10.0, false, 8.0, 16.0, 800.0, 600.0);
+        let mut menu = build_context_menu(10.0, 10.0, false, true, 8.0, 16.0, 800.0, 600.0);
         let before = menu.actions.len();
 
         attach_link_to_menu(&mut menu, "https://example.com".to_string(), 10.0, 10.0, 8.0, 16.0, 800.0, 600.0);
@@ -385,7 +391,7 @@ mod context_menu_tests {
 
     #[test]
     fn a_plugin_entry_with_a_shortcut_shows_it_in_the_menu_label() {
-        let mut menu = build_context_menu(10.0, 10.0, false, 8.0, 16.0, 800.0, 600.0);
+        let mut menu = build_context_menu(10.0, 10.0, false, true, 8.0, 16.0, 800.0, 600.0);
         let with_shortcut = PluginEntry::new("Shout".into(), Some("ctrl+shift+m".into()), "demo".into(), "go".into());
         attach_plugin_actions(&mut menu, vec![with_shortcut, entry("Plain")], 10.0, 10.0, 8.0, 16.0, 800.0, 600.0);
         assert_eq!(menu.label_of(MenuAction::PluginAction(0)), "Shout  (ctrl+shift+m)");
@@ -394,7 +400,7 @@ mod context_menu_tests {
 
     #[test]
     fn plugin_actions_slot_in_before_preferences_and_resolve_to_their_labels() {
-        let mut menu = build_context_menu(10.0, 10.0, false, 8.0, 16.0, 800.0, 600.0);
+        let mut menu = build_context_menu(10.0, 10.0, false, true, 8.0, 16.0, 800.0, 600.0);
         let before = menu.actions.len();
         attach_plugin_actions(&mut menu, vec![entry("Explain"), entry("Translate")], 10.0, 10.0, 8.0, 16.0, 800.0, 600.0);
 
@@ -409,7 +415,7 @@ mod context_menu_tests {
 
     #[test]
     fn a_long_plugin_label_widens_the_menu() {
-        let mut menu = build_context_menu(10.0, 10.0, false, 8.0, 16.0, 2000.0, 600.0);
+        let mut menu = build_context_menu(10.0, 10.0, false, true, 8.0, 16.0, 2000.0, 600.0);
         let before = menu.item_width;
         attach_plugin_actions(
             &mut menu,
@@ -421,7 +427,7 @@ mod context_menu_tests {
 
     #[test]
     fn attaching_no_plugin_actions_changes_nothing() {
-        let mut menu = build_context_menu(10.0, 10.0, false, 8.0, 16.0, 800.0, 600.0);
+        let mut menu = build_context_menu(10.0, 10.0, false, true, 8.0, 16.0, 800.0, 600.0);
         let before = menu.actions.clone();
         attach_plugin_actions(&mut menu, Vec::new(), 10.0, 10.0, 8.0, 16.0, 800.0, 600.0);
         assert_eq!(menu.actions, before);
@@ -429,7 +435,7 @@ mod context_menu_tests {
 
     #[test]
     fn a_menu_without_a_link_has_none() {
-        let menu = build_context_menu(10.0, 10.0, false, 8.0, 16.0, 800.0, 600.0);
+        let menu = build_context_menu(10.0, 10.0, false, true, 8.0, 16.0, 800.0, 600.0);
         assert_eq!(menu.link, None);
     }
 
@@ -456,14 +462,14 @@ mod context_menu_tests {
 
     #[test]
     fn build_context_menu_for_a_pane_has_no_target_tab() {
-        let menu = build_context_menu(10.0, 5.0, false, 8.0, 16.0, 800.0, 600.0);
+        let menu = build_context_menu(10.0, 5.0, false, true, 8.0, 16.0, 800.0, 600.0);
         assert_eq!(menu.target_tab, None);
     }
 
     #[test]
     fn context_menu_actions_include_copy_only_when_a_selection_is_active() {
-        assert!(context_menu_actions(true).contains(&MenuAction::Copy));
-        assert!(!context_menu_actions(false).contains(&MenuAction::Copy));
+        assert!(context_menu_actions(true, true).contains(&MenuAction::Copy));
+        assert!(!context_menu_actions(false, true).contains(&MenuAction::Copy));
     }
 
     #[test]
@@ -501,7 +507,7 @@ mod context_menu_tests {
 
     #[test]
     fn resolve_context_menu_action_maps_the_hit_index_back_to_the_action() {
-        let menu = build_context_menu(10.0, 20.0, true, 10.0, 10.0, 1000.0, 1000.0);
+        let menu = build_context_menu(10.0, 20.0, true, true, 10.0, 10.0, 1000.0, 1000.0);
         assert_eq!(menu.actions[0], MenuAction::Copy);
         let item_y = (menu.y + menu.item_height * 0.5) as f64;
         assert_eq!(
@@ -514,8 +520,8 @@ mod context_menu_tests {
     #[test]
     fn reopening_context_menu_at_a_new_position_replaces_rather_than_stacks() {
         let mut slot: Option<ContextMenu> = None;
-        open_or_reposition_context_menu(&mut slot, 10.0, 10.0, false, 10.0, 20.0, 1000.0, 1000.0);
-        open_or_reposition_context_menu(&mut slot, 80.0, 90.0, false, 10.0, 20.0, 1000.0, 1000.0);
+        open_or_reposition_context_menu(&mut slot, 10.0, 10.0, false, true, 10.0, 20.0, 1000.0, 1000.0);
+        open_or_reposition_context_menu(&mut slot, 80.0, 90.0, false, true, 10.0, 20.0, 1000.0, 1000.0);
 
         let menu = slot.expect("menu should be open");
         assert_eq!((menu.x, menu.y), (80.0, 90.0));
@@ -536,7 +542,7 @@ mod context_menu_tests {
 
     #[test]
     fn context_menu_actions_includes_the_pane_group_after_the_edit_group() {
-        let actions = context_menu_actions(true);
+        let actions = context_menu_actions(true, true);
         assert_eq!(
             actions,
             vec![
@@ -555,7 +561,7 @@ mod context_menu_tests {
             ]
         );
 
-        let actions_without_selection = context_menu_actions(false);
+        let actions_without_selection = context_menu_actions(false, true);
         assert_eq!(
             actions_without_selection,
             vec![
@@ -575,11 +581,20 @@ mod context_menu_tests {
     }
 
     #[test]
+    fn ask_claude_is_left_out_of_the_menu_when_disabled() {
+        assert!(context_menu_actions(true, true).contains(&MenuAction::AskClaude));
+        assert!(!context_menu_actions(true, false).contains(&MenuAction::AskClaude));
+        assert!(!context_menu_actions(false, false).contains(&MenuAction::AskClaude));
+        let menu = build_context_menu(10.0, 10.0, false, false, 8.0, 16.0, 800.0, 600.0);
+        assert!(!menu.actions.contains(&MenuAction::AskClaude));
+    }
+
+    #[test]
     fn context_menu_separator_index_sits_right_after_the_edit_group() {
-        let with_selection = context_menu_actions(true);
+        let with_selection = context_menu_actions(true, true);
         assert_eq!(context_menu_separator_index(&with_selection), Some(4));
 
-        let without_selection = context_menu_actions(false);
+        let without_selection = context_menu_actions(false, true);
         assert_eq!(context_menu_separator_index(&without_selection), Some(3));
     }
 
@@ -640,7 +655,7 @@ mod context_menu_tests {
 
     #[test]
     fn build_context_menu_flips_into_the_window_near_an_edge() {
-        let menu = build_context_menu(750.0, 10.0, false, 10.0, 20.0, 800.0, 600.0);
+        let menu = build_context_menu(750.0, 10.0, false, true, 10.0, 20.0, 800.0, 600.0);
         assert!(menu.x + menu.item_width <= 800.0);
         assert!(menu.x >= 0.0);
     }

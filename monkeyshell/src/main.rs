@@ -2883,6 +2883,7 @@ mod search_tests {
     #[test]
     fn asking_claude_streams_the_reply_into_the_panel_and_sends_the_block() {
         let mut app = test_support::test_app("claude-ask");
+        app.config.claude.enabled = true;
         app.config.claude.model = Some("haiku".to_string());
         app.claude_binary = fake_claude(
             "ask",
@@ -2927,22 +2928,47 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
     #[test]
     fn asking_claude_without_the_binary_shows_a_readable_failure() {
         let mut app = test_support::test_app("claude-missing");
+        app.config.claude.enabled = true;
         app.claude_binary = "/nonexistent/claude-binary".to_string();
         let pane_id = app.tabs[0].focused;
         app.panes.get_mut(&pane_id).unwrap().vt.feed(b"something to ask about");
 
         app.ask_claude();
-        wait_for_claude(&mut app);
 
-        match &app.claude_status {
-            Some(app::ClaudeStatus::Failed(message)) => assert!(message.contains("could not start"), "{message}"),
-            other => panic!("expected a failure, got {other:?}"),
-        }
+        assert!(app.claude_open);
+        assert!(app.claude_run.is_none());
+        assert_eq!(
+            app.claude_status,
+            Some(app::ClaudeStatus::Failed(app::CLAUDE_NOT_FOUND_MESSAGE.to_string()))
+        );
+        assert_eq!(
+            app::CLAUDE_NOT_FOUND_MESSAGE,
+            "Claude CLI not found. Install Claude Code, or turn off Ask Claude in Preferences."
+        );
+    }
+
+    #[test]
+    fn asking_claude_while_disabled_does_nothing() {
+        let mut app = test_support::test_app("claude-disabled");
+        assert!(!app.config.claude.enabled);
+        app.claude_binary = fake_claude("disabled", "touch \"$0.ran\"\nsleep 30");
+        let marker = format!("{}.ran", app.claude_binary);
+        let pane_id = app.tabs[0].focused;
+        app.panes.get_mut(&pane_id).unwrap().vt.feed(b"something to ask about");
+
+        app.ask_claude();
+
+        assert!(!app.claude_open);
+        assert!(app.claude_run.is_none());
+        assert_eq!(app.claude_status, None);
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert!(!std::path::Path::new(&marker).exists());
     }
 
     #[test]
     fn closing_the_claude_panel_cancels_a_running_request_and_clears_it() {
         let mut app = test_support::test_app("claude-close");
+        app.config.claude.enabled = true;
         app.claude_binary = fake_claude("close", "sleep 30");
         let pane_id = app.tabs[0].focused;
         app.panes.get_mut(&pane_id).unwrap().vt.feed(b"x");

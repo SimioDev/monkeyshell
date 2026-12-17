@@ -2,6 +2,9 @@ use super::*;
 
 const AUTOSCROLL_LINES_PER_SEC: f64 = 20.0;
 
+pub(crate) const CLAUDE_NOT_FOUND_MESSAGE: &str =
+    "Claude CLI not found. Install Claude Code, or turn off Ask Claude in Preferences.";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ClaudeStatus {
     Running,
@@ -905,6 +908,8 @@ impl App {
         let terminal_issues = crate::terminal_prefs::validate(&terminal);
         let mut claude_model_text = self.config.claude.model.clone().unwrap_or_default();
         let mut claude_show_usage = self.config.claude.show_usage;
+        let mut claude_enabled = self.config.claude.enabled;
+        let mut claude_reply_language = self.config.claude.reply_language.clone();
         let mut should_close = false;
         let mut section = self.preferences_section;
         let plugins_list = self.plugin_store.list();
@@ -1169,11 +1174,21 @@ impl App {
                                 ui.add_space(8.0);
                                 ui.separator();
                                 ui.label("Ask Claude");
+                                ui.checkbox(&mut claude_enabled, "Enable Ask Claude");
+                                ui.small("Sends the last command and its output to the Claude CLI on your machine.");
                                 ui.horizontal(|ui| {
                                     ui.label("Model");
                                     ui.add(
                                         egui::TextEdit::singleline(&mut claude_model_text)
                                             .hint_text("CLI default"),
+                                    );
+                                });
+                                ui.horizontal(|ui| {
+                                    ui.label("Reply language");
+                                    ui.add(
+                                        egui::TextEdit::singleline(&mut claude_reply_language)
+                                            .char_limit(40)
+                                            .hint_text("e.g. Spanish; empty = automatic"),
                                     );
                                 });
                                 ui.checkbox(&mut claude_show_usage, "Show model, tokens, cost and context use");
@@ -1539,6 +1554,12 @@ impl App {
         }
         if claude_show_usage != self.config.claude.show_usage {
             self.config.claude.show_usage = claude_show_usage;
+        }
+        if claude_enabled != self.config.claude.enabled {
+            self.config.claude.enabled = claude_enabled;
+        }
+        if claude_reply_language != self.config.claude.reply_language {
+            self.config.claude.reply_language = claude_reply_language;
         }
         self.layout_name_input = layout_name_input;
         self.agent_branch_input = agent_branch_input;
@@ -2543,6 +2564,9 @@ impl App {
     }
 
     pub(crate) fn ask_claude(&mut self) {
+        if !self.config.claude.enabled {
+            return;
+        }
         let Some(pane) = self.tabs.get(self.active_tab).and_then(|tab| self.panes.get(&tab.focused)) else {
             return;
         };
@@ -2560,9 +2584,13 @@ impl App {
         if let Some(run) = self.claude_run.take() {
             run.cancel();
         }
+        if !monkeyshell_panel::binary_is_available(&self.claude_binary) {
+            self.claude_status = Some(ClaudeStatus::Failed(CLAUDE_NOT_FOUND_MESSAGE.to_string()));
+            return;
+        }
         match claude_context_for(pane) {
             Some((text, exit_code)) => {
-                let prompt = monkeyshell_panel::build_prompt(&text, exit_code);
+                let prompt = monkeyshell_panel::build_prompt(&text, exit_code, &self.config.claude.reply_language);
                 self.claude_run = Some(monkeyshell_panel::ClaudeRun::start(
                     &self.claude_binary,
                     &prompt,

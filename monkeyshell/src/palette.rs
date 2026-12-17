@@ -78,6 +78,7 @@ impl App {
         let mut entries: Vec<PaletteEntry> = KeyAction::ALL
             .into_iter()
             .filter(|action| *action != KeyAction::OpenPalette)
+            .filter(|action| *action != KeyAction::AskClaude || self.config.claude.enabled)
             .map(|action| PaletteEntry {
                 label: action.label().to_string(),
                 shortcut: Some(self.config.keybindings.get(action).format()),
@@ -248,7 +249,7 @@ mod tests {
     fn the_list_has_every_action_except_the_palette_itself_with_its_current_shortcut() {
         let (app, _root) = app_in("list");
         let entries = app.build_palette_entries();
-        assert_eq!(entries.len(), KeyAction::ALL.len() - 1);
+        assert_eq!(entries.len(), KeyAction::ALL.len() - 2);
         assert!(!entries.iter().any(|e| e.command == PaletteCommand::Action(KeyAction::OpenPalette)));
         let new_tab = entries
             .iter()
@@ -256,6 +257,20 @@ mod tests {
             .unwrap();
         assert_eq!(new_tab.label, "New tab");
         assert_eq!(new_tab.shortcut.as_deref(), Some("ctrl+shift+t"));
+    }
+
+    #[test]
+    fn ask_claude_is_listed_only_when_enabled() {
+        let (mut app, _root) = app_in("claude-listed");
+        let has = |app: &App| {
+            app.build_palette_entries()
+                .iter()
+                .any(|e| e.command == PaletteCommand::Action(KeyAction::AskClaude))
+        };
+        assert!(!has(&app));
+        app.config.claude.enabled = true;
+        assert!(has(&app));
+        assert_eq!(app.build_palette_entries().len(), KeyAction::ALL.len() - 1);
     }
 
     #[test]
