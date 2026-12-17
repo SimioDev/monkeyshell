@@ -1023,14 +1023,13 @@
   "keys": {
     "ui": {
       "filterLabel": "Filtrar atajos",
-      "placeholder": "Filtra por acción, tecla o nombre de configuración",
+      "placeholder": "Filtra por acción o tecla",
       "count": "{n} atajos",
       "countOf": "{n} de {total} atajos",
       "none": "Ningún atajo coincide con «{q}».",
       "action": "Acción",
       "shortcut": "Atajo",
-      "change": "Cómo cambiarlo",
-      "rebind": "Reasignable en Preferencias o con {key}",
+      "change": "Nombre en config",
       "fixed": "Fijo",
       "fixedNote": "No se puede reasignar",
       "or": "o",

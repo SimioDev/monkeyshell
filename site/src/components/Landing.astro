@@ -366,7 +366,7 @@ const navItems: [string, string][] = [
         btn.focus();
       }
     });
-    window.matchMedia('(min-width: 62rem)').addEventListener('change', (e) => e.matches && setMenu(false));
+    window.matchMedia('(min-width: 80rem)').addEventListener('change', (e) => e.matches && setMenu(false));
 
     const syncHash = () => {
       document.querySelectorAll<HTMLAnchorElement>('[data-lang-link]').forEach((a) => {

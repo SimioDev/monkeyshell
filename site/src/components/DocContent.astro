@@ -135,7 +135,7 @@ const searchText = (r: KeyRow & { fixed: boolean }) =>
                     <td data-l={kui.change}>
                       {r.fixed
                         ? <><span class="badge">{kui.fixed}</span>{keyHow[r.id] && <span class="how">{keyHow[r.id]}</span>}</>
-                        : <span class="how" set:html={kui.rebind.replace('{key}', `<code>${r.configKey}</code>`)} />}
+                        : <code class="ckey">{r.configKey}</code>}
                     </td>
                   </tr>
                 ))}

@@ -1023,14 +1023,13 @@
   "keys": {
     "ui": {
       "filterLabel": "Filter shortcuts",
-      "placeholder": "Filter by action, key or config name",
+      "placeholder": "Filter by action or key",
       "count": "{n} shortcuts",
       "countOf": "{n} of {total} shortcuts",
       "none": "No shortcut matches \"{q}\".",
       "action": "Action",
       "shortcut": "Shortcut",
-      "change": "How to change it",
-      "rebind": "Rebind in Preferences or with {key}",
+      "change": "Config name",
       "fixed": "Fixed",
       "fixedNote": "Cannot be rebound",
       "or": "or",
