@@ -940,19 +940,14 @@ impl<'window> Renderer<'window> {
             for ((panel, cache), &(metrics, cell_width, cell_height, baseline)) in
                 panels.iter().zip(self.panel_caches.iter_mut()).zip(pane_metrics.iter())
             {
-                let rows_usize = panel.rows as usize;
-                let cols_usize = panel.cols as usize;
-                let all_dirty = vec![true; rows_usize];
-                Self::build_dirty_rows(
-                    &mut cache.rows,
-                    &all_dirty,
+                Self::rebuild_panel_rows_after_eviction(
+                    panel,
+                    cache,
                     &mut self.glyph_cache,
                     &mut self.font_system,
                     &mut self.swash_cache,
                     metrics,
                     &attrs,
-                    panel.cells,
-                    cols_usize,
                     cell_width,
                     cell_height,
                     baseline,
@@ -961,14 +956,6 @@ impl<'window> Renderer<'window> {
                     self.premultiplied_alpha,
                     self.surface_config.width as f32,
                     self.surface_config.height as f32,
-                    cache.prev_cursor.map(|(row, col, _)| (row, col)),
-                    cache
-                        .prev_cursor
-                        .map(|(_, _, shape)| shape)
-                        .unwrap_or(monkeyshell_vt::CursorShape::Block),
-                    panel.x,
-                    panel.y,
-                    &cache.prev_style,
                 );
             }
         }
@@ -1280,6 +1267,54 @@ impl<'window> Renderer<'window> {
         self.queue.present(surface_texture);
         self.atlas.trim();
         false
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn rebuild_panel_rows_after_eviction(
+        panel: &PanelView<'_>,
+        cache: &mut PanelCache,
+        glyph_cache: &mut GlyphCache,
+        font_system: &mut glyphon::FontSystem,
+        swash_cache: &mut glyphon::SwashCache,
+        metrics: glyphon::Metrics,
+        attrs: &glyphon::Attrs,
+        cell_width: f32,
+        cell_height: f32,
+        baseline: f32,
+        default_bg: monkeyshell_vt::Rgb,
+        background_opacity: f32,
+        premultiplied_alpha: bool,
+        surface_width: f32,
+        surface_height: f32,
+    ) {
+        let all_dirty = vec![true; panel.rows as usize];
+        Self::build_dirty_rows(
+            &mut cache.rows,
+            &all_dirty,
+            glyph_cache,
+            font_system,
+            swash_cache,
+            metrics,
+            attrs,
+            panel.cells,
+            panel.cols as usize,
+            cell_width,
+            cell_height,
+            baseline,
+            default_bg,
+            background_opacity,
+            premultiplied_alpha,
+            surface_width,
+            surface_height,
+            cache.prev_cursor.map(|(row, col, _)| (row, col)),
+            cache
+                .prev_cursor
+                .map(|(_, _, shape)| shape)
+                .unwrap_or(monkeyshell_vt::CursorShape::Block),
+            panel.x + CONTENT_PADDING_PX,
+            panel.y + CONTENT_PADDING_PX,
+            &cache.prev_style,
+        );
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -4327,6 +4362,83 @@ mod tests {
             "switching to a different pane at the same rect/grid must rebuild the row instead \
              of keeping the previous pane's cached glyphs"
         );
+    }
+
+    #[test]
+    fn rebuilding_rows_after_a_glyph_cache_eviction_keeps_the_content_padding() {
+        let mut font_system = glyphon::FontSystem::new();
+        let metrics = glyphon::Metrics::new(16.0, 20.0);
+        let attrs = glyphon::Attrs::new().family(Renderer::resolve_family("monospace"));
+        let mut swash_cache = glyphon::SwashCache::new();
+        let mut glyph_cache = GlyphCache::default();
+        let mut cache = PanelCache::default();
+        let default_bg = monkeyshell_vt::Rgb { r: 0, g: 0, b: 0 };
+        let red = monkeyshell_vt::Rgb { r: 200, g: 0, b: 0 };
+        let cells: Vec<monkeyshell_vt::Cell> = "AB"
+            .chars()
+            .map(|c| monkeyshell_vt::Cell { c, bg: red, ..monkeyshell_vt::Cell::default() })
+            .collect();
+        let panel = PanelView {
+            pane_id: 1,
+            x: 10.0,
+            y: 20.0,
+            width: 100.0,
+            height: 100.0,
+            cells: &cells,
+            rows: 1,
+            cols: 2,
+            cursor: None,
+            damage: monkeyshell_vt::Damage::Full,
+            bell_flash: false,
+            external_input_flash: false,
+            focused: true,
+            agent_status: None,
+            font_size: 16.0,
+            cursor_color: None,
+            dim: 0.0,
+        };
+        Renderer::render_panel_into_cache(
+            &panel,
+            &mut cache,
+            false,
+            &mut glyph_cache,
+            &mut font_system,
+            &mut swash_cache,
+            metrics,
+            &attrs,
+            10.0,
+            20.0,
+            16.0,
+            default_bg,
+            1.0,
+            false,
+            800.0,
+            400.0,
+        );
+        let before: Vec<([f32; 2], [f32; 2])> =
+            cache.rows[0].bg.iter().map(|q| (q.ndc_offset, q.ndc_size)).collect();
+        assert!(!before.is_empty());
+
+        Renderer::rebuild_panel_rows_after_eviction(
+            &panel,
+            &mut cache,
+            &mut glyph_cache,
+            &mut font_system,
+            &mut swash_cache,
+            metrics,
+            &attrs,
+            10.0,
+            20.0,
+            16.0,
+            default_bg,
+            1.0,
+            false,
+            800.0,
+            400.0,
+        );
+        let after: Vec<([f32; 2], [f32; 2])> =
+            cache.rows[0].bg.iter().map(|q| (q.ndc_offset, q.ndc_size)).collect();
+        assert_eq!(before, after, "rows rebuilt after an eviction must sit where the normal path puts them");
     }
 
     #[test]
