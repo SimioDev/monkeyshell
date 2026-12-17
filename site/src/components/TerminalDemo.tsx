@@ -147,7 +147,7 @@ export default function TerminalDemo({ preset, tools, height, ui }: Props) {
   const [editing, setEditing] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [drag, setDrag] = useState<{ id: string; x: number; y: number; over: string | null } | null>(null);
-  const [active, setActive] = useState<string | null>(null);
+  const activeRef = useRef<string | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   const win = useRef<HTMLDivElement>(null);
   const palIn = useRef<HTMLInputElement>(null);
@@ -379,7 +379,8 @@ export default function TerminalDemo({ preset, tools, height, ui }: Props) {
     e.preventDefault();
     const el = e.currentTarget;
     el.setPointerCapture(e.pointerId);
-    setActive(path);
+    activeRef.current = path;
+    el.dataset.a = 'true';
     const move = (ev: PointerEvent) => {
       const { fx, fy } = rel(ev);
       const r = dir === 'row' ? (fx - rect.x) / rect.w : (fy - rect.y) / rect.h;
@@ -387,7 +388,8 @@ export default function TerminalDemo({ preset, tools, height, ui }: Props) {
       setS((p) => ({ ...p, tree: setRatio(p.tree, path, c) }));
     };
     const up = () => {
-      setActive(null);
+      activeRef.current = null;
+      el.dataset.a = 'false';
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', up);
       el.removeEventListener('pointercancel', up);
@@ -439,7 +441,7 @@ export default function TerminalDemo({ preset, tools, height, ui }: Props) {
   };
 
   const zoomed = s.zoom && layout.panes[s.zoom] ? s.zoom : null;
-  const instant = active !== null || reduce;
+  const instant = activeRef.current !== null || reduce;
 
   const toolBtns = tools === 'all' ? ['splitV', 'splitH', 'zoom', 'bcast', 'close', 'palette', 'git', 'reset'] : ['palette', 'git'];
   const toolMeta: Record<string, [string, string]> = {
@@ -567,7 +569,7 @@ export default function TerminalDemo({ preset, tools, height, ui }: Props) {
                     key={d.path || 'root'}
                     className="divd"
                     data-d={d.dir}
-                    data-a={active === d.path}
+                    data-a="false"
                     style={st}
                     role="separator"
                     aria-orientation={row ? 'vertical' : 'horizontal'}
