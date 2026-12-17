@@ -205,13 +205,27 @@ class Soak:
             state = ms.state()
         except UiError as err:
             raise Failure("responsive", str(err)) from err
-        problems = check_state(state) + zombie_problems(ms)
+        problems = check_state(state)
+        for _ in range(3):
+            if not problems:
+                break
+            time.sleep(0.4)
+            self.settle(resized=True)
+            state = ms.state()
+            problems = check_state(state)
+        problems += zombie_problems(ms)
         problems += self.drag_problems(state)
         problems = [p for p in problems if p[0] not in self.allow]
         proc = state["process"]
         self.series.append((step, proc["rss_kib"] or 0, proc["threads"] or 0, proc["open_fds"] or 0))
         if problems:
-            raise Failure(problems[0][0], "; ".join(f"[{n}] {d}" for n, d in problems))
+            tab = state["tabs"][state["active_tab"]]
+            table = "\n".join(
+                f"  pane {p['id']} rect={p['rect']} rows={p['rows']} cols={p['cols']} cell=({p['cell_width']:.2f},{p['cell_height']:.2f}) zoomed={p['zoomed']}"
+                for p in tab["panes"])
+            w = state["window"]
+            raise Failure(problems[0][0], "; ".join(f"[{n}] {d}" for n, d in problems)
+                          + f"\n window {w['width']}x{w['height']} tab_bar={w['tab_bar_height']} title_h={w['pane_title_height']}\n" + table)
         return state
 
     def drag_problems(self, state):

@@ -3,3 +3,4 @@
 /.monkeyshell/agent-worktrees/
 /.claude/
 /.superpowers/
+__pycache__/

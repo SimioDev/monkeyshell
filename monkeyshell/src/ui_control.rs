@@ -502,10 +502,9 @@ impl App {
             return error("no window");
         };
         let applied = window.request_inner_size(PhysicalSize::new(width, height));
-        if let Some(size) = applied {
-            self.handle_resize(size.width, size.height);
-        }
-        ok(json!({ "applied_immediately": applied.is_some() }))
+        let actual = window.inner_size();
+        self.handle_resize(actual.width, actual.height);
+        ok(json!({ "applied_immediately": applied.is_some(), "width": actual.width, "height": actual.height }))
     }
 
     pub(crate) fn ui_state(&mut self) -> Value {

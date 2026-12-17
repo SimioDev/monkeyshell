@@ -203,11 +203,15 @@ class MonkeyShell:
         if not wait:
             return None
         deadline = time.time() + timeout
+        resent = time.time()
         while time.time() < deadline:
             self.sync()
             window = self.state()["window"]
             if (window["width"], window["height"]) == (width, height):
                 return window
+            if time.time() - resent > 1.0:
+                self.call("ui_resize", width=width, height=height)
+                resent = time.time()
             time.sleep(0.05)
         raise UiError(f"window did not reach {width}x{height}")
 
