@@ -1,0 +1,26 @@
+---
+import { localePath, type Lang } from '../i18n';
+const { lang, label } = Astro.props as { lang: Lang; label: string };
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const items = [
+  { l: 'en' as Lang, name: 'English', flag: 'us.svg' },
+  { l: 'es' as Lang, name: 'Español', flag: 'es.svg' },
+];
+---
+<nav class="lang" aria-label={label}>
+  {items.map((it) => (
+    <a
+      class="lang-a"
+      href={localePath(it.l, base)}
+      hreflang={it.l}
+      lang={it.l}
+      title={it.name}
+      aria-label={it.name}
+      aria-current={it.l === lang ? 'page' : undefined}
+      data-lang-link
+    >
+      <img src={`${base}/assets/flags/${it.flag}`} width="28" height="28" alt="" decoding="async" />
+      <span class="vh">{it.name}</span>
+    </a>
+  ))}
+</nav>

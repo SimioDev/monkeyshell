@@ -1,0 +1,14 @@
+---
+import Base from '../layouts/Base.astro';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+<Base lang="en" alternates={false} title="Page not found | MonkeyShell" description="This page does not exist. Head back to the MonkeyShell home page." ogAlt="MonkeyShell logo.">
+  <main id="main" class="wrap" style="min-height:100dvh;display:grid;align-content:center;gap:1.5rem;padding-block:4rem">
+    <p class="eyebrow"><span class="live" aria-hidden="true"></span>exit code 127</p>
+    <h1 style="font-size:clamp(2.2rem,1rem+7vw,6rem);line-height:.95;letter-spacing:-.03em;font-weight:760;font-stretch:96%">command not found<span class="caret" aria-hidden="true"></span></h1>
+    <p style="color:var(--color-fg-2);max-width:32rem">There is nothing at this address. The page may have moved, or the link may be wrong.</p>
+    <p lang="es" style="color:var(--color-fg-3);max-width:32rem">No hay nada en esta dirección. Puede que la página se haya movido o que el enlace sea incorrecto.</p>
+    <div class="cmd" style="max-width:28rem"><pre><code><span class="pr">$</span>cd {base}/</code></pre></div>
+    <p class="flex flex-wrap gap-3"><a class="btn btn-solid" href={`${base}/`}>Back to MonkeyShell</a><a class="btn btn-ghost" href={`${base}/es/`} lang="es" hreflang="es">Volver a MonkeyShell</a></p>
+  </main>
+</Base>

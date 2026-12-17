@@ -1,0 +1,61 @@
+---
+import '../styles/global.css';
+import bricolage from '../styles/fonts/bricolage.woff2?url';
+import { htmlLang, ogLocale, locales, localePath, type Lang } from '../i18n';
+
+interface Props {
+  title: string;
+  description: string;
+  ogTitle?: string;
+  ogAlt: string;
+  lang: Lang;
+  jsonld?: unknown[];
+  alternates?: boolean;
+}
+const { title, description, ogTitle, ogAlt, lang, jsonld = [], alternates = true } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const site = 'https://simiodev.github.io';
+const abs = (l: Lang) => `${site}${localePath(l, base)}`;
+const og = `${site}${base}/assets/og${lang === 'es' ? '-es' : ''}.png`;
+---
+<!doctype html>
+<html lang={htmlLang[lang]}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#040706" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="author" content="Nestor F. Cabrera" />
+    <link rel="canonical" href={abs(lang)} />
+    {alternates && locales.map((l) => <link rel="alternate" hreflang={htmlLang[l]} href={abs(l)} />)}
+    {alternates && <link rel="alternate" hreflang="x-default" href={abs('en')} />}
+    <link rel="icon" type="image/png" sizes="32x32" href={`${base}/assets/favicon-32.png`} />
+    <link rel="icon" type="image/png" sizes="64x64" href={`${base}/assets/favicon-64.png`} />
+    <link rel="apple-touch-icon" href={`${base}/assets/apple-touch-icon.png`} />
+    <link rel="sitemap" href={`${base}/sitemap-index.xml`} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="MonkeyShell" />
+    <meta property="og:title" content={ogTitle ?? title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={abs(lang)} />
+    <meta property="og:locale" content={ogLocale[lang]} />
+    {alternates && locales.filter((l) => l !== lang).map((l) => <meta property="og:locale:alternate" content={ogLocale[l]} />)}
+    <meta property="og:image" content={og} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={ogAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={ogTitle ?? title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={og} />
+    <meta name="twitter:image:alt" content={ogAlt} />
+    <link rel="preload" href={bricolage} as="font" type="font/woff2" crossorigin />
+    <script is:inline>document.documentElement.classList.add('js')</script>
+    {jsonld.map((j) => <script type="application/ld+json" set:html={JSON.stringify(j)} />)}
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

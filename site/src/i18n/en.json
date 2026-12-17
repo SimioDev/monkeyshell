@@ -1,0 +1,402 @@
+{
+  "meta": {
+    "title": "MonkeyShell, a GPU terminal emulator for Linux Wayland",
+    "description": "MonkeyShell is a GPU-accelerated terminal emulator for Linux Wayland, written in Rust. Split panes with title bars, a command palette, a git changes view, plugins and an opt-in Claude panel.",
+    "ogTitle": "MonkeyShell: terminal panes, drawn on the GPU",
+    "ogAlt": "MonkeyShell logo next to the text: terminal panes, drawn on the GPU.",
+    "appDescription": "GPU-accelerated terminal emulator for Linux and Wayland, written in Rust, with split panes and title bars, a command palette, a git changes view, plugins and an opt-in Claude panel."
+  },
+  "a11y": {
+    "skip": "Skip to content",
+    "home": "MonkeyShell, back to top",
+    "sections": "Sections",
+    "projectLinks": "Project links",
+    "menuOpen": "Open menu",
+    "menuClose": "Close menu",
+    "language": "Language"
+  },
+  "nav": {
+    "panes": "Panes",
+    "claude": "Claude",
+    "plugins": "Plugins",
+    "internals": "Internals",
+    "performance": "Performance",
+    "faq": "FAQ",
+    "install": "Install",
+    "github": "GitHub"
+  },
+  "common": {
+    "illustration": "Illustration"
+  },
+  "hero": {
+    "h1": "Terminal panes, drawn on the&nbsp;GPU",
+    "lede": "MonkeyShell is a terminal emulator for Linux, drawn on wgpu. Split panes with title bars, a command palette, a git diff view, plugins and a Claude panel that sends nothing until you ask. One process, no GTK.",
+    "build": "Builds in release mode, a few minutes.",
+    "binary": "Prefer a binary?",
+    "download": "Download v0.3.0",
+    "source": "View source",
+    "copyLabel": "Copy install commands"
+  },
+  "panes": {
+    "eyebrow": "Panes",
+    "h2": "Split it. Drag it. Swap it.",
+    "lede": "A tree of splits with a title bar on every pane: title, agent status dot and close button. What follows is an illustration of the real behaviour, built in HTML. Drag a divider, drag a title onto another pane to swap them, double-click a title to rename it, then click the window and type.",
+    "facts": [
+      {
+        "b": "Tabs",
+        "s": "Rename, duplicate, reorder and close others. Closing something still running asks first."
+      },
+      {
+        "b": "Layouts",
+        "s": "Saved layouts and profiles bring a workspace back the way you left it."
+      },
+      {
+        "b": "Broadcast",
+        "s": "Groups send what you type to several panes at once. <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>G</kbd>"
+      },
+      {
+        "b": "Zoom",
+        "s": "Maximize a pane and restore it, or pinch to zoom the font of a single pane on a touchscreen."
+      }
+    ]
+  },
+  "claude": {
+    "eyebrow": "Ask Claude",
+    "h2": "Ask about what is on screen. Pay for what you ask.",
+    "p1": "Select some text, or use the last finished command or the visible screen, and press <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Y</kbd>. MonkeyShell hands it to the <code>claude</code> CLI and streams the answer into a panel whose header shows model, time, tokens, cost and context use. Choose the model in Preferences or with <code>[claude] model</code> in the config.",
+    "h3a": "Nothing leaves until you press the key",
+    "p2": "It is opt-in. There is no background watching and no auto-send. The CLI runs without tools, MCP servers, slash commands or user settings, so text in your terminal cannot talk it into running anything.",
+    "h3b": "It is cheap on purpose",
+    "p3": "Measured on a trivial question, dropping those extras took the call from about 46,600 tokens and 0.14 USD to about 3,100 tokens and 0.01 USD.",
+    "barsLabel": "Tokens for one trivial question: about 46,600 before, about 3,100 now",
+    "before": "Before",
+    "now": "Now",
+    "tokens": "tokens"
+  },
+  "ask": {
+    "label": "Illustration of the Ask Claude panel",
+    "termLabel": "Terminal output with an error, the selected part highlighted",
+    "idle": "Idle. Nothing has left this terminal.",
+    "sent": "Sent: selection, 36 characters. Streaming the answer.",
+    "done": "Answer received. Nothing else was sent.",
+    "button": "Ask Claude",
+    "reset": "Reset",
+    "answer": "The match in event_handler.rs does not cover the new KeyAction::OpenPalette variant. Add an arm for it that opens the palette, or end the match with a wildcard arm if you want a default.",
+    "tokens": "~3.1k tokens"
+  },
+  "plugins": {
+    "eyebrow": "Plugins",
+    "h2": "A folder, a manifest, a consent screen.",
+    "lede": "A plugin is a folder with a <code>plugin.toml</code> and some scripts, or one <code>.mcplugin</code> file to share. Its actions appear in the right-click menu and the command palette, and in Preferences you can import, enable, disable, remove and export them. Drop a file on the window to import it.",
+    "manifestLabel": "Example plugin manifest",
+    "warnB": "Honest limit.",
+    "warn": "Plugins run with your own user permissions. The permission list is what a plugin declares and what you consent to, not a sandbox. Read the scripts of a plugin you did not write. If its files change after you trust it, it switches itself off until you review it again."
+  },
+  "imp": {
+    "drop": "Drop a <code>.mcplugin</code> on the window, or press Import.",
+    "import": "Import copy-as-markdown.mcplugin",
+    "reviewTitle": "Review before enabling",
+    "reviewDesc": "Copy as Markdown 1.0.0. Nothing has run yet. This is what it asks for and what it can execute.",
+    "permissions": "Permissions",
+    "command": "Command",
+    "shortcut": "Shortcut",
+    "commandValue": "./run.sh   (input: selection, output: clipboard)",
+    "trust": "Trust and enable",
+    "cancel": "Cancel",
+    "enabled": "enabled, confirmed",
+    "where": "Right-click menu, command palette, and <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>M</kbd>",
+    "resetIllus": "Reset illustration",
+    "noteIdle": "Nothing has run.",
+    "noteDone": "It runs only when you trigger the action, with your own user permissions.",
+    "bar": "Preferences / Plugins"
+  },
+  "internals": {
+    "eyebrow": "Internals",
+    "h2": "What is under the window.",
+    "treeLabel": "Crates in the workspace",
+    "rows": [
+      {
+        "dt": "Drawing",
+        "dd": "wgpu for the GPU, glyphon for text, winit for the window and egui for overlays. No GTK or other toolkit under the main window. Box and block characters are drawn as geometry, so lines join from cell to cell whatever the font."
+      },
+      {
+        "dt": "Engine",
+        "dd": "Terminal parsing by a vendored <code>alacritty_terminal</code> 0.25.1 (Apache-2.0), wrapped so none of its types leak out of the crate."
+      },
+      {
+        "dt": "Protocols",
+        "chips": [
+          "OSC 133 blocks",
+          "OSC 8 links",
+          "OSC 52",
+          "OSC 7",
+          "OSC 7501 agent status",
+          "kitty keyboard",
+          "synchronized updates",
+          "bracketed paste",
+          "focus reporting",
+          "mouse X10, 1000, 1002, 1003, SGR"
+        ]
+      },
+      {
+        "dt": "Text",
+        "dd": "Selection with PRIMARY and clipboard, large pastes handled safely, links with an open or copy right-click menu, search through scrollback."
+      },
+      {
+        "dt": "Touch",
+        "dd": "Tap, drag, long press as right click, two fingers to scroll, pinch to zoom a single pane."
+      },
+      {
+        "dt": "Scripting",
+        "dd": "A local control socket, reachable only by your user, lets scripts read from and send to panes. <a href=\"{repo}/blob/main/docs/2026-11-22-monkeyshell-control-socket-protocol.md\">Read the protocol</a>."
+      },
+      {
+        "dt": "Git view",
+        "dd": "Branch, changed files and colored diffs, read-only, with guards against commands that come from another repository's config. <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>J</kbd>"
+      },
+      {
+        "dt": "Config",
+        "dd": "A TOML file that degrades instead of crashing: a broken one is kept as <code>.broken</code> and you are told."
+      }
+    ],
+    "treeNotes": [
+      "app, winit",
+      "terminal engine",
+      "real PTY",
+      "wgpu, glyphon",
+      "TOML, themes",
+      "Claude layer",
+      ".mcplugin"
+    ]
+  },
+  "perf": {
+    "eyebrow": "Performance",
+    "h2": "Measured, with the footnotes.",
+    "lede": "Numbers from the author's machine, not a claim to be the fastest. Ubuntu 26.04, GNOME 50.1, 8 cores, 32 GB, taken on 2026-11-22 with 3 launches each, on an early version. Read it as a direction, not a verdict.",
+    "tableLabel": "Benchmark of MonkeyShell, Ghostty and Terminator",
+    "metric": "Metric",
+    "start": "Cold start to idle",
+    "mem": "Idle memory (RSS)",
+    "cpu": "Idle CPU, 1 s sample",
+    "threads": "Threads",
+    "toolkit": "Toolkit",
+    "startMs": "~0.3 to 0.4 s",
+    "noneToolkit": "none, wgpu and winit",
+    "warnB": "Read this first.",
+    "warn": "Terminator is activated over D-Bus as a single instance, so only its first launch is a true cold start; the other two measure opening a window in a process already running. Bars within a row share a scale. <a href=\"{repo}/blob/main/docs/2026-11-22-monkeyshell-benchmark-vs-competitors.md\">Raw data and method</a>."
+  },
+  "keys": {
+    "eyebrow": "Keys",
+    "h2": "Default shortcuts.",
+    "lede": "All of them can be rebound in Preferences. Plugins can add their own, which never override these.",
+    "filterLabel": "Filter shortcuts",
+    "placeholder": "Filter: split, tab, alt, zoom",
+    "count": "{n} shortcuts",
+    "countOf": "{n} of {total} shortcuts",
+    "none": "No shortcut matches \"{q}\".",
+    "action": "Action",
+    "keysCol": "Keys",
+    "or": "or",
+    "rows": {
+      "palette": "Command palette",
+      "ask": "Ask Claude",
+      "git": "Git changes",
+      "splitV": "Split vertical",
+      "splitH": "Split horizontal",
+      "close": "Close pane",
+      "focus": "Move focus",
+      "resize": "Resize pane (or drag a divider)",
+      "swap": "Swap pane with neighbour (or drag a title)",
+      "zoom": "Zoom pane",
+      "font": "Font zoom in, out, reset",
+      "newTab": "New tab",
+      "tabNav": "Next or previous tab",
+      "tabN": "Go to tab N",
+      "tabMove": "Move tab",
+      "tabRename": "Rename tab",
+      "bcast": "Broadcast to group",
+      "member": "Toggle group member",
+      "copy": "Copy",
+      "paste": "Paste",
+      "selAll": "Select all",
+      "clear": "Clear scrollback",
+      "search": "Search scrollback",
+      "prefs": "Preferences"
+    }
+  },
+  "install": {
+    "eyebrow": "Install",
+    "h2": "Two ways in. Both end at <code>./install.sh</code>.",
+    "method": "Install method",
+    "tabRelease": "Release",
+    "tabSource": "From source",
+    "release": "No Rust needed. Download <code>monkeyshell-&lt;version&gt;-x86_64-linux.tar.gz</code> and its <code>.sha256</code> file from the <a href=\"{repo}/releases\">releases page</a>, check the archive against that checksum, then unpack and run the installer.",
+    "source": "Clones the repository and builds in release mode, which takes several minutes. Needs Rust stable.",
+    "copyRelease": "Copy release install commands",
+    "copySource": "Copy source install commands",
+    "after": "The script installs the binary to <code>~/.local/bin</code>, plus the icons and a desktop entry. Run it again to update.",
+    "reqTitle": "Requirements",
+    "req": [
+      {
+        "b": "Session",
+        "s": "Linux with Wayland. GNOME is the tested target."
+      },
+      {
+        "b": "GPU",
+        "s": "A Vulkan-capable driver."
+      },
+      {
+        "b": "Font",
+        "s": "A Nerd Font. <code>JetBrainsMono Nerd Font Mono</code> is the default; change <code>font_family</code> in the config."
+      },
+      {
+        "b": "Rust",
+        "s": "Only for building from source (stable toolchain)."
+      },
+      {
+        "b": "License",
+        "s": "MIT or Apache-2.0, at your option."
+      }
+    ]
+  },
+  "road": {
+    "eyebrow": "Roadmap",
+    "h2": "What is coming, without dates.",
+    "lede": "MonkeyShell is below 1.0 and minor versions may change behavior. This list comes from the changelog and the design notes, not from a promise.",
+    "items": [
+      {
+        "small": "Next release",
+        "h": "v0.4.0",
+        "p": "Plugin shortcuts, the git changes view, centered pane titles, and an Ask Claude panel that streams with model, tokens, cost and context in its header."
+      },
+      {
+        "small": "Direction",
+        "h": "Agent-native",
+        "p": "Agent status in the title bar, command blocks through OSC 133 and a control socket for scripts, so tools can watch and drive panes."
+      },
+      {
+        "small": "Later, no date",
+        "h": "Inline images",
+        "p": "Kitty graphics and Sixel are not implemented yet. A persistent remote multiplexer is outside the project's scope; use tmux for that."
+      }
+    ]
+  },
+  "faq": {
+    "eyebrow": "FAQ",
+    "h2": "Straight answers, including the unflattering ones.",
+    "items": [
+      {
+        "q": "What is MonkeyShell?",
+        "a": [
+          "MonkeyShell is a GPU-accelerated terminal emulator for Linux, written in Rust. It draws with wgpu and glyphon, opens its window with winit and parses terminal output with a vendored copy of alacritty_terminal. It runs on Wayland sessions, with GNOME as the tested target."
+        ]
+      },
+      {
+        "q": "What does the pane system offer?",
+        "a": [
+          "Each pane has its own title bar with the title, an agent status dot and a close button. Dividers drag, panes swap by dragging a title onto another pane, and the keyboard resizes, swaps and moves focus. There are also broadcast groups, tabs, saved layouts and profiles.",
+          "The configuration is a TOML file and every keybinding can be changed in Preferences."
+        ]
+      },
+      {
+        "q": "Which systems does it run on?",
+        "a": [
+          "Linux with a Wayland session, a Vulkan-capable GPU driver and a Nerd Font. GNOME is the only environment tested. X11, macOS and Windows are out of scope, and changes for other platforms are not accepted."
+        ]
+      },
+      {
+        "q": "Does Ask Claude send my terminal contents anywhere?",
+        "a": [
+          "Only when you ask. Pressing Ctrl+Shift+Y sends the current selection, the last finished command block or the visible screen to the claude CLI installed on your machine, which talks to Anthropic under your own account. Until you press it, nothing is sent.",
+          "The CLI runs without tools, MCP servers, slash commands, session files or user settings, so text in your terminal cannot make it run anything. The panel header shows model, tokens, cost and context use."
+        ]
+      },
+      {
+        "q": "Are plugins sandboxed?",
+        "a": [
+          "No. A plugin runs with your own user permissions. The permission list in its manifest is what it declares and what you consent to, not a sandbox, so read the scripts of any plugin you did not write.",
+          "Importing never runs anything. You see the permissions and commands first, nothing is enabled until you press Trust and enable, and a plugin whose files change is switched off until you review it again. Archives are unpacked defensively: paths that escape the folder, symbolic links and oversized archives are rejected."
+        ]
+      },
+      {
+        "q": "Is it faster than Ghostty?",
+        "a": [
+          "In one set of measurements on the author's machine, MonkeyShell started faster than Ghostty and used less idle memory, and both idled at about the same CPU. That is one machine, three launches each and an early version, so it supports a direction and nothing more. The method and raw numbers are in the repository."
+        ]
+      },
+      {
+        "q": "When should I not use MonkeyShell?",
+        "a": [
+          "If you are not on Linux with Wayland. If you need sessions that survive a closed window or a dropped SSH connection: it is not a remote multiplexer, so keep using tmux for that. If you rely on inline images (Kitty graphics or Sixel), which are not implemented yet. And if you want a project with years of track record, since this one is young."
+        ]
+      },
+      {
+        "q": "Does it work with AI coding agents?",
+        "a": [
+          "It is built with them in mind. The pane title bar carries a status dot driven by OSC 7501 agent-status reports, shell integration marks command blocks with OSC 133, and a local control socket lets scripts read from and send to panes. The Ask Claude panel is separate and opt-in."
+        ]
+      },
+      {
+        "q": "What is the license?",
+        "a": [
+          "MIT or Apache-2.0, at your option. The vendored alacritty_terminal 0.25.1 stays under Apache-2.0."
+        ]
+      },
+      {
+        "q": "How do I report a security problem or contribute?",
+        "a": [
+          "Security reports go through GitHub private vulnerability reporting on the repository, not public issues. For code changes, read CONTRIBUTING.md first and note that cargo test and clippy must pass cleanly."
+        ]
+      }
+    ]
+  },
+  "foot": {
+    "p": "A terminal for Linux, written in Rust and used every day by its author, Nestor F. Cabrera (<a href=\"https://github.com/SimioDev\">SimioDev</a>).",
+    "links": [
+      "Repository",
+      "Releases",
+      "Changelog",
+      "Plugin docs",
+      "Security policy",
+      "Contributing",
+      "MIT license",
+      "Apache-2.0 license",
+      "Contact on GitHub"
+    ],
+    "fine": "Type set in Bricolage Grotesque and JetBrains Mono, both under the SIL Open Font License. Terminal windows on this page are illustrations, not screenshots. Report vulnerabilities privately through the Security tab on GitHub."
+  },
+  "copy": {
+    "copy": "Copy",
+    "copied": "Copied",
+    "announce": "Copied to clipboard"
+  },
+  "demo": {
+    "label": "Interactive illustration of MonkeyShell. Click it, then type, or use Alt and arrow keys to move between panes.",
+    "splitV": "Split |",
+    "splitH": "Split ―",
+    "zoom": "Zoom",
+    "bcast": "Broadcast",
+    "close": "Close pane",
+    "palette": "Command palette",
+    "git": "Git changes",
+    "reset": "Reset",
+    "toastLimit": "Six panes is the limit of this illustration.",
+    "toastLast": "The last pane stays. In the app, closing it closes the window.",
+    "toastBcastOn": "Broadcast on: typing goes to every pane.",
+    "toastBcastOff": "Broadcast off.",
+    "toastPlugin": "Copied the selection as a Markdown block (illustration).",
+    "toastNope": "Not simulated here. The real app does this one.",
+    "closePane": "Close pane {t}",
+    "paneTitle": "Pane title",
+    "statusRun": "Agent status: working",
+    "statusWait": "Agent status: waiting for you",
+    "statusIdle": "Agent status: idle",
+    "palPlaceholder": "Type an action",
+    "palLabel": "Command palette",
+    "palActions": "Actions",
+    "palNone": "No action matches.",
+    "gitLabel": "Git changes, read-only",
+    "gitMeta": "{n} changed files, read-only",
+    "diffOf": "Diff of {f}"
+  }
+}
