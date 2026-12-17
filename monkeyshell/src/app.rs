@@ -633,6 +633,37 @@ impl App {
         }
     }
 
+    pub(crate) fn jump_to_prompt(&mut self, direction: monkeyshell_vt::PromptDirection) {
+        if let Some(pane) = self.tabs.get(self.active_tab).and_then(|tab| self.panes.get_mut(&tab.focused))
+            && pane.vt.scroll_to_prompt(direction)
+        {
+            self.scroll_dirty = true;
+        }
+    }
+
+    pub(crate) fn last_output_of_focused(&self) -> Option<String> {
+        let pane = self.tabs.get(self.active_tab).and_then(|tab| self.panes.get(&tab.focused))?;
+        let start = pane.vt.last_output_block_start()?;
+        pane.vt.block_output(start).filter(|text| !text.is_empty())
+    }
+
+    pub(crate) fn copy_last_output(&mut self) {
+        if let Some(text) = self.last_output_of_focused() {
+            copy_to_clipboard(&mut self.clipboard, &text);
+        }
+    }
+
+    pub(crate) fn select_last_output(&mut self) {
+        if let Some(pane) = self.tabs.get(self.active_tab).and_then(|tab| self.panes.get_mut(&tab.focused))
+            && let Some(start) = pane.vt.last_output_block_start()
+            && pane.vt.select_block_output(start)
+        {
+            pane.vt.scroll_to_line(start);
+            self.selection_dirty = true;
+            self.scroll_dirty = true;
+        }
+    }
+
     pub(crate) fn rename_active_tab(&mut self) {
         self.open_tab_rename(self.active_tab);
     }
@@ -980,6 +1011,22 @@ impl App {
                                     &mut features.agent_notifications,
                                     "Desktop notifications on agent status change",
                                 );
+                                ui.horizontal(|ui| {
+                                    ui.checkbox(
+                                        &mut features.long_command_notifications,
+                                        "Notify when a command longer than",
+                                    );
+                                    ui.add_enabled(
+                                        features.long_command_notifications,
+                                        egui::DragValue::new(&mut features.long_command_seconds)
+                                            .range(
+                                                monkeyshell_config::MIN_LONG_COMMAND_SECONDS
+                                                    ..=monkeyshell_config::MAX_LONG_COMMAND_SECONDS,
+                                            )
+                                            .suffix(" s"),
+                                    );
+                                    ui.label("finishes in the background");
+                                });
                                 ui.checkbox(&mut features.clickable_urls, "Clickable URLs (Ctrl+click)");
                                 ui.checkbox(&mut features.pane_titlebar, "Title bar on every pane");
                                 ui.add_space(8.0);
@@ -2163,6 +2210,10 @@ impl App {
             KeyAction::AskClaude => self.ask_claude(),
             KeyAction::OpenPalette => self.open_palette(),
             KeyAction::ShowChanges => self.open_changes(),
+            KeyAction::PrevPrompt => self.jump_to_prompt(monkeyshell_vt::PromptDirection::Previous),
+            KeyAction::NextPrompt => self.jump_to_prompt(monkeyshell_vt::PromptDirection::Next),
+            KeyAction::CopyLastOutput => self.copy_last_output(),
+            KeyAction::SelectLastOutput => self.select_last_output(),
         }
     }
 
@@ -2792,7 +2843,9 @@ impl App {
     pub(crate) fn pump_pty(&mut self) -> bool {
         let mut dirty = false;
         let mut osc52_clipboard_copy: Option<String> = None;
-        for pane in self.panes.values_mut() {
+        let focused_pane = self.tabs.get(self.active_tab).map(|tab| tab.focused);
+        let mut long_command_notices: Vec<crate::long_command::LongCommandNotice> = Vec::new();
+        for (pane_id, pane) in self.panes.iter_mut() {
             pane.flush_pending_write();
             let mut buf = [0u8; PTY_READ_CHUNK_SIZE];
             for _ in 0..MAX_PTY_READS_PER_TICK {
@@ -2831,6 +2884,27 @@ impl App {
                 notify_agent_status_change(pane.vt.title(), status);
             }
             pane.last_notified_agent_status = status;
+            for block in pane.vt.take_finished_blocks() {
+                let features = &self.config.features;
+                if crate::long_command::should_notify_long_command(
+                    features.long_command_notifications,
+                    features.long_command_seconds,
+                    block.duration(),
+                    self.window_focused,
+                    focused_pane == Some(*pane_id),
+                ) && let Some(duration) = block.duration()
+                {
+                    let command = pane.vt.block_command(block.start_line);
+                    long_command_notices.push(crate::long_command::build_notice(
+                        command.as_deref(),
+                        block.exit_code,
+                        duration,
+                    ));
+                }
+            }
+        }
+        for notice in &long_command_notices {
+            crate::long_command::send_notice(notice);
         }
         if let Some(text) = osc52_clipboard_copy {
             copy_to_clipboard(&mut self.clipboard, &text);

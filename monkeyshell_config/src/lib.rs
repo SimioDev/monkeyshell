@@ -32,10 +32,14 @@ pub enum KeyAction {
     AskClaude,
     OpenPalette,
     ShowChanges,
+    PrevPrompt,
+    NextPrompt,
+    CopyLastOutput,
+    SelectLastOutput,
 }
 
 impl KeyAction {
-    pub const ALL: [KeyAction; 24] = [
+    pub const ALL: [KeyAction; 28] = [
         KeyAction::CopySelection,
         KeyAction::PasteClipboard,
         KeyAction::ClosePane,
@@ -60,6 +64,10 @@ impl KeyAction {
         KeyAction::AskClaude,
         KeyAction::OpenPalette,
         KeyAction::ShowChanges,
+        KeyAction::PrevPrompt,
+        KeyAction::NextPrompt,
+        KeyAction::CopyLastOutput,
+        KeyAction::SelectLastOutput,
     ];
 
     pub fn label(self) -> &'static str {
@@ -88,6 +96,10 @@ impl KeyAction {
             KeyAction::AskClaude => "Ask Claude about the last command",
             KeyAction::OpenPalette => "Command palette",
             KeyAction::ShowChanges => "Git changes",
+            KeyAction::PrevPrompt => "Jump to previous prompt",
+            KeyAction::NextPrompt => "Jump to next prompt",
+            KeyAction::CopyLastOutput => "Copy last command output",
+            KeyAction::SelectLastOutput => "Select last command output",
         }
     }
 
@@ -117,6 +129,10 @@ impl KeyAction {
             KeyAction::AskClaude => "ask_claude",
             KeyAction::OpenPalette => "open_palette",
             KeyAction::ShowChanges => "show_changes",
+            KeyAction::PrevPrompt => "prev_prompt",
+            KeyAction::NextPrompt => "next_prompt",
+            KeyAction::CopyLastOutput => "copy_last_output",
+            KeyAction::SelectLastOutput => "select_last_output",
         }
     }
 
@@ -247,6 +263,10 @@ impl Default for Keybindings {
                 (KeyAction::AskClaude, KeyCombo::new(true, true, "y")),
                 (KeyAction::OpenPalette, KeyCombo::new(true, true, "space")),
                 (KeyAction::ShowChanges, KeyCombo::new(true, true, "j")),
+                (KeyAction::PrevPrompt, KeyCombo::new(true, true, "z")),
+                (KeyAction::NextPrompt, KeyCombo::new(true, true, "n")),
+                (KeyAction::CopyLastOutput, KeyCombo::new(true, true, "l")),
+                (KeyAction::SelectLastOutput, KeyCombo::new(true, true, "s")),
             ],
         }
     }
@@ -307,10 +327,45 @@ pub struct Features {
     pub control_socket: bool,
     #[serde(default = "default_true")]
     pub pane_titlebar: bool,
+    #[serde(default = "default_true")]
+    pub long_command_notifications: bool,
+    #[serde(default = "default_long_command_seconds", deserialize_with = "deserialize_long_command_seconds")]
+    pub long_command_seconds: u32,
 }
 
 fn default_true() -> bool {
     true
+}
+
+pub const MIN_LONG_COMMAND_SECONDS: u32 = 3;
+pub const MAX_LONG_COMMAND_SECONDS: u32 = 3600;
+pub const DEFAULT_LONG_COMMAND_SECONDS: u32 = 15;
+
+fn default_long_command_seconds() -> u32 {
+    DEFAULT_LONG_COMMAND_SECONDS
+}
+
+pub fn clamp_long_command_seconds(value: i64) -> u32 {
+    value.clamp(MIN_LONG_COMMAND_SECONDS as i64, MAX_LONG_COMMAND_SECONDS as i64) as u32
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum LenientSeconds {
+    Int(i64),
+    Float(f64),
+    Other(serde::de::IgnoredAny),
+}
+
+fn deserialize_long_command_seconds<'de, D>(deserializer: D) -> Result<u32, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Ok(match LenientSeconds::deserialize(deserializer)? {
+        LenientSeconds::Int(value) => clamp_long_command_seconds(value),
+        LenientSeconds::Float(value) if value.is_finite() => clamp_long_command_seconds(value as i64),
+        _ => DEFAULT_LONG_COMMAND_SECONDS,
+    })
 }
 
 impl Default for Features {
@@ -323,6 +378,8 @@ impl Default for Features {
             clickable_urls: true,
             control_socket: true,
             pane_titlebar: true,
+            long_command_notifications: true,
+            long_command_seconds: DEFAULT_LONG_COMMAND_SECONDS,
         }
     }
 }
@@ -519,7 +576,10 @@ impl TryFrom<RawConfig> for Config {
             },
             active_profile: raw.active_profile,
             keybindings,
-            features: raw.features,
+            features: Features {
+                long_command_seconds: clamp_long_command_seconds(raw.features.long_command_seconds as i64),
+                ..raw.features
+            },
             claude: raw.claude,
         })
     }
@@ -775,6 +835,55 @@ mod features_tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
+    fn load_features(tag: &str, features_toml: &str) -> Features {
+        let dir = std::env::temp_dir().join(format!("monkeyshell_config_longcmd_{tag}_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("monkeyshell.toml");
+        std::fs::write(&path, format!("[features]\n{features_toml}\n")).unwrap();
+        let loaded = Config::load_or_default(&path).features;
+        std::fs::remove_dir_all(&dir).ok();
+        loaded
+    }
+
+    #[test]
+    fn long_command_notifications_default_to_on_with_fifteen_seconds() {
+        let features = Features::default();
+        assert!(features.long_command_notifications);
+        assert_eq!(features.long_command_seconds, 15);
+        let loaded = load_features("defaults", "bell_flash = false");
+        assert!(loaded.long_command_notifications);
+        assert_eq!(loaded.long_command_seconds, 15);
+    }
+
+    #[test]
+    fn long_command_seconds_is_clamped_on_load() {
+        assert_eq!(load_features("low", "long_command_seconds = 0").long_command_seconds, 3);
+        assert_eq!(load_features("neg", "long_command_seconds = -50").long_command_seconds, 3);
+        assert_eq!(load_features("high", "long_command_seconds = 99999999999").long_command_seconds, 3600);
+        assert_eq!(load_features("ok", "long_command_seconds = 90").long_command_seconds, 90);
+        assert_eq!(load_features("float", "long_command_seconds = 7.9").long_command_seconds, 7);
+    }
+
+    #[test]
+    fn a_garbage_long_command_seconds_value_falls_back_without_losing_other_settings() {
+        let loaded = load_features("garbage", "long_command_seconds = \"soon\"\nbell_flash = false");
+        assert_eq!(loaded.long_command_seconds, 15);
+        assert!(!loaded.bell_flash);
+    }
+
+    #[test]
+    fn long_command_settings_round_trip_through_save_and_load() {
+        let dir = std::env::temp_dir().join(format!("monkeyshell_config_longcmd_rt_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("monkeyshell.toml");
+        let mut config = Config::default();
+        config.features.long_command_notifications = false;
+        config.features.long_command_seconds = 120;
+        config.save(&path).expect("save should succeed");
+        assert_eq!(Config::load_or_default(&path), config);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
     #[test]
     fn config_save_then_load_round_trips_disabled_features() {
         let dir = std::env::temp_dir().join(format!(
@@ -956,6 +1065,27 @@ mod keybindings_tests {
     }
 
     #[test]
+    fn prompt_navigation_and_last_output_actions_have_unique_ctrl_shift_defaults() {
+        let defaults = Keybindings::default();
+        let expected = [
+            (KeyAction::PrevPrompt, "z", "prev_prompt"),
+            (KeyAction::NextPrompt, "n", "next_prompt"),
+            (KeyAction::CopyLastOutput, "l", "copy_last_output"),
+            (KeyAction::SelectLastOutput, "s", "select_last_output"),
+        ];
+        for (action, key, config_key) in expected {
+            let combo = defaults.get(action);
+            assert!(combo.ctrl && combo.shift);
+            assert_eq!(combo.key, key);
+            assert_eq!(defaults.action_for(combo), Some(action));
+            assert_eq!(KeyAction::from_config_key(config_key), Some(action));
+            assert!(KeyAction::ALL.contains(&action));
+            assert_eq!(defaults.iter().filter(|(_, other)| *other == combo).count(), 1);
+            assert!(!action.label().is_empty());
+        }
+    }
+
+    #[test]
     fn every_key_action_has_a_distinct_config_key() {
         let mut keys: Vec<&str> = KeyAction::ALL.iter().map(|action| action.config_key()).collect();
         let before = keys.len();
@@ -1016,7 +1146,7 @@ mod keybindings_tests {
             bindings.action_for(&KeyCombo::new(true, true, "t")),
             Some(KeyAction::NewTab)
         );
-        assert_eq!(bindings.action_for(&KeyCombo::new(true, true, "z")), None);
+        assert_eq!(bindings.action_for(&KeyCombo::new(true, true, "q")), None);
     }
 
     #[test]

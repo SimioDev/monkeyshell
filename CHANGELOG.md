@@ -4,6 +4,8 @@ All notable changes to MonkeyShell are listed here. The project follows semantic
 
 ## Unreleased
 
+- Jump to the previous or next prompt (`Ctrl+Shift+Z` / `Ctrl+Shift+N`) and copy or select the output of the last finished command (`Ctrl+Shift+L` / `Ctrl+Shift+S`). They need OSC 133 from the shell and do nothing without it.
+- Desktop notification when a command that ran longer than `features.long_command_seconds` (default 15, clamped to 3 to 3600) finishes while the window is unfocused or the pane is not the focused one. New `features.long_command_notifications` flag, both controls in Preferences, Features.
 - Plugin actions can declare a `shortcut`. It only works for enabled, confirmed plugins, never overrides an application shortcut, is ignored while a dialog is open, and is shown in the menu, the palette and Preferences, Plugins, where conflicts and invalid shortcuts are reported.
 - Pane titles are centered in their bar.
 - Git changes view, opened from the command palette or its shortcut.

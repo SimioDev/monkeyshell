@@ -15,6 +15,8 @@ GPU-accelerated terminal emulator for Linux/GNOME/Wayland, built in Rust on top 
 - Rename, duplicate, reorder and close tabs from the mouse or the keyboard; confirmation before closing something that is still running.
 - Live preferences overlay, scrollback search, TOML config that degrades instead of crashing (a broken file is kept as `.broken` and you are told).
 - Ask Claude: send the selection, the last finished command block or the visible screen to the `claude` CLI and read the answer in a panel, without leaving the terminal. Nothing is sent until you ask. The panel header shows model, time, tokens, cost and context use; set `[claude] model = "haiku"` (or pick it in Preferences) to choose the model, and `show_usage = false` to hide the header details. The CLI runs without tools or MCP servers, so terminal text cannot make it execute anything.
+- Prompt jumping and last-output actions built on OSC 133: scroll to the previous or next prompt, copy or select the output of the last finished command without its prompt.
+- Desktop notification when a long command finishes while the window or pane is not in front (`long_command_notifications`, `long_command_seconds`, default 15 s, 3 to 3600), with the command, exit status and duration. Needs the shell integration and `notify-send`.
 
 ## Why MonkeyShell
 
@@ -91,6 +93,8 @@ Plugins add actions to the right-click menu and the command palette, optionally 
 | Search | `Ctrl+Shift+F` |
 | Ask Claude | `Ctrl+Shift+Y` |
 | Git changes (branch, changed files and their diffs) | `Ctrl+Shift+J` |
+| Previous / next prompt (needs shell integration) | `Ctrl+Shift+Z` / `Ctrl+Shift+N` |
+| Copy / select last command output | `Ctrl+Shift+L` / `Ctrl+Shift+S` |
 | Command palette | `Ctrl+Shift+Space` |
 | Preferences | `Ctrl+Shift+P` |
 

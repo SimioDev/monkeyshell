@@ -8,6 +8,7 @@ mod git_changes;
 mod kitty_keyboard;
 mod layout;
 mod layout_sync;
+mod long_command;
 mod pane_arrange;
 mod pane_titles;
 mod palette;
@@ -3294,5 +3295,95 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         let mut app = App::new(Config::default(), unique_config_path("no_matches"));
         app.search_next();
         app.search_prev();
+    }
+}
+
+#[cfg(test)]
+mod prompt_and_output_action_tests {
+    use super::*;
+
+    fn test_app() -> App {
+        App::new(Config::default(), std::env::temp_dir().join("monkeyshell-prompt-actions-test-config.toml"))
+    }
+
+    fn feed(app: &mut App, bytes: &[u8]) {
+        let id = app.tabs[0].focused;
+        app.panes.get_mut(&id).unwrap().vt.feed(bytes);
+    }
+
+    fn cycle(command: &str, output: &str) -> String {
+        format!("\x1b]133;A\x07$ \x1b]133;B\x07{command}\r\n\x1b]133;C\x07{output}\x1b]133;D;0\x07")
+    }
+
+    #[test]
+    fn without_osc_133_every_prompt_and_output_action_is_a_silent_no_op() {
+        let mut app = test_app();
+        feed(&mut app, b"plain text\r\n");
+        for action in [
+            KeyAction::PrevPrompt,
+            KeyAction::NextPrompt,
+            KeyAction::CopyLastOutput,
+            KeyAction::SelectLastOutput,
+        ] {
+            app.perform_key_action_without_loop(action);
+        }
+        let id = app.tabs[0].focused;
+        let vt = &app.panes[&id].vt;
+        assert!(!vt.has_selection());
+        assert!(!vt.is_scrolled_back());
+        assert_eq!(app.last_output_of_focused(), None);
+    }
+
+    #[test]
+    fn last_output_is_the_last_finished_command_without_the_prompt() {
+        let mut app = test_app();
+        feed(&mut app, cycle("echo one", "one\r\n").as_bytes());
+        feed(&mut app, cycle("echo two", "two\r\nthree\r\n").as_bytes());
+        feed(&mut app, b"\x1b]133;A\x07$ ");
+        assert_eq!(app.last_output_of_focused().as_deref(), Some("two\nthree"));
+    }
+
+    #[test]
+    fn select_last_output_selects_it_and_flags_a_redraw() {
+        let mut app = test_app();
+        feed(&mut app, cycle("echo two", "two\r\n").as_bytes());
+        feed(&mut app, b"\x1b]133;A\x07$ ");
+        app.selection_dirty = false;
+        app.perform_key_action_without_loop(KeyAction::SelectLastOutput);
+        let id = app.tabs[0].focused;
+        let vt = &app.panes[&id].vt;
+        assert!(vt.has_selection());
+        assert_eq!(vt.selected_text().as_deref().map(str::trim_end), Some("two"));
+        assert!(app.selection_dirty);
+    }
+
+    #[test]
+    fn prev_prompt_scrolls_back_through_history_and_next_prompt_returns() {
+        let mut app = test_app();
+        for i in 0..80 {
+            feed(&mut app, cycle(&format!("c{i}"), "o\r\n").as_bytes());
+        }
+        feed(&mut app, b"\x1b]133;A\x07$ ");
+        app.scroll_dirty = false;
+        app.perform_key_action_without_loop(KeyAction::PrevPrompt);
+        let id = app.tabs[0].focused;
+        assert!(app.panes[&id].vt.is_scrolled_back());
+        assert!(app.scroll_dirty);
+        let after_prev = app.panes[&id].vt.viewport_top_line();
+        app.perform_key_action_without_loop(KeyAction::NextPrompt);
+        assert!(app.panes[&id].vt.viewport_top_line() > after_prev);
+    }
+
+    #[test]
+    fn prompt_actions_are_listed_in_the_palette_source_and_bound_by_default() {
+        for action in [
+            KeyAction::PrevPrompt,
+            KeyAction::NextPrompt,
+            KeyAction::CopyLastOutput,
+            KeyAction::SelectLastOutput,
+        ] {
+            assert!(KeyAction::ALL.contains(&action));
+            assert!(Config::default().keybindings.iter().any(|(a, _)| a == action));
+        }
     }
 }

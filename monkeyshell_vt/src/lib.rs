@@ -368,7 +368,43 @@ pub struct Block {
     pub end_line: Option<i64>,
     pub exit_code: Option<i32>,
     pub in_progress: bool,
+    pub command_start: Option<(i64, u16)>,
+    pub output_start_line: Option<i64>,
+    pub started_at: Option<Instant>,
+    pub finished_at: Option<Instant>,
 }
+
+impl Block {
+    pub fn duration(&self) -> Option<Duration> {
+        match (self.started_at, self.finished_at) {
+            (Some(start), Some(end)) => Some(end.saturating_duration_since(start)),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PromptDirection {
+    Previous,
+    Next,
+}
+
+pub fn prompt_jump_target(blocks: &[Block], top_line: i64, direction: PromptDirection) -> Option<i64> {
+    match direction {
+        PromptDirection::Previous => blocks
+            .iter()
+            .map(|block| block.start_line)
+            .filter(|line| *line < top_line)
+            .max(),
+        PromptDirection::Next => blocks
+            .iter()
+            .map(|block| block.start_line)
+            .filter(|line| *line > top_line)
+            .min(),
+    }
+}
+
+const MAX_PENDING_FINISHED_BLOCKS: usize = 64;
 
 const BLOCK_MARK_OSC_CODE: &[u8] = b"133";
 const BLOCK_MARK_SCAN_CODE_CAP: usize = 16;
@@ -1043,6 +1079,7 @@ pub struct Vt {
     agent_status_scanner: AgentStatusScanner,
     block_mark_scanner: BlockMarkScanner,
     blocks: Vec<Block>,
+    finished_blocks: Vec<Block>,
     cwd: Option<String>,
     cwd_scanner: CwdScanner,
     search_matches: Vec<SearchMatch>,
@@ -1075,6 +1112,7 @@ impl Vt {
             agent_status_scanner: AgentStatusScanner::default(),
             block_mark_scanner: BlockMarkScanner::default(),
             blocks: Vec::new(),
+            finished_blocks: Vec::new(),
             cwd: None,
             cwd_scanner: CwdScanner::default(),
             search_matches: Vec::new(),
@@ -1169,6 +1207,10 @@ impl Vt {
         grid.cursor.point.line.0 as i64 + grid.history_size() as i64
     }
 
+    fn current_cursor_column(&self) -> u16 {
+        self.term.grid().cursor.point.column.0.min(u16::MAX as usize) as u16
+    }
+
     fn apply_block_mark(&mut self, mark: BlockMark) {
         match mark {
             BlockMark::PromptStart => {
@@ -1184,23 +1226,159 @@ impl Vt {
                     end_line: None,
                     exit_code: None,
                     in_progress: true,
+                    command_start: None,
+                    output_start_line: None,
+                    started_at: None,
+                    finished_at: None,
                 });
                 if self.blocks.len() > MAX_TRACKED_BLOCKS {
                     self.blocks.remove(0);
                 }
             }
-            BlockMark::CommandStart | BlockMark::CommandExecuted => {}
-            BlockMark::CommandFinished(exit_code) => {
+            BlockMark::CommandStart => {
                 let abs = self.current_absolute_cursor_line();
+                let col = self.current_cursor_column();
+                if let Some(last) = self.blocks.last_mut()
+                    && last.in_progress
+                {
+                    last.command_start = Some((abs, col));
+                }
+            }
+            BlockMark::CommandExecuted => {
+                let abs = self.current_absolute_cursor_line();
+                if let Some(last) = self.blocks.last_mut()
+                    && last.in_progress
+                {
+                    last.output_start_line = Some(abs);
+                    last.started_at = Some(Instant::now());
+                }
+            }
+            BlockMark::CommandFinished(exit_code) => {
+                let mut abs = self.current_absolute_cursor_line();
+                if self.current_cursor_column() > 0 {
+                    abs += 1;
+                }
                 if let Some(last) = self.blocks.last_mut()
                     && last.in_progress
                 {
                     last.end_line = Some(abs);
                     last.exit_code = exit_code;
                     last.in_progress = false;
+                    last.finished_at = Some(Instant::now());
+                    if last.started_at.is_some() {
+                        let finished = *last;
+                        if self.finished_blocks.len() >= MAX_PENDING_FINISHED_BLOCKS {
+                            self.finished_blocks.remove(0);
+                        }
+                        self.finished_blocks.push(finished);
+                    }
                 }
             }
         }
+    }
+
+    pub fn take_finished_blocks(&mut self) -> Vec<Block> {
+        std::mem::take(&mut self.finished_blocks)
+    }
+
+    pub fn viewport_top_line(&self) -> i64 {
+        let grid = self.term.grid();
+        grid.history_size() as i64 - grid.display_offset() as i64
+    }
+
+    pub fn scroll_to_line(&mut self, absolute_line: i64) {
+        let history = self.term.grid().history_size() as i64;
+        let offset = self.term.grid().display_offset() as i64;
+        let target = (history - absolute_line).clamp(0, history);
+        let delta = (target - offset).clamp(i32::MIN as i64, i32::MAX as i64) as i32;
+        if delta != 0 {
+            self.scroll(Scroll::Delta(delta));
+        }
+    }
+
+    pub fn scroll_to_prompt(&mut self, direction: PromptDirection) -> bool {
+        let top = self.viewport_top_line();
+        match prompt_jump_target(&self.blocks, top, direction) {
+            Some(target) => {
+                self.scroll_to_line(target);
+                self.viewport_top_line() != top
+            }
+            None => false,
+        }
+    }
+
+    pub fn last_output_block_start(&self) -> Option<i64> {
+        self.blocks
+            .iter()
+            .rev()
+            .find(|block| !block.in_progress && block.output_start_line.is_some())
+            .map(|block| block.start_line)
+    }
+
+    fn block_output_native_range(&self, start_line: i64) -> Option<(i64, i64)> {
+        let block = *self.blocks.iter().find(|block| block.start_line == start_line)?;
+        let grid = self.term.grid();
+        let history_size = grid.history_size() as i64;
+        let top_native = grid.topmost_line().0 as i64;
+        let bottom_native = grid.bottommost_line().0 as i64;
+        let output_start = block.output_start_line.unwrap_or(block.start_line + 1);
+        let start_native = (output_start - history_size).max(top_native);
+        let mut end_native = match block.end_line {
+            Some(end) => (end - history_size - 1).min(bottom_native),
+            None => bottom_native,
+        };
+        let cols = grid.columns();
+        while end_native >= start_native && self.line_text(Line(end_native as i32), cols).is_empty() {
+            end_native -= 1;
+        }
+        (start_native <= end_native).then_some((start_native, end_native))
+    }
+
+    pub fn block_output(&self, start_line: i64) -> Option<String> {
+        let (start, end) = self.block_output_native_range(start_line)?;
+        let cols = self.term.grid().columns();
+        Some(
+            (start..=end)
+                .map(|line| self.line_text(Line(line as i32), cols))
+                .collect::<Vec<_>>()
+                .join("\n"),
+        )
+    }
+
+    pub fn select_block_output(&mut self, start_line: i64) -> bool {
+        let Some((start, end)) = self.block_output_native_range(start_line) else {
+            return false;
+        };
+        let grid = self.term.grid();
+        if grid.columns() == 0 {
+            return false;
+        }
+        let from = Point::new(Line(start as i32), Column(0));
+        let to = Point::new(Line(end as i32), grid.last_column());
+        let mut selection = VendoredSelection::new(VendoredSelectionType::Simple, from, Side::Left);
+        selection.update(to, Side::Right);
+        self.term.selection = Some(selection);
+        self.selection_damaged = true;
+        true
+    }
+
+    pub fn block_command(&self, start_line: i64) -> Option<String> {
+        let block = *self.blocks.iter().find(|block| block.start_line == start_line)?;
+        let (cmd_line, cmd_col) = block.command_start?;
+        let output_start = block.output_start_line?;
+        let grid = self.term.grid();
+        let history_size = grid.history_size() as i64;
+        let top_native = grid.topmost_line().0 as i64;
+        let bottom_native = grid.bottommost_line().0 as i64;
+        let cols = grid.columns();
+        let first = (cmd_line - history_size).max(top_native);
+        let last = (output_start - history_size - 1).min(bottom_native).max(first);
+        (first..=last.min(bottom_native)).find_map(|native| {
+            let skip = if native == cmd_line - history_size { cmd_col as usize } else { 0 };
+            let line = self.line_text_from(Line(native as i32), skip, cols);
+            let trimmed = line.trim();
+            (!trimmed.is_empty()).then(|| trimmed.to_string())
+        })
     }
 
     pub fn blocks(&self) -> &[Block] {
@@ -1234,9 +1412,13 @@ impl Vt {
     }
 
     fn line_text(&self, line: Line, cols: usize) -> String {
+        self.line_text_from(line, 0, cols)
+    }
+
+    fn line_text_from(&self, line: Line, from_col: usize, cols: usize) -> String {
         let grid = self.term.grid();
         let mut text = String::with_capacity(cols);
-        for col in 0..cols {
+        for col in from_col.min(cols)..cols {
             let cell = &grid[Point::new(line, Column(col))];
             if !cell.flags.contains(term::cell::Flags::WIDE_CHAR_SPACER) {
                 text.push(cell.c);
