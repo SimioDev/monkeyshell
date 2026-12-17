@@ -181,7 +181,7 @@ fn sanitize_task_description_for_typing(text: &str) -> String {
 
 pub fn claude_launch_keystrokes(task_description: &str) -> Vec<u8> {
     let safe = sanitize_task_description_for_typing(task_description);
-    let mut line = String::from("claude -p ");
+    let mut line = String::from("claude ");
     line.push_str(&shell_single_quote(&safe));
     line.into_bytes()
 }
@@ -344,14 +344,14 @@ mod tests {
     #[test]
     fn claude_launch_keystrokes_wraps_the_task_description_in_single_quotes() {
         let bytes = claude_launch_keystrokes("fix the login bug");
-        assert_eq!(String::from_utf8(bytes).unwrap(), "claude -p 'fix the login bug'");
+        assert_eq!(String::from_utf8(bytes).unwrap(), "claude 'fix the login bug'");
     }
 
     #[test]
     fn claude_launch_keystrokes_never_lets_a_quote_break_out_of_the_argument() {
         let bytes = claude_launch_keystrokes("say 'hi' then `whoami`");
         let text = String::from_utf8(bytes).unwrap();
-        assert_eq!(text, "claude -p 'say '\\''hi'\\'' then `whoami`'");
+        assert_eq!(text, "claude 'say '\\''hi'\\'' then `whoami`'");
     }
 
     #[test]

@@ -721,7 +721,30 @@ type PanelRenderData = (
 );
 
 
+fn cli_informational_output(args: &[String]) -> Option<String> {
+    for arg in args {
+        match arg.as_str() {
+            "--version" | "-V" => {
+                return Some(format!("monkeyshell {}", env!("CARGO_PKG_VERSION")));
+            }
+            "--help" | "-h" => {
+                return Some(format!(
+                    "monkeyshell {}\nGPU-accelerated terminal emulator for Linux Wayland\n\nUsage: monkeyshell [OPTIONS]\n\nOptions:\n  -h, --help     Print this help\n  -V, --version  Print the version\n\nConfiguration: ~/.config/monkeyshell/monkeyshell.toml",
+                    env!("CARGO_PKG_VERSION")
+                ));
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
 fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(output) = cli_informational_output(&args) {
+        println!("{output}");
+        return;
+    }
     let config_path = std::env::var_os("MONKEYSHELL_CONFIG")
         .map(PathBuf::from)
         .unwrap_or_else(|| dirs_config_path().unwrap_or_else(|| PathBuf::from("monkeyshell.toml")));
@@ -1312,6 +1335,37 @@ mod link_open_tests {
         assert!(!is_openable_url("ftp://example.com"));
         assert!(!is_openable_url(""));
         assert!(!is_openable_url("not a url at all"));
+    }
+}
+
+#[cfg(test)]
+mod cli_informational_tests {
+    use super::*;
+
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn version_flags_print_the_crate_version() {
+        let expected = format!("monkeyshell {}", env!("CARGO_PKG_VERSION"));
+        assert_eq!(cli_informational_output(&args(&["--version"])), Some(expected.clone()));
+        assert_eq!(cli_informational_output(&args(&["-V"])), Some(expected));
+    }
+
+    #[test]
+    fn help_flags_print_usage() {
+        for flag in ["--help", "-h"] {
+            let output = cli_informational_output(&args(&[flag])).unwrap();
+            assert!(output.contains("Usage: monkeyshell"));
+            assert!(output.contains("--version"));
+        }
+    }
+
+    #[test]
+    fn no_arguments_or_unknown_arguments_start_the_app_normally() {
+        assert_eq!(cli_informational_output(&[]), None);
+        assert_eq!(cli_informational_output(&args(&["file:///tmp/x", "--whatever"])), None);
     }
 }
 
@@ -2155,7 +2209,7 @@ mod agent_worktree_app_tests {
         assert_eq!(app.agent_worktree_error, None);
         let pane_id = app.tabs[app.active_tab].focused;
         assert!(
-            test_support::read_until_contains(&mut app, pane_id, "claude -p 'fix the login bug'"),
+            test_support::read_until_contains(&mut app, pane_id, "claude 'fix the login bug'"),
             "expected the claude command to be typed into the new pane"
         );
     }

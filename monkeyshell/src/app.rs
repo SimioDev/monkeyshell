@@ -1277,7 +1277,7 @@ impl App {
                                 ui.label(
                                     "Creates a git worktree for a new branch, then opens a new \
                                      tab in it. With a task description, types (but does not \
-                                     run) `claude -p \"...\"` in that tab so you can review it \
+                                     run) `claude \"...\"` in that tab so you can review it \
                                      before pressing Enter.",
                                 );
                                 ui.add_space(8.0);
