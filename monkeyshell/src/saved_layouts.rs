@@ -320,6 +320,54 @@ mod tests {
         assert!(!saved.custom_name);
     }
 
+    const GOLDEN_LAYOUT: &str = r#"name = "dev"
+
+[[tabs]]
+name = "main"
+custom_name = true
+
+[tabs.root]
+kind = "split"
+orientation = "horizontal"
+
+[[tabs.root.children]]
+ratio = 0.30000001192092896
+
+[tabs.root.children.node]
+kind = "leaf"
+cwd = "/home/a b/ñ"
+
+[[tabs.root.children]]
+ratio = 0.699999988079071
+
+[tabs.root.children.node]
+kind = "leaf"
+"#;
+
+    fn golden_layout() -> SavedLayout {
+        SavedLayout {
+            name: "dev".to_string(),
+            tabs: vec![SavedTab {
+                name: "main".to_string(),
+                custom_name: true,
+                root: SavedNode::Split {
+                    orientation: SavedOrientation::Horizontal,
+                    children: vec![
+                        SavedChild { ratio: 0.3, node: SavedNode::Leaf { cwd: Some("/home/a b/ñ".to_string()) } },
+                        SavedChild { ratio: 0.7, node: SavedNode::Leaf { cwd: None } },
+                    ],
+                },
+            }],
+        }
+    }
+
+    #[test]
+    fn layouts_written_by_earlier_releases_load_and_serialize_the_same() {
+        let loaded: SavedLayout = toml::from_str(GOLDEN_LAYOUT).expect("older layouts must still load");
+        assert_eq!(loaded, golden_layout());
+        assert_eq!(toml::to_string_pretty(&golden_layout()).unwrap(), GOLDEN_LAYOUT);
+    }
+
     #[test]
     fn spawn_tab_for_a_nested_split_creates_one_pane_per_leaf() {
         let config = Config::default();

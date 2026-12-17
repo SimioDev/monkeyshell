@@ -267,6 +267,20 @@ mod tests {
         );
     }
 
+    #[test]
+    fn plugin_state_written_by_earlier_releases_still_loads_and_serializes_the_same() {
+        let tmp = tempdir().unwrap();
+        let store = Store::new(tmp.path());
+        let text = "[plugins.alpha]\nenabled = true\nconfirmed_hash = \"abc123\"\n\n[plugins.beta]\nenabled = false\nconfirmed_hash = \"\"\n";
+        fs::write(tmp.path().join(STATE_FILE), text).unwrap();
+        let state = store.load_state();
+        assert!(state.plugins["alpha"].enabled);
+        assert_eq!(state.plugins["alpha"].confirmed_hash, "abc123");
+        assert!(!state.plugins["beta"].enabled);
+        store.save_state(&state).unwrap();
+        assert_eq!(fs::read_to_string(tmp.path().join(STATE_FILE)).unwrap(), text);
+    }
+
     fn write_plugin(dir: &Path, id: &str) {
         fs::create_dir_all(dir).unwrap();
         fs::write(
