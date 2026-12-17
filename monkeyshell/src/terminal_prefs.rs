@@ -111,4 +111,50 @@ mod tests {
         app.new_tab();
         assert!(app.panes.values().all(|pane| pane.vt.scrollback_limit() == 0));
     }
+
+    fn exiting_app(action: monkeyshell_config::ExitAction) -> crate::app::App {
+        app_with(TerminalSettings {
+            shell: "/bin/sh".into(),
+            command: "exit 3".into(),
+            exit_action: action,
+            ..TerminalSettings::default()
+        })
+    }
+
+    fn reap_until(app: &mut crate::app::App, done: impl Fn(&crate::app::App) -> bool) -> bool {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        while std::time::Instant::now() < deadline {
+            app.pump_pty();
+            app.reap_exited_panes();
+            if done(app) {
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        false
+    }
+
+    #[test]
+    fn an_exited_shell_closes_the_pane_by_default() {
+        let mut app = exiting_app(monkeyshell_config::ExitAction::Close);
+        assert!(reap_until(&mut app, |app| app.tabs.is_empty()));
+    }
+
+    #[test]
+    fn hold_keeps_the_tab_alive_with_the_exit_code() {
+        let mut app = exiting_app(monkeyshell_config::ExitAction::Hold);
+        assert!(reap_until(&mut app, |app| app.panes.values().any(|pane| pane.is_held())));
+        assert_eq!(app.tabs.len(), 1);
+        let pane = app.panes.values().next().unwrap();
+        assert_eq!(pane.exit_code, Some(3));
+        let text: String = (0..24).flat_map(|r| (0..80).map(move |c| (r, c))).map(|(r, c)| pane.vt.cell(r, c).c).collect();
+        assert!(text.contains("Process exited with code 3, press Enter to close"));
+    }
+
+    #[test]
+    fn restart_loops_are_stopped_and_the_pane_ends_up_held() {
+        let mut app = exiting_app(monkeyshell_config::ExitAction::Restart);
+        assert!(reap_until(&mut app, |app| app.panes.values().any(|pane| pane.is_held())));
+        assert_eq!(app.tabs.len(), 1);
+    }
 }

@@ -8,6 +8,14 @@ use monkeyshell_renderer::Renderer;
 use monkeyshell_vt::{AgentStatus, Vt};
 
 use crate::layout::{PaneId, SplitNode};
+use crate::terminal_behavior::{ExitDecision, RestartTracker, hold_message, restart_loop_message, restart_message};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PaneExit {
+    Close,
+    Held,
+    Restarted,
+}
 
 pub struct Pane {
     pub vt: Vt,
@@ -30,6 +38,9 @@ pub struct Pane {
     pub last_notified_agent_status: AgentStatus,
     pub external_input_flash_started: Option<Instant>,
     pub pending_write: Vec<u8>,
+    pub spawned_at: Instant,
+    pub restart_tracker: RestartTracker,
+    pub exit_code: Option<i32>,
 }
 
 const PENDING_WRITE_CAP: usize = 64 * 1024 * 1024;
@@ -70,6 +81,9 @@ impl Pane {
             last_notified_agent_status: AgentStatus::default(),
             external_input_flash_started: None,
             pending_write: Vec::new(),
+            spawned_at: Instant::now(),
+            restart_tracker: RestartTracker::default(),
+            exit_code: None,
         })
     }
 
@@ -80,6 +94,61 @@ impl Pane {
     /// `flush_pending_write` (called every tick from `pump_pty`) drains it
     /// as the child catches up. Bounded so a child that never drains at all
     /// can't grow this without limit.
+    pub fn is_held(&self) -> bool {
+        self.exit_code.is_some()
+    }
+
+    pub fn drain_output(&mut self) {
+        let mut buf = [0u8; 8192];
+        for _ in 0..256 {
+            match self.pty.read(&mut buf) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => self.vt.feed(&buf[..n]),
+            }
+        }
+    }
+
+    pub fn handle_exit(&mut self, code: i32, config: &Config) -> PaneExit {
+        self.drain_output();
+        let decision = self.restart_tracker.decide(config.terminal.exit_action, self.spawned_at.elapsed());
+        match decision {
+            ExitDecision::Close => PaneExit::Close,
+            ExitDecision::Hold => {
+                self.hold(code, &hold_message(code));
+                PaneExit::Held
+            }
+            ExitDecision::HoldAfterRestartLoop => {
+                self.hold(code, &restart_loop_message(code));
+                PaneExit::Held
+            }
+            ExitDecision::Restart => {
+                let cwd = self.vt.cwd().map(PathBuf::from).or_else(|| configured_working_directory(&config.terminal));
+                match spawn_pty(self.rows, self.cols, &config.terminal, cwd.as_deref()) {
+                    Ok((pty, notice)) => {
+                        self.vt.feed(restart_message(code).as_bytes());
+                        if let Some(notice) = notice {
+                            self.vt.feed(notice.as_bytes());
+                        }
+                        self.pty = pty;
+                        self.spawned_at = Instant::now();
+                        self.pending_write.clear();
+                        PaneExit::Restarted
+                    }
+                    Err(_) => {
+                        self.hold(code, &hold_message(code));
+                        PaneExit::Held
+                    }
+                }
+            }
+        }
+    }
+
+    fn hold(&mut self, code: i32, message: &str) {
+        self.vt.feed(message.as_bytes());
+        self.exit_code = Some(code);
+        self.pending_write.clear();
+    }
+
     pub fn queue_write(&mut self, bytes: &[u8]) {
         if bytes.is_empty() {
             return;
@@ -317,5 +386,80 @@ mod tests {
         }
         assert!(String::from_utf8_lossy(&out).contains("pane-cmd-10"));
         assert_eq!(status.and_then(|s| s.code()), Some(7));
+    }
+
+    fn exited_pane(config: &Config) -> Pane {
+        Pane::spawn(24, 80, config).expect("spawn")
+    }
+
+    fn row_text(pane: &Pane, row: u16) -> String {
+        (0..80).map(|c| pane.vt.cell(row, c).c).collect()
+    }
+
+    fn screen_text(pane: &Pane) -> String {
+        (0..24).map(|r| row_text(pane, r)).collect::<Vec<_>>().join("\n")
+    }
+
+    #[test]
+    fn close_action_tells_the_caller_to_close_the_pane() {
+        let config = Config::default();
+        let mut pane = exited_pane(&config);
+        assert_eq!(pane.handle_exit(0, &config), PaneExit::Close);
+        assert!(!pane.is_held());
+    }
+
+    #[test]
+    fn hold_keeps_the_pane_and_shows_the_exit_code_message() {
+        let mut config = Config::default();
+        config.terminal.exit_action = monkeyshell_config::ExitAction::Hold;
+        let mut pane = exited_pane(&config);
+        assert_eq!(pane.handle_exit(42, &config), PaneExit::Held);
+        assert!(pane.is_held());
+        assert_eq!(pane.exit_code, Some(42));
+        assert!(screen_text(&pane).contains("Process exited with code 42, press Enter to close"));
+    }
+
+    #[test]
+    fn restart_relaunches_the_shell_in_the_same_pane() {
+        let mut config = Config::default();
+        config.terminal.exit_action = monkeyshell_config::ExitAction::Restart;
+        config.terminal.shell = "/bin/sh".into();
+        let mut pane = exited_pane(&config);
+        assert_eq!(pane.handle_exit(1, &config), PaneExit::Restarted);
+        assert!(!pane.is_held());
+        assert!(screen_text(&pane).contains("code 1, restarting"));
+        pane.pty.write(b"echo restarted-$((3+4))\n").unwrap();
+        let deadline = Instant::now() + std::time::Duration::from_secs(8);
+        let mut out = Vec::new();
+        let mut buf = [0u8; 4096];
+        while Instant::now() < deadline && !String::from_utf8_lossy(&out).contains("restarted-7") {
+            if let Ok(n) = pane.pty.read(&mut buf) {
+                out.extend_from_slice(&buf[..n]);
+            }
+        }
+        assert!(String::from_utf8_lossy(&out).contains("restarted-7"));
+    }
+
+    #[test]
+    fn restart_gives_up_and_holds_after_three_fast_exits() {
+        let mut config = Config::default();
+        config.terminal.exit_action = monkeyshell_config::ExitAction::Restart;
+        config.terminal.shell = "/bin/sh".into();
+        let mut pane = exited_pane(&config);
+        assert_eq!(pane.handle_exit(1, &config), PaneExit::Restarted);
+        assert_eq!(pane.handle_exit(1, &config), PaneExit::Restarted);
+        assert_eq!(pane.handle_exit(1, &config), PaneExit::Held);
+        assert!(pane.is_held());
+        assert!(screen_text(&pane).contains("not restarting"));
+    }
+
+    #[test]
+    fn restart_with_an_unusable_shell_degrades_to_hold_or_fallback_never_panics() {
+        let mut config = Config::default();
+        config.terminal.exit_action = monkeyshell_config::ExitAction::Restart;
+        let mut pane = exited_pane(&config);
+        config.terminal.shell = "/no/such/shell".into();
+        let outcome = pane.handle_exit(5, &config);
+        assert!(matches!(outcome, PaneExit::Restarted | PaneExit::Held));
     }
 }

@@ -1070,6 +1070,20 @@ impl App {
                                     });
                                     ui.checkbox(&mut terminal.scroll_on_output, "Scroll to the bottom on new output");
                                     ui.checkbox(&mut terminal.scroll_on_keystroke, "Scroll to the bottom on keystroke");
+                                    ui.add_space(8.0);
+                                    ui.separator();
+                                    ui.label(egui::RichText::new("When the shell exits").strong());
+                                    egui::ComboBox::from_id_salt("terminal_exit_action")
+                                        .selected_text(terminal.exit_action.label())
+                                        .show_ui(ui, |ui| {
+                                            for action in monkeyshell_config::ExitAction::ALL {
+                                                ui.selectable_value(&mut terminal.exit_action, action, action.label());
+                                            }
+                                        });
+                                    ui.label(
+                                        "Keep open shows the exit code until you press Enter. Restart relaunches \
+                                         the shell, and stops after 3 exits in under 2 s.",
+                                    );
                                     for issue in &terminal_issues {
                                         ui.colored_label(egui::Color32::from_rgb(230, 160, 60), issue);
                                     }
@@ -3036,13 +3050,24 @@ impl App {
     /// `self.tabs` empty, which the caller takes as "exit the app" — same
     /// end-to-end behavior as today's single pty/vt exiting.
     pub(crate) fn reap_exited_panes(&mut self) {
-        let exited: Vec<PaneId> = self
+        let exited: Vec<(PaneId, i32)> = self
             .panes
             .iter_mut()
-            .filter_map(|(id, pane)| pane.pty.try_wait().is_some().then_some(*id))
+            .filter_map(|(id, pane)| {
+                pane.pty.try_wait().map(|status| (*id, crate::terminal_behavior::exit_code_of(status)))
+            })
             .collect();
-        for pane_id in exited {
-            self.close_pane(pane_id);
+        for (pane_id, code) in exited {
+            let outcome = self
+                .panes
+                .get_mut(&pane_id)
+                .map_or(crate::session::PaneExit::Close, |pane| pane.handle_exit(code, &self.config));
+            match outcome {
+                crate::session::PaneExit::Close => self.close_pane(pane_id),
+                crate::session::PaneExit::Held | crate::session::PaneExit::Restarted => {
+                    self.selection_dirty = true;
+                }
+            }
         }
     }
 

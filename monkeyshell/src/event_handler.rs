@@ -666,6 +666,12 @@ impl ApplicationHandler for App {
                 if self.handle_plugin_shortcut(&event.logical_key) {
                     return;
                 }
+                if self.panes.get(&pane_id).is_some_and(|pane| pane.is_held()) {
+                    if event.logical_key == Key::Named(NamedKey::Enter) {
+                        self.close_focused_pane(event_loop);
+                    }
+                    return;
+                }
                 let Some(pane) = self.panes.get_mut(&pane_id) else {
                     return;
                 };

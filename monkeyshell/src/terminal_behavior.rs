@@ -1,4 +1,8 @@
-use monkeyshell_config::TerminalSettings;
+use std::os::unix::process::ExitStatusExt;
+use std::process::ExitStatus;
+use std::time::Duration;
+
+use monkeyshell_config::{ExitAction, TerminalSettings};
 use monkeyshell_vt::{Scroll, Vt};
 
 pub fn scroll_for_keystroke(vt: &mut Vt, settings: &TerminalSettings) -> bool {
@@ -15,6 +19,56 @@ pub fn scroll_for_output(vt: &mut Vt, settings: &TerminalSettings) -> bool {
         return true;
     }
     false
+}
+
+pub const FAST_EXIT_WINDOW: Duration = Duration::from_secs(2);
+pub const MAX_FAST_EXITS: u32 = 3;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExitDecision {
+    Close,
+    Hold,
+    Restart,
+    HoldAfterRestartLoop,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct RestartTracker {
+    fast_exits: u32,
+}
+
+impl RestartTracker {
+    pub fn decide(&mut self, action: ExitAction, uptime: Duration) -> ExitDecision {
+        if uptime < FAST_EXIT_WINDOW {
+            self.fast_exits = self.fast_exits.saturating_add(1);
+        } else {
+            self.fast_exits = 0;
+        }
+        match action {
+            ExitAction::Close => ExitDecision::Close,
+            ExitAction::Hold => ExitDecision::Hold,
+            ExitAction::Restart if self.fast_exits >= MAX_FAST_EXITS => ExitDecision::HoldAfterRestartLoop,
+            ExitAction::Restart => ExitDecision::Restart,
+        }
+    }
+}
+
+pub fn exit_code_of(status: ExitStatus) -> i32 {
+    status.code().or_else(|| status.signal().map(|signal| 128 + signal)).unwrap_or(-1)
+}
+
+pub fn hold_message(code: i32) -> String {
+    format!("\r\n\x1b[2mProcess exited with code {code}, press Enter to close\x1b[0m\r\n")
+}
+
+pub fn restart_message(code: i32) -> String {
+    format!("\r\n\x1b[2mProcess exited with code {code}, restarting\x1b[0m\r\n")
+}
+
+pub fn restart_loop_message(code: i32) -> String {
+    format!(
+        "\r\n\x1b[2mProcess exited with code {code} too quickly {MAX_FAST_EXITS} times in a row, not restarting. Press Enter to close\x1b[0m\r\n"
+    )
 }
 
 #[cfg(test)]
@@ -70,5 +124,55 @@ mod tests {
         let mut vt = Vt::new(3, 20, Rgb { r: 255, g: 255, b: 255 }, Rgb { r: 0, g: 0, b: 0 });
         assert!(!scroll_for_output(&mut vt, &settings));
         assert!(!scroll_for_keystroke(&mut vt, &settings));
+    }
+
+    #[test]
+    fn close_and_hold_follow_the_configured_action_whatever_the_uptime() {
+        let mut tracker = RestartTracker::default();
+        assert_eq!(tracker.decide(ExitAction::Close, Duration::from_millis(1)), ExitDecision::Close);
+        assert_eq!(tracker.decide(ExitAction::Hold, Duration::from_secs(60)), ExitDecision::Hold);
+    }
+
+    #[test]
+    fn restart_stops_after_three_fast_exits_in_a_row() {
+        let mut tracker = RestartTracker::default();
+        let fast = Duration::from_millis(500);
+        assert_eq!(tracker.decide(ExitAction::Restart, fast), ExitDecision::Restart);
+        assert_eq!(tracker.decide(ExitAction::Restart, fast), ExitDecision::Restart);
+        assert_eq!(tracker.decide(ExitAction::Restart, fast), ExitDecision::HoldAfterRestartLoop);
+        assert_eq!(tracker.decide(ExitAction::Restart, fast), ExitDecision::HoldAfterRestartLoop);
+    }
+
+    #[test]
+    fn a_long_lived_run_resets_the_fast_exit_counter() {
+        let mut tracker = RestartTracker::default();
+        let fast = Duration::from_millis(100);
+        tracker.decide(ExitAction::Restart, fast);
+        tracker.decide(ExitAction::Restart, fast);
+        assert_eq!(tracker.decide(ExitAction::Restart, Duration::from_secs(30)), ExitDecision::Restart);
+        assert_eq!(tracker.decide(ExitAction::Restart, fast), ExitDecision::Restart);
+        assert_eq!(tracker.decide(ExitAction::Restart, fast), ExitDecision::Restart);
+        assert_eq!(tracker.decide(ExitAction::Restart, fast), ExitDecision::HoldAfterRestartLoop);
+    }
+
+    #[test]
+    fn exactly_two_seconds_counts_as_a_normal_run() {
+        let mut tracker = RestartTracker::default();
+        for _ in 0..5 {
+            assert_eq!(tracker.decide(ExitAction::Restart, FAST_EXIT_WINDOW), ExitDecision::Restart);
+        }
+    }
+
+    #[test]
+    fn exit_code_reports_status_codes_and_signals() {
+        assert_eq!(exit_code_of(ExitStatus::from_raw(3 << 8)), 3);
+        assert_eq!(exit_code_of(ExitStatus::from_raw(9)), 137);
+    }
+
+    #[test]
+    fn messages_carry_the_exit_code() {
+        assert!(hold_message(7).contains("Process exited with code 7, press Enter to close"));
+        assert!(restart_message(1).contains("code 1, restarting"));
+        assert!(restart_loop_message(2).contains("not restarting"));
     }
 }
