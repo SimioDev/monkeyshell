@@ -1,4 +1,6 @@
 mod agent_worktree;
+mod appearance;
+mod appearance_prefs;
 mod agents;
 mod agents_panel;
 mod app;
@@ -426,6 +428,7 @@ fn open_url_in_browser(url: &str) {
 enum PreferencesSection {
     #[default]
     Global,
+    Appearance,
     Terminal,
     Features,
     Profiles,
@@ -437,8 +440,9 @@ enum PreferencesSection {
 }
 
 impl PreferencesSection {
-    const ALL: [PreferencesSection; 9] = [
+    const ALL: [PreferencesSection; 10] = [
         PreferencesSection::Global,
+        PreferencesSection::Appearance,
         PreferencesSection::Terminal,
         PreferencesSection::Features,
         PreferencesSection::Profiles,
@@ -452,6 +456,7 @@ impl PreferencesSection {
     fn label(self) -> &'static str {
         match self {
             PreferencesSection::Global => "Global",
+            PreferencesSection::Appearance => "Appearance",
             PreferencesSection::Terminal => "Terminal",
             PreferencesSection::Features => "Features",
             PreferencesSection::Profiles => "Profiles",
@@ -487,6 +492,7 @@ mod preferences_section_tests {
             PreferencesSection::ALL,
             [
                 PreferencesSection::Global,
+                PreferencesSection::Appearance,
                 PreferencesSection::Terminal,
                 PreferencesSection::Features,
                 PreferencesSection::Profiles,
@@ -704,6 +710,7 @@ type PanelRenderData = (
     bool,
     bool,
     Option<monkeyshell_vt::AgentStatus>,
+    f32,
     f32,
 );
 

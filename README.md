@@ -91,6 +91,31 @@ disable_mouse_paste = false # middle-click does not paste
 word_chars = "-,./?%&#:_=+@~"  # kept inside a word on double-click
 ```
 
+Appearance lives in `[colors]` and `[cursor]` and has its own Preferences page, Appearance. Nothing is written to the file until you change it away from the defaults, and a bad value only resets that one key (a bad hex in the palette resets only that position; extra palette entries are ignored):
+
+```toml
+[colors]
+palette = [                 # 16 ANSI colors: black, red, green, yellow, blue, magenta, cyan, white, then the bright ones
+  "#1d1f21", "#cc6666", "#b5bd68", "#f0c674", "#81a2be", "#b294bb", "#8abeb7", "#c5c8c6",
+  "#666666", "#d54e53", "#b9ca4a", "#e7c547", "#7aa6da", "#c397d8", "#70c0b1", "#eaeaea",
+]
+bold_is_bright = false      # bold text in colors 0 to 7 uses colors 8 to 15
+allow_bold = true           # false draws bold text with normal weight
+inactive_pane_dim = 0.0     # 0.0 to 0.8, fades panes without focus (not panes receiving a broadcast)
+title_active_color = "#3a5a8c"     # pane title bars; omit to keep the built-in look
+title_inactive_color = "#20242c"
+title_broadcast_color = "#9c4a1a"  # bars of panes receiving a broadcast
+
+[cursor]
+shape = "block"             # block | underline | beam
+blink = false
+blink_interval_ms = 530     # 100 to 2000
+color = "#ffcc00"           # omit to invert the cell colors
+unfocused = "hollow"        # hollow | none | same
+```
+
+Colors 16 to 255 (the 6x6x6 cube and the gray ramp) are fixed. Applications that set the cursor with DECSCUSR keep control of its shape and blinking until they reset it (`CSI 0 SP q`), which returns to the `[cursor]` values. Preferences offers the presets Default, Solarized Dark, Dracula, Gruvbox Dark and Tango for the palette, and profiles save and restore all of these settings.
+
 ## Plugins
 
 Plugins add actions to the right-click menu and the command palette, optionally with their own keyboard shortcut (the app's own shortcuts always win), and are managed from Preferences, Plugins: import, enable, disable, remove and export, so they can be shared as a single `.mcplugin` file. Importing never runs anything until you review and trust it. See [docs/plugins.md](docs/plugins.md) and `examples/plugins/`.

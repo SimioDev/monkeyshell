@@ -4,6 +4,12 @@ All notable changes to MonkeyShell are listed here. The project follows semantic
 
 ## Unreleased
 
+- New Appearance page in Preferences with an editable 16-color palette (`colors.palette`), live preview, a Reset palette button and the presets Default, Solarized Dark, Dracula, Gruvbox Dark and Tango. The default palette is the one used until now. Colors 16 to 255 are unchanged. An invalid hex falls back to the default of that position only, and missing or extra entries are tolerated.
+- `bold_is_bright` (default off) and `allow_bold` (default on) in `[colors]`.
+- New `[cursor]` section: `shape`, `blink`, `blink_interval_ms` (100 to 2000, default 530), `color` and `unfocused` (`hollow`, `none` or `same`). Defaults keep the current look. Applications still control shape and blinking through DECSCUSR while they have it set, and `CSI 0 SP q` returns to the configured values. Blinking redraws only the cursor row, only while the window is focused, stays solid while you type and costs nothing when idle.
+- `inactive_pane_dim` (0.0 to 0.8, default 0.0) fades panes without focus, and never panes that receive a broadcast. Only the panes whose focus changed are redrawn.
+- `title_active_color`, `title_inactive_color` and `title_broadcast_color` color the pane title bars; text color adapts for contrast.
+- Profiles save and restore the palette, cursor, dimming, bold and title color settings. Older profiles load unchanged.
 - New `[terminal]` config section with a Terminal page in Preferences. Shell and startup: `shell` (empty means `$SHELL`, then `/bin/sh`; a missing shell falls back and prints a warning in the pane), `login_shell` (argv0 gets a leading dash), `command` (run as `shell -c "command"`, passed as one argument with no substitution) and `working_directory` (new tabs and splits; `~` is expanded; empty inherits the focused pane's folder when the shell reports it via OSC 7).
 - Scrollback: `scrollback_lines` (0 to 100000, default 10000, 0 means no history), `scroll_on_output` (default off) and `scroll_on_keystroke` (default on). Unlimited history is not offered.
 - `exit_action`: `close` (default), `hold` (keeps the pane with "Process exited with code N, press Enter to close") or `restart` (relaunches the shell; three exits under 2 s in a row stop it and hold the pane).

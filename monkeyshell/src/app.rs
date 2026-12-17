@@ -212,9 +212,11 @@ pub(crate) struct App {
     pub(crate) quit_requested: bool,
     pub(crate) touch_pinch_accumulator: f64,
     pub(crate) touch_device_id: Option<winit::event::DeviceId>,
+    pub(crate) cursor_blink: crate::appearance::CursorBlink,
+    pub(crate) palette_preset_selected: usize,
 }
 
-type TitleRenderData = (PixelRect, String, Option<String>, bool, Option<AgentStatus>);
+type TitleRenderData = (PixelRect, String, Option<String>, bool, bool, Option<AgentStatus>);
 
 impl App {
     pub(crate) fn new(config: Config, config_path: PathBuf) -> App {
@@ -341,6 +343,8 @@ impl App {
             quit_requested: false,
             touch_pinch_accumulator: 0.0,
             touch_device_id: None,
+            cursor_blink: crate::appearance::CursorBlink::new(Instant::now()),
+            palette_preset_selected: 0,
         }
     }
 
@@ -892,6 +896,8 @@ impl App {
         let config_notice = self.config_notice.clone();
         let mut features = self.config.features;
         let mut terminal = self.config.terminal.clone();
+        let mut appearance = self.config.appearance;
+        let mut palette_preset_selected = self.palette_preset_selected;
         let terminal_issues = crate::terminal_prefs::validate(&terminal);
         let mut claude_model_text = self.config.claude.model.clone().unwrap_or_default();
         let mut claude_show_usage = self.config.claude.show_usage;
@@ -1022,6 +1028,9 @@ impl App {
                                         ui.color_edit_button_srgb(&mut selection);
                                     }
                                 });
+                            }
+                            PreferencesSection::Appearance => {
+                                crate::appearance_prefs::show(ui, &mut appearance, &mut palette_preset_selected);
                             }
                             PreferencesSection::Terminal => {
                                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -1573,6 +1582,15 @@ impl App {
             self.open_pane_for_worktree(path, "");
         }
 
+        self.palette_preset_selected = palette_preset_selected;
+        appearance.inactive_pane_dim = monkeyshell_config::clamp_inactive_pane_dim(appearance.inactive_pane_dim);
+        appearance.cursor.blink_interval_ms =
+            monkeyshell_config::clamp_blink_interval_ms(appearance.cursor.blink_interval_ms as i64);
+        if appearance != self.config.appearance {
+            self.config.appearance = appearance;
+            self.apply_appearance_change();
+        }
+
         if terminal != self.config.terminal {
             self.config.terminal = terminal.sanitized();
             self.config.features.bell_flash = self.config.terminal.bell.visual;
@@ -1808,6 +1826,24 @@ impl App {
         })
     }
 
+    pub(crate) fn focused_cursor_blinks(&self) -> bool {
+        let Some(pane) = self.tabs.get(self.active_tab).and_then(|tab| self.panes.get(&tab.focused)) else {
+            return false;
+        };
+        crate::appearance::blink_active(pane.vt.cursor_blinking(), pane.vt.cursor_visible(), self.window_focused)
+    }
+
+    pub(crate) fn apply_appearance_change(&mut self) {
+        for pane in self.panes.values_mut() {
+            crate::appearance::apply_to_vt(&mut pane.vt, &self.config.appearance);
+        }
+        if let Some(renderer) = self.renderer.as_mut() {
+            renderer.set_title_colors(monkeyshell_renderer::TitleColors::from_appearance(&self.config.appearance));
+        }
+        self.cursor_blink.reset(Instant::now());
+        self.preferences_dirty = true;
+    }
+
     pub(crate) fn apply_colors_change(&mut self) {
         for pane in self.panes.values_mut() {
             pane.vt
@@ -1852,7 +1888,9 @@ impl App {
         let new_font_size = monkeyshell_config::clamp_font_size(profile.font_size);
         self.apply_font_size_change(new_font_size);
         self.config.colors = profile.colors;
+        self.config.appearance = profile.appearance;
         self.apply_colors_change();
+        self.apply_appearance_change();
         self.config.active_profile = Some(name.to_string());
     }
 
@@ -3420,6 +3458,8 @@ impl App {
         let mut panel_cells: Vec<PanelRenderData> = Vec::with_capacity(pane_ids.len());
         let mut title_data: Vec<TitleRenderData> = Vec::new();
         let pane_branch_enabled = self.config.features.pane_branch;
+        let blink_interval = Duration::from_millis(self.config.appearance.cursor.blink_interval_ms as u64);
+        let cursor_color = self.config.appearance.cursor.color;
         let branch_now = Instant::now();
         for pane_id in &pane_ids {
             let Some(rect) = rects.get(pane_id).copied() else {
@@ -3435,14 +3475,31 @@ impl App {
             } else {
                 None
             };
-            let cursor = cursor_pos.map(|(row, col)| {
-                let shape = cursor_shape_for_pane(
+            let is_focused_pane = *pane_id == focused_pane_id;
+            let cursor_settings = self.config.appearance.cursor;
+            let blink_visible = crate::appearance::cursor_visible_for_pane(
+                pane.vt.cursor_blinking(),
+                is_focused_pane,
+                self.window_focused,
+                self.cursor_blink.visible(Instant::now(), blink_interval),
+            );
+            let cursor = cursor_pos.and_then(|(row, col)| {
+                crate::appearance::unfocused_cursor_shape(
                     pane.vt.cursor_shape(),
-                    *pane_id == focused_pane_id,
+                    is_focused_pane,
                     self.window_focused,
-                );
-                (row, col, shape)
+                    cursor_settings.unfocused,
+                )
+                .filter(|_| blink_visible)
+                .map(|shape| (row, col, shape))
             });
+            let in_broadcast = crate::appearance::pane_in_broadcast(self.broadcast_mode, pane.broadcast_group_member);
+            let dim = crate::appearance::pane_dim(
+                self.config.appearance.inactive_pane_dim,
+                is_focused_pane,
+                in_broadcast,
+                pane_ids.len(),
+            );
 
             let now = Instant::now();
             let bell_flash = match pane.bell_flash_started {
@@ -3506,6 +3563,7 @@ impl App {
                         branch_now,
                     ),
                     focused,
+                    in_broadcast,
                     agent_status,
                 ));
             }
@@ -3522,6 +3580,7 @@ impl App {
                 focused,
                 if title_height > 0.0 { None } else { agent_status },
                 pane.font_size,
+                dim,
             ));
             pane.vt.reset_damage();
         }
@@ -3542,6 +3601,7 @@ impl App {
                     focused,
                     agent_status,
                     font_size,
+                    dim,
                 )| {
                     PanelView {
                         pane_id: *pane_id_raw,
@@ -3559,6 +3619,8 @@ impl App {
                         external_input_flash: *external_input_flash,
                         focused: *focused,
                         agent_status: *agent_status,
+                        cursor_color,
+                        dim: *dim,
                     }
                 },
             )
@@ -3603,7 +3665,7 @@ impl App {
 
         let title_views: Vec<monkeyshell_renderer::PaneTitleView<'_>> = title_data
             .iter()
-            .map(|(rect, text, branch, focused, status)| monkeyshell_renderer::PaneTitleView {
+            .map(|(rect, text, branch, focused, broadcast, status)| monkeyshell_renderer::PaneTitleView {
                 x: rect.x,
                 y: rect.y,
                 width: rect.width,
@@ -3611,6 +3673,7 @@ impl App {
                 text: text.as_str(),
                 branch: branch.as_deref(),
                 focused: *focused,
+                broadcast: *broadcast,
                 status: *status,
             })
             .collect();

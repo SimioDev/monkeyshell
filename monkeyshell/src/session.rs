@@ -56,6 +56,7 @@ impl Pane {
         let mut vt = Vt::new(rows, cols, config.colors.foreground, config.colors.background);
         vt.set_scrollback_lines(config.terminal.scrollback_lines as usize);
         vt.set_word_chars(&config.terminal.word_chars);
+        crate::appearance::apply_to_vt(&mut vt, &config.appearance);
         if let Some(notice) = notice {
             vt.feed(notice.as_bytes());
         }

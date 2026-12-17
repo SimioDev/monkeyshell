@@ -240,6 +240,7 @@ impl ApplicationHandler for App {
             }
             WindowEvent::Focused(focused) => {
                 self.window_focused = focused;
+                self.cursor_blink.reset(Instant::now());
                 if let Some(pane_id) = self.tabs.get(self.active_tab).map(|tab| tab.focused)
                     && let Some(pane) = self.panes.get_mut(&pane_id)
                     && pane.vt.focus_reporting_active()
@@ -654,6 +655,7 @@ impl ApplicationHandler for App {
                     self.handle_key_release(&event);
                     return;
                 }
+                self.cursor_blink.reset(Instant::now());
                 if self.context_menu.is_some() {
                     if let Key::Named(NamedKey::Escape) = event.logical_key {
                         self.context_menu = None;
@@ -845,8 +847,18 @@ impl ApplicationHandler for App {
         {
             window.request_redraw();
         }
-        event_loop.set_control_flow(ControlFlow::WaitUntil(
-            Instant::now() + Duration::from_millis(WAIT_MS),
-        ));
+        let blink_interval = Duration::from_millis(self.config.appearance.cursor.blink_interval_ms as u64);
+        let blink_now = Instant::now();
+        let blink_active = self.focused_cursor_blinks();
+        let mut wake = Duration::from_millis(WAIT_MS);
+        if self.cursor_blink.tick(blink_active, blink_now, blink_interval)
+            && let Some(window) = self.window.as_ref()
+        {
+            window.request_redraw();
+        }
+        if blink_active {
+            wake = wake.min(self.cursor_blink.next_wake(blink_now, blink_interval));
+        }
+        event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + wake));
     }
 }
