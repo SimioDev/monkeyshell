@@ -89,7 +89,7 @@ active_profile = "work"
 [colors]
 background = "#1e1e2e"
 foreground = "#cdd6f4"
-background_opacity = 0.8500000238418579
+background_opacity = 0.85
 selection_background = "#44475a"
 divider_color = "#585b70"
 focus_border_color = "#89b4fa"
@@ -141,3 +141,15 @@ long_command_seconds = 45
 model = "opus"
 show_usage = false
 "##;
+
+#[test]
+fn floats_written_in_the_widened_f32_form_of_older_releases_load_to_the_same_value() {
+    let path = tmp_path("widened");
+    std::fs::write(&path, GOLDEN_SAVED.replace("0.85", "0.8500000238418579")).unwrap();
+    let old = Config::load_or_default(&path);
+    std::fs::write(&path, GOLDEN_SAVED).unwrap();
+    let new = Config::load_or_default(&path);
+    assert_eq!(old, new);
+    assert_eq!(new.colors.background_opacity, 0.85);
+    std::fs::remove_dir_all(path.parent().unwrap()).ok();
+}

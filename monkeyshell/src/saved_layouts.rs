@@ -331,14 +331,14 @@ kind = "split"
 orientation = "horizontal"
 
 [[tabs.root.children]]
-ratio = 0.30000001192092896
+ratio = 0.3
 
 [tabs.root.children.node]
 kind = "leaf"
 cwd = "/home/a b/ñ"
 
 [[tabs.root.children]]
-ratio = 0.699999988079071
+ratio = 0.7
 
 [tabs.root.children.node]
 kind = "leaf"
@@ -366,6 +366,8 @@ kind = "leaf"
         let loaded: SavedLayout = toml::from_str(GOLDEN_LAYOUT).expect("older layouts must still load");
         assert_eq!(loaded, golden_layout());
         assert_eq!(toml::to_string_pretty(&golden_layout()).unwrap(), GOLDEN_LAYOUT);
+        let widened = GOLDEN_LAYOUT.replace("ratio = 0.3\n", "ratio = 0.30000001192092896\n").replace("ratio = 0.7\n", "ratio = 0.699999988079071\n");
+        assert_eq!(toml::from_str::<SavedLayout>(&widened).unwrap(), golden_layout());
     }
 
     #[test]
