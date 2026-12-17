@@ -80,6 +80,7 @@ pub struct PanelView<'a> {
 }
 
 pub use draw_pane_titles::{pane_title_bar_height, pane_title_close_width};
+pub use draw_tab_bar::{tab_status_dot_extent, tab_status_dot_size};
 
 pub struct PaneTitleView<'a> {
     pub x: f32,
@@ -101,6 +102,7 @@ pub struct TabBarView<'a> {
     pub close_button_width: f32,
     pub labels: &'a [&'a str],
     pub widths: &'a [f32],
+    pub statuses: &'a [Option<monkeyshell_vt::AgentStatus>],
     pub active: usize,
 }
 
@@ -4364,6 +4366,7 @@ mod tests {
             close_button_width: 0.0,
             labels: &labels,
             widths: &[20.0, 20.0],
+            statuses: &[],
             active: 1,
         };
 
@@ -4408,6 +4411,7 @@ mod tests {
             close_button_width: 18.0,
             labels: &labels,
             widths: &[100.0],
+            statuses: &[],
             active: 0,
         };
 
@@ -4458,6 +4462,7 @@ mod tests {
             close_button_width: 0.0,
             labels: &labels,
             widths: &[20.0, 20.0],
+            statuses: &[],
             active: 1,
         };
 
@@ -4511,6 +4516,7 @@ mod tests {
             close_button_width: 0.0,
             labels: &labels,
             widths: &[],
+            statuses: &[],
             active: 0,
         };
 
@@ -4554,6 +4560,7 @@ mod tests {
             close_button_width: 0.0,
             labels: &labels,
             widths: &[20.0, 20.0],
+            statuses: &[],
             active: 0,
         };
 
@@ -4610,6 +4617,7 @@ mod tests {
             close_button_width: 0.0,
             labels: &label_refs,
             widths: &widths,
+            statuses: &[],
             active: 0,
         };
 

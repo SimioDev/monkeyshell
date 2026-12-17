@@ -1,4 +1,5 @@
 mod agent_worktree;
+mod agents;
 mod app;
 mod branch_cache;
 mod context_menu;
@@ -53,9 +54,12 @@ use layout::{PaneId, PixelRect, compute_rects, inset_rect};
 use palette::PaletteEntry;
 use session::{Pane, Tab};
 use tab_bar::{
-    build_tab_bar, close_button_width, tab_bar_close_button_hit_test, tab_bar_height,
+    build_tab_bar_with_status, close_button_width, tab_bar_close_button_hit_test, tab_bar_height,
     tab_bar_new_tab_button_hit_test, tab_bar_tab_hit_test,
 };
+
+#[cfg(test)]
+use tab_bar::build_tab_bar;
 
 struct ControlSubscription {
     pane_id: PaneId,

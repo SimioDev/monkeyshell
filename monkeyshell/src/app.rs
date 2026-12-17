@@ -495,12 +495,13 @@ impl App {
         window_width: f32,
         window_height: f32,
     ) -> bool {
-        let bar = build_tab_bar(
+        let bar = build_tab_bar_with_status(
             &self.tabs,
             &self.panes,
             window_width,
             self.chrome_cell_size.0,
             self.chrome_cell_size.1,
+            self.config.features.agent_status_indicator,
         );
         let Some(index) = tab_bar_tab_hit_test(&bar, x, y) else {
             return false;
@@ -575,7 +576,14 @@ impl App {
 
     pub(crate) fn close_tab_at_with_width(&mut self, x: f64, y: f64, width: f32) {
         let bar =
-            build_tab_bar(&self.tabs, &self.panes, width, self.chrome_cell_size.0, self.chrome_cell_size.1);
+            build_tab_bar_with_status(
+            &self.tabs,
+            &self.panes,
+            width,
+            self.chrome_cell_size.0,
+            self.chrome_cell_size.1,
+            self.config.features.agent_status_indicator,
+        );
         if let Some(index) = tab_bar_tab_hit_test(&bar, x, y) {
             self.request_close_tab(index);
         }
@@ -1971,7 +1979,14 @@ impl App {
 
     pub(crate) fn handle_tab_bar_click_with_width(&mut self, x: f64, y: f64, width: f32) {
         let bar =
-            build_tab_bar(&self.tabs, &self.panes, width, self.chrome_cell_size.0, self.chrome_cell_size.1);
+            build_tab_bar_with_status(
+            &self.tabs,
+            &self.panes,
+            width,
+            self.chrome_cell_size.0,
+            self.chrome_cell_size.1,
+            self.config.features.agent_status_indicator,
+        );
         if tab_bar_new_tab_button_hit_test(&bar, x, y) {
             self.new_tab();
             return;
@@ -1998,7 +2013,14 @@ impl App {
 
     pub(crate) fn handle_tab_drag_with_width(&mut self, dragging_index: usize, x: f64, y: f64, width: f32) {
         let bar =
-            build_tab_bar(&self.tabs, &self.panes, width, self.chrome_cell_size.0, self.chrome_cell_size.1);
+            build_tab_bar_with_status(
+            &self.tabs,
+            &self.panes,
+            width,
+            self.chrome_cell_size.0,
+            self.chrome_cell_size.1,
+            self.config.features.agent_status_indicator,
+        );
         let Some(target_index) = tab_bar_tab_hit_test(&bar, x, y) else {
             return;
         };
@@ -3384,12 +3406,13 @@ impl App {
             )
             .collect();
 
-        let tab_bar = build_tab_bar(
+        let tab_bar = build_tab_bar_with_status(
             &self.tabs,
             &self.panes,
             size.width as f32,
             self.chrome_cell_size.0,
             self.chrome_cell_size.1,
+            self.config.features.agent_status_indicator,
         );
         let tab_label_refs: Vec<&str> = tab_bar.labels.iter().map(|label| label.as_str()).collect();
         let tab_bar_view = TabBarView {
@@ -3401,6 +3424,7 @@ impl App {
             close_button_width: close_button_width(self.chrome_cell_size.0),
             labels: &tab_label_refs,
             widths: &tab_bar.widths,
+            statuses: &tab_bar.statuses,
             active: self.active_tab,
         };
 

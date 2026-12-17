@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
-use monkeyshell_renderer::distribute_tab_widths;
+use monkeyshell_renderer::{distribute_tab_widths, tab_status_dot_extent};
+use monkeyshell_vt::AgentStatus;
 
 use crate::layout::PaneId;
 use crate::session::{Pane, Tab};
@@ -26,6 +27,16 @@ fn tab_label_width(cell_width: f32, label: &str) -> f32 {
     label.chars().count() as f32 * cell_width + cell_width + close_button_width(cell_width)
 }
 
+fn tab_width_with_status(cell_width: f32, cell_height: f32, label: &str, status: Option<AgentStatus>) -> f32 {
+    tab_label_width(cell_width, label) + status.map_or(0.0, |_| tab_status_dot_extent(cell_width, cell_height))
+}
+
+pub(crate) fn tab_agent_status(tab: &Tab, panes: &HashMap<PaneId, Pane>) -> Option<AgentStatus> {
+    crate::agents::aggregate_status(
+        tab.panes.iter().filter_map(|id| panes.get(id)).map(|pane| pane.vt.agent_status()),
+    )
+}
+
 fn min_tab_width(cell_width: f32) -> f32 {
     cell_width * MIN_TAB_WIDTH_SCALE
 }
@@ -38,6 +49,7 @@ pub(crate) struct TabBar {
     pub(crate) new_tab_button_width: f32,
     pub(crate) labels: Vec<String>,
     pub(crate) widths: Vec<f32>,
+    pub(crate) statuses: Vec<Option<AgentStatus>>,
 }
 
 pub(crate) fn tab_label<'a>(tab: &'a Tab, panes: &'a HashMap<PaneId, Pane>) -> &'a str {
@@ -50,6 +62,7 @@ pub(crate) fn tab_label<'a>(tab: &'a Tab, panes: &'a HashMap<PaneId, Pane>) -> &
         .unwrap_or(tab.name.as_str())
 }
 
+#[cfg(test)]
 pub(crate) fn build_tab_bar(
     tabs: &[Tab],
     panes: &HashMap<PaneId, Pane>,
@@ -57,10 +70,27 @@ pub(crate) fn build_tab_bar(
     cell_width: f32,
     cell_height: f32,
 ) -> TabBar {
+    build_tab_bar_with_status(tabs, panes, window_width, cell_width, cell_height, false)
+}
+
+pub(crate) fn build_tab_bar_with_status(
+    tabs: &[Tab],
+    panes: &HashMap<PaneId, Pane>,
+    window_width: f32,
+    cell_width: f32,
+    cell_height: f32,
+    indicator: bool,
+) -> TabBar {
+    let statuses: Vec<Option<AgentStatus>> =
+        tabs.iter().map(|tab| if indicator { tab_agent_status(tab, panes) } else { None }).collect();
     let labels: Vec<String> = tabs.iter().map(|tab| tab_label(tab, panes).to_string()).collect();
     let button_width = new_tab_button_width(cell_width);
     let available_width = (window_width - button_width).max(0.0);
-    let natural_widths: Vec<f32> = labels.iter().map(|label| tab_label_width(cell_width, label)).collect();
+    let natural_widths: Vec<f32> = labels
+        .iter()
+        .zip(&statuses)
+        .map(|(label, status)| tab_width_with_status(cell_width, cell_height, label, *status))
+        .collect();
     let widths = distribute_tab_widths(available_width, &natural_widths, min_tab_width(cell_width));
     TabBar {
         x: 0.0,
@@ -70,6 +100,7 @@ pub(crate) fn build_tab_bar(
         new_tab_button_width: button_width,
         labels,
         widths,
+        statuses,
     }
 }
 
@@ -129,6 +160,7 @@ mod tab_bar_tests {
             new_tab_button_width: 20.0,
             labels: vec!["1".to_string(), "2".to_string()],
             widths: vec![150.0, 150.0],
+            statuses: Vec::new(),
         }
     }
 
@@ -226,5 +258,52 @@ mod tab_bar_tests {
             None
         );
         assert_eq!(tab_bar_close_button_hit_test(&bar, cell_width, 5.0, 100.0), None);
+    }
+
+    fn app_with_two_tabs(tag: &str) -> crate::App {
+        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let path = std::env::temp_dir().join(format!("monkeyshell-tabbar-{tag}-{nanos}/monkeyshell.toml"));
+        let mut app = crate::App::new(monkeyshell_config::Config::default(), path);
+        app.new_tab();
+        app
+    }
+
+    fn set_status(app: &mut crate::App, tab: usize, status: &[u8]) {
+        let pane = app.tabs[tab].focused;
+        app.panes.get_mut(&pane).unwrap().vt.feed(status);
+    }
+
+    #[test]
+    fn a_tab_reports_the_most_urgent_status_among_its_panes() {
+        let mut app = app_with_two_tabs("aggregate");
+        assert_eq!(tab_agent_status(&app.tabs[0], &app.panes), None);
+        set_status(&mut app, 0, b"\x1b]7501;state=working\x07");
+        assert_eq!(tab_agent_status(&app.tabs[0], &app.panes), Some(AgentStatus::Working));
+        assert_eq!(tab_agent_status(&app.tabs[1], &app.panes), None);
+        set_status(&mut app, 1, b"\x1b]7501;state=blocked\x07");
+        assert_eq!(tab_agent_status(&app.tabs[1], &app.panes), Some(AgentStatus::Blocked));
+    }
+
+    #[test]
+    fn a_tab_with_no_known_panes_has_no_status() {
+        let tab = Tab::single_pane("x", PaneId::new(999));
+        assert_eq!(tab_agent_status(&tab, &HashMap::new()), None);
+    }
+
+    #[test]
+    fn the_status_dot_reserves_width_only_for_tabs_that_show_one() {
+        let mut app = app_with_two_tabs("width");
+        set_status(&mut app, 0, b"\x1b]7501;state=working\x07");
+        let off = build_tab_bar_with_status(&app.tabs, &app.panes, 300.0, 10.0, 20.0, false);
+        let on = build_tab_bar_with_status(&app.tabs, &app.panes, 300.0, 10.0, 20.0, true);
+        assert_eq!(off.statuses, vec![None, None]);
+        assert_eq!(on.statuses, vec![Some(AgentStatus::Working), None]);
+        assert!(on.widths[0] > off.widths[0] - 0.01);
+        let wide_off = build_tab_bar_with_status(&app.tabs, &app.panes, 4000.0, 10.0, 20.0, false);
+        let wide_on = build_tab_bar_with_status(&app.tabs, &app.panes, 4000.0, 10.0, 20.0, true);
+        let natural_off = tab_label_width(10.0, &wide_off.labels[0]);
+        let natural_on = tab_width_with_status(10.0, 20.0, &wide_on.labels[0], Some(AgentStatus::Working));
+        assert!(natural_on > natural_off);
+        assert!((wide_on.widths.iter().sum::<f32>() - wide_off.widths.iter().sum::<f32>()).abs() < 0.01);
     }
 }

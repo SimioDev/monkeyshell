@@ -1,5 +1,13 @@
 use super::*;
 
+pub fn tab_status_dot_size(cell_height: f32) -> f32 {
+    (cell_height * 0.5).max(4.0)
+}
+
+pub fn tab_status_dot_extent(cell_width: f32, cell_height: f32) -> f32 {
+    tab_status_dot_size(cell_height) + cell_width * 0.5
+}
+
 impl<'window> Renderer<'window> {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn build_tab_bar_render(
@@ -108,9 +116,32 @@ impl<'window> Renderer<'window> {
 
             let btn_width = close_button_width.min(tab_width);
             let label_area_width = (tab_width - btn_width).max(0.0);
-            let label_pixel_width = label.chars().count() as f32 * cell_width;
+            let status = tab_bar
+                .statuses
+                .get(i)
+                .copied()
+                .flatten()
+                .filter(|status| *status != monkeyshell_vt::AgentStatus::Idle);
+            let dot_extent = if status.is_some() { tab_status_dot_extent(cell_width, cell_height) } else { 0.0 };
+            let label_pixel_width = label.chars().count() as f32 * cell_width + dot_extent;
             let centered_start = tab_x + ((label_area_width - label_pixel_width) / 2.0).max(text_padding);
-            let mut pen_x = centered_start;
+            if let Some(status) = status {
+                let dot = tab_status_dot_size(cell_height);
+                let (dot_offset, dot_size) = Self::pixel_rect_to_ndc(
+                    centered_start,
+                    tab_bar.y + (tab_bar.height - dot) / 2.0,
+                    dot,
+                    dot,
+                    surface_width,
+                    surface_height,
+                );
+                bg.push(QuadInstance {
+                    ndc_offset: dot_offset,
+                    ndc_size: dot_size,
+                    color: Self::rgb_to_color(agent_status_color(status), 1.0, premultiplied_alpha),
+                });
+            }
+            let mut pen_x = centered_start + dot_extent;
 
             for c in label.chars() {
                 if let Some(id) = Self::glyph_id_for_char(glyph_cache, c, font_system, swash_cache, metrics, attrs, f32::MAX, f32::MAX)
@@ -160,5 +191,100 @@ impl<'window> Renderer<'window> {
         }
 
         (bg, glyphs)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use monkeyshell_vt::AgentStatus;
+
+    fn render(labels: &[&str], widths: &[f32], statuses: &[Option<AgentStatus>]) -> (Vec<QuadInstance>, Vec<glyphon::CustomGlyph>) {
+        let mut font_system = glyphon::FontSystem::new();
+        let metrics = glyphon::Metrics::new(16.0, 20.0);
+        let attrs = glyphon::Attrs::new().family(Renderer::resolve_family("monospace"));
+        let mut swash_cache = glyphon::SwashCache::new();
+        let mut glyph_cache = GlyphCache::default();
+        let tab_bar = TabBarView {
+            x: 0.0,
+            y: 0.0,
+            width: 800.0,
+            height: 36.0,
+            new_tab_button_width: 20.0,
+            close_button_width: 18.0,
+            labels,
+            widths,
+            statuses,
+            active: 0,
+        };
+        Renderer::build_tab_bar_render(
+            &mut glyph_cache,
+            &mut font_system,
+            &mut swash_cache,
+            metrics,
+            &attrs,
+            10.0,
+            20.0,
+            16.0,
+            false,
+            800.0,
+            36.0,
+            monkeyshell_vt::Rgb { r: 0, g: 0, b: 0 },
+            monkeyshell_vt::Rgb { r: 255, g: 255, b: 255 },
+            monkeyshell_vt::Rgb { r: 128, g: 128, b: 128 },
+            &tab_bar,
+        )
+    }
+
+    #[test]
+    fn a_tab_with_an_agent_status_draws_one_extra_quad_and_shifts_its_label_right() {
+        let (plain_bg, plain_glyphs) = render(&["abc"], &[200.0], &[]);
+        let (bg, glyphs) = render(&["abc"], &[200.0], &[Some(AgentStatus::Working)]);
+        assert_eq!(bg.len(), plain_bg.len() + 1);
+        assert_eq!(glyphs.len(), plain_glyphs.len());
+        let first_label = |g: &[glyphon::CustomGlyph]| g.iter().find(|glyph| glyph.left >= 20.0).unwrap().left;
+        let shift = first_label(&glyphs) - first_label(&plain_glyphs);
+        assert!((shift - tab_status_dot_extent(10.0, 20.0) / 2.0).abs() < 1.0, "{shift}");
+    }
+
+    #[test]
+    fn idle_or_missing_statuses_draw_no_dot() {
+        let (plain_bg, plain_glyphs) = render(&["abc", "def"], &[200.0, 200.0], &[]);
+        let (bg, glyphs) = render(&["abc", "def"], &[200.0, 200.0], &[Some(AgentStatus::Idle), None]);
+        assert_eq!(bg.len(), plain_bg.len());
+        assert_eq!(glyphs.iter().map(|g| g.left).collect::<Vec<_>>(), plain_glyphs.iter().map(|g| g.left).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn the_dot_color_depends_on_the_status() {
+        let (working, _) = render(&["abc"], &[200.0], &[Some(AgentStatus::Working)]);
+        let (blocked, _) = render(&["abc"], &[200.0], &[Some(AgentStatus::Blocked)]);
+        let (error, _) = render(&["abc"], &[200.0], &[Some(AgentStatus::Error)]);
+        let (done, _) = render(&["abc"], &[200.0], &[Some(AgentStatus::Done)]);
+        let last = |bg: &Vec<QuadInstance>| bg.last().unwrap().color;
+        let colors = [last(&working), last(&blocked), last(&error), last(&done)];
+        for i in 0..colors.len() {
+            for j in (i + 1)..colors.len() {
+                assert_ne!(colors[i], colors[j]);
+            }
+        }
+    }
+
+    #[test]
+    fn the_dot_sits_left_of_the_label_inside_its_own_tab() {
+        let (bg, glyphs) = render(&["abc", "def"], &[200.0, 200.0], &[None, Some(AgentStatus::Done)]);
+        let dot = bg.last().unwrap();
+        let dot_x = (dot.ndc_offset[0] + 1.0) / 2.0 * 800.0;
+        let second_tab_start = 20.0 + 200.0;
+        assert!(dot_x >= second_tab_start && dot_x < second_tab_start + 200.0);
+        let second_label_first = glyphs.iter().filter(|g| g.left >= second_tab_start).map(|g| g.left).fold(f32::MAX, f32::min);
+        assert!(dot_x < second_label_first);
+    }
+
+    #[test]
+    fn a_status_beyond_the_label_count_is_ignored() {
+        let (bg, _) = render(&["abc"], &[200.0], &[None, Some(AgentStatus::Error)]);
+        let (plain, _) = render(&["abc"], &[200.0], &[]);
+        assert_eq!(bg.len(), plain.len());
     }
 }
