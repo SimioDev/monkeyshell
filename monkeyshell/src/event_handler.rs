@@ -732,8 +732,7 @@ impl ApplicationHandler for App {
                         pane.vt.clear_selection();
                         self.selection_dirty = true;
                     }
-                    if pane.vt.is_scrolled_back() {
-                        pane.vt.scroll(Scroll::Bottom);
+                    if crate::terminal_behavior::scroll_for_keystroke(&mut pane.vt, &self.config.terminal) {
                         self.scroll_dirty = true;
                     }
                     if self.broadcast_mode != BroadcastMode::Off {

@@ -1053,6 +1053,23 @@ impl App {
                                                 .desired_width(260.0),
                                         );
                                     });
+                                    ui.add_space(8.0);
+                                    ui.separator();
+                                    ui.label(egui::RichText::new("Scrollback").strong());
+                                    ui.horizontal(|ui| {
+                                        ui.label("History lines");
+                                        ui.add(
+                                            egui::DragValue::new(&mut terminal.scrollback_lines)
+                                                .range(0..=monkeyshell_config::MAX_SCROLLBACK_LINES)
+                                                .speed(100.0),
+                                        );
+                                        ui.label(format!(
+                                            "0 = no history, maximum {}",
+                                            monkeyshell_config::MAX_SCROLLBACK_LINES
+                                        ));
+                                    });
+                                    ui.checkbox(&mut terminal.scroll_on_output, "Scroll to the bottom on new output");
+                                    ui.checkbox(&mut terminal.scroll_on_keystroke, "Scroll to the bottom on keystroke");
                                     for issue in &terminal_issues {
                                         ui.colored_label(egui::Color32::from_rgb(230, 160, 60), issue);
                                     }
@@ -2952,6 +2969,7 @@ impl App {
                     Ok(0) => break, // child exited; nothing more to read right now
                     Ok(n) => {
                         pane.vt.feed(&buf[..n]);
+                        crate::terminal_behavior::scroll_for_output(&mut pane.vt, &self.config.terminal);
                         if pane.vt.bell_rung() && self.config.features.bell_flash {
                             pane.bell_flash_started = Some(Instant::now());
                         }

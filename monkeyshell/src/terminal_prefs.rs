@@ -95,4 +95,20 @@ mod tests {
         app.new_tab();
         assert_eq!(app.tabs.len(), before + 1);
     }
+
+    #[test]
+    fn changing_scrollback_in_preferences_reaches_every_live_pane() {
+        let mut app = app_with(TerminalSettings::default());
+        app.config.terminal.scrollback_lines = 123;
+        app.config.terminal.word_chars = "_".into();
+        app.apply_terminal_change();
+        assert!(app.panes.values().all(|pane| pane.vt.scrollback_limit() == 123));
+    }
+
+    #[test]
+    fn new_panes_start_with_the_configured_scrollback_limit() {
+        let mut app = app_with(TerminalSettings { scrollback_lines: 0, ..TerminalSettings::default() });
+        app.new_tab();
+        assert!(app.panes.values().all(|pane| pane.vt.scrollback_limit() == 0));
+    }
 }

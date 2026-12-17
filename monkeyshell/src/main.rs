@@ -20,6 +20,7 @@ mod plugins;
 mod saved_layouts;
 mod session;
 mod tab_bar;
+mod terminal_behavior;
 mod terminal_prefs;
 mod touch;
 
