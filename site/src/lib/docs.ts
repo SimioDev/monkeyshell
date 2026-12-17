@@ -88,6 +88,8 @@ export const CONFIG: CfgSection[] = [
     rows: [
       { k: 'model', type: 'string', def: 'unset' },
       { k: 'show_usage', type: 'bool', def: 'true' },
+      { k: 'enabled', type: 'bool', def: 'false', next: true },
+      { k: 'reply_language', type: 'string', def: 'unset', next: true },
     ],
   },
 ];
@@ -201,6 +203,7 @@ long_command_notifications = true
 long_command_seconds = 15
 
 [claude]
+enabled = true
 model = "haiku"
 show_usage = true
 

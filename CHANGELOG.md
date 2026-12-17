@@ -4,6 +4,8 @@ All notable changes to MonkeyShell are listed here. The project follows semantic
 
 ## Unreleased
 
+- Changed: Ask Claude is now off by default and can be enabled in Preferences or with `[claude] enabled = true`. Configs that already have a `[claude]` table without `enabled` keep it on. When off, the menu entry, palette action and shortcut are gone; when on without the Claude CLI installed, the panel says so.
+- Added: `[claude] reply_language` (and a Preferences field) to force the language of the reply.
 - New Appearance page in Preferences with an editable 16-color palette (`colors.palette`), live preview, a Reset palette button and the presets Default, Solarized Dark, Dracula, Gruvbox Dark and Tango. The default palette is the one used until now. Colors 16 to 255 are unchanged. An invalid hex falls back to the default of that position only, and missing or extra entries are tolerated.
 - `bold_is_bright` (default off) and `allow_bold` (default on) in `[colors]`.
 - New `[cursor]` section: `shape`, `blink`, `blink_interval_ms` (100 to 2000, default 530), `color` and `unfocused` (`hollow`, `none` or `same`). Defaults keep the current look. Applications still control shape and blinking through DECSCUSR while they have it set, and `CSI 0 SP q` returns to the configured values. Blinking redraws only the cursor row, only while the window is focused, stays solid while you type and costs nothing when idle.

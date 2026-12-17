@@ -1017,6 +1017,14 @@
       "show_usage": {
         "range": "true or false",
         "d": "Show model, time, tokens, cost and context use in the panel header."
+      },
+      "enabled": {
+        "range": "true or false",
+        "d": "Turns Ask Claude on. Off by default; when off there is no menu entry, palette action or shortcut. A file with a [claude] table and no enabled key counts as enabled."
+      },
+      "reply_language": {
+        "range": "Up to 40 characters",
+        "d": "Language the answer is written in, for example Spanish. Empty means the language you wrote in."
       }
     }
   },

@@ -1017,6 +1017,14 @@
       "show_usage": {
         "range": "true o false",
         "d": "Muestra modelo, tiempo, tokens, coste y uso de contexto en la cabecera del panel."
+      },
+      "enabled": {
+        "range": "true o false",
+        "d": "Activa Ask Claude. Viene desactivado; sin activar no hay entrada de menú, acción de paleta ni atajo. Un archivo con tabla [claude] y sin la clave enabled cuenta como activado."
+      },
+      "reply_language": {
+        "range": "Hasta 40 caracteres",
+        "d": "Idioma en el que se escribe la respuesta, por ejemplo Spanish. Vacío usa el idioma en que escribiste."
       }
     }
   },
