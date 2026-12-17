@@ -22,7 +22,8 @@ if [[ ! -f "$PREBUILT" ]] && ! command -v cargo >/dev/null 2>&1; then
     exit 1
 fi
 
-if ! fc-list | grep -qi "nerd font"; then
+FONT_FAMILIES="$(fc-list : family 2>/dev/null || true)"
+if ! grep -qi "nerd font" <<<"$FONT_FAMILIES"; then
     echo "Advertencia: no se detectó ninguna Nerd Font instalada." >&2
     echo "MonkeyShell usa 'JetBrainsMono Nerd Font Mono' por defecto; instalala o cambiá font_family en la config." >&2
 fi

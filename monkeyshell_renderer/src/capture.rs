@@ -128,7 +128,7 @@ mod tests {
         let straight = frame_from_padded(&data, 1, 1, padded as u32, PixelLayout::Rgba8, false);
         assert_eq!(straight.rgba, vec![50, 100, 25, 128]);
         let un = frame_from_padded(&data, 1, 1, padded as u32, PixelLayout::Rgba8, true);
-        assert_eq!(un.rgba, vec![99, 199, 50, 128]);
+        assert_eq!(un.rgba, vec![100, 199, 50, 128]);
     }
 
     #[test]

@@ -156,7 +156,7 @@ pub(crate) fn encode_png_rgb(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
         raw.push(0);
         let start = row * width as usize * 4;
         let line = rgba.get(start..start + width as usize * 4).unwrap_or(&[]);
-        for px in line.chunks_exact(4) {
+        for px in line.as_chunks::<4>().0 {
             raw.extend_from_slice(&px[..3]);
         }
         let missing = width as usize * 3 - (raw.len() - row * (width as usize * 3 + 1) - 1);
@@ -534,7 +534,7 @@ impl App {
                 let cwd = pane.vt.cwd();
                 let drawn_title = crate::pane_titles::pane_title_text(pane);
                 let branch =
-                    crate::pane_titles::pane_branch_text(&mut self.branch_cache, branch_enabled, cwd.as_deref(), now);
+                    crate::pane_titles::pane_branch_text(&mut self.branch_cache, branch_enabled, cwd, now);
                 let content = rect.map(|rect| {
                     crate::layout::inset_rect(
                         crate::pane_titles::terminal_rect_below_title(rect, title_height),
