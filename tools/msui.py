@@ -216,7 +216,7 @@ class MonkeyShell:
         raise UiError(f"window did not reach {width}x{height}")
 
     def screenshot(self, path):
-        return self.call("ui_screenshot", path=str(path), timeout=30)
+        return self.call("ui_screenshot", path=os.path.abspath(str(path)), timeout=30)
 
     def sync(self):
         return self.call("ui_sync", timeout=30)

@@ -12,6 +12,8 @@ use crate::key_input::{parse_modifiers, synthetic_key_input};
 use crate::layout::compute_rects;
 use monkeyshell_config::KeyAction;
 
+const MAX_UI_WINDOW_SIDE: u32 = 16384;
+
 pub(crate) const UI_CONTROL_ENV: &str = "MONKEYSHELL_UI_CONTROL";
 const SYNC_TIMEOUT: Duration = Duration::from_secs(3);
 const SCREENSHOT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -150,6 +152,35 @@ fn png_chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
     out.extend_from_slice(&crc32(&body).to_be_bytes());
 }
 
+pub(crate) fn validate_screenshot_path(raw: &str) -> Result<PathBuf, String> {
+    let path = PathBuf::from(raw);
+    if !path.is_absolute() {
+        return Err("screenshot path must be absolute".to_string());
+    }
+    if path.components().any(|part| matches!(part, std::path::Component::ParentDir)) {
+        return Err("screenshot path must not contain '..'".to_string());
+    }
+    let is_png = path
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("png"));
+    if !is_png {
+        return Err("screenshot path must end in .png".to_string());
+    }
+    Ok(path)
+}
+
+fn write_screenshot(path: &std::path::Path, png: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .custom_flags(nix::libc::O_NOFOLLOW)
+        .open(path)?;
+    file.write_all(png)
+}
+
 pub(crate) fn encode_png_rgb(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
     let mut raw = Vec::with_capacity((width as usize * 3 + 1) * height as usize);
     for row in 0..height as usize {
@@ -204,8 +235,15 @@ impl App {
             }
             UiOp::Resize { width, height } => self.ui_resize(width, height),
             UiOp::Screenshot { path } => {
+                let path = match validate_screenshot_path(&path) {
+                    Ok(path) => path,
+                    Err(message) => {
+                        let _ = reply.send(error(message));
+                        return;
+                    }
+                };
                 self.ui_waiters.push(UiWaiter {
-                    kind: UiWaiterKind::Screenshot(PathBuf::from(path)),
+                    kind: UiWaiterKind::Screenshot(path),
                     reply,
                     deadline: Instant::now() + SCREENSHOT_TIMEOUT,
                 });
@@ -259,7 +297,7 @@ impl App {
                 UiWaiterKind::Screenshot(path) => match frame.take() {
                     Some(captured) => {
                         let png = encode_png_rgb(captured.width, captured.height, &captured.rgba);
-                        let response = match std::fs::write(path, png) {
+                        let response = match write_screenshot(path, &png) {
                             Ok(()) => ok(json!({
                                 "path": path.display().to_string(),
                                 "width": captured.width,
@@ -438,6 +476,7 @@ impl App {
         };
         let (cur_x, cur_y) = self.mouse_pos;
         let (x, y) = (x.unwrap_or(cur_x), y.unwrap_or(cur_y));
+        let (dx, dy) = (dx.filter(|value| value.is_finite()), dy.filter(|value| value.is_finite()));
         if !x.is_finite() || !y.is_finite() {
             return error("non-finite coordinates");
         }
@@ -497,6 +536,9 @@ impl App {
     pub(crate) fn ui_resize(&mut self, width: u32, height: u32) -> Value {
         if width == 0 || height == 0 {
             return error("width and height must be positive");
+        }
+        if width > MAX_UI_WINDOW_SIDE || height > MAX_UI_WINDOW_SIDE {
+            return error("width and height must not exceed 16384");
         }
         let Some(window) = self.window else {
             return error("no window");
@@ -811,6 +853,47 @@ mod tests {
         assert!(rx.try_recv().is_err());
         app.expire_ui_waiters(Instant::now() + Duration::from_secs(60));
         assert_eq!(rx.try_recv().unwrap()["ok"], false);
+    }
+
+    #[test]
+    fn screenshot_paths_must_be_absolute_png_files_without_parent_components() {
+        assert!(validate_screenshot_path("/tmp/shots/a.png").is_ok());
+        assert!(validate_screenshot_path("/tmp/shots/A.PNG").is_ok());
+        assert!(validate_screenshot_path("a.png").is_err());
+        assert!(validate_screenshot_path("/tmp/../etc/a.png").is_err());
+        assert!(validate_screenshot_path("/home/user/.bashrc").is_err());
+        assert!(validate_screenshot_path("/tmp/shots/").is_err());
+    }
+
+    #[test]
+    fn screenshots_never_follow_a_symlink_at_the_target() {
+        let dir = std::env::temp_dir().join(format!("monkeyshell-shot-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let victim = dir.join("victim.txt");
+        std::fs::write(&victim, "keep").unwrap();
+        let link = dir.join("link.png");
+        std::os::unix::fs::symlink(&victim, &link).unwrap();
+        assert!(write_screenshot(&link, b"png").is_err());
+        assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep");
+        let plain = dir.join("plain.png");
+        write_screenshot(&plain, b"png").unwrap();
+        assert_eq!(std::fs::read(&plain).unwrap(), b"png");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_screenshot_with_a_bad_path_is_refused_immediately() {
+        let mut app = test_app(true);
+        let response = call(&mut app, UiOp::Screenshot { path: "../x.txt".to_string() });
+        assert_eq!(response["ok"], false);
+        assert!(app.ui_waiters.is_empty());
+    }
+
+    #[test]
+    fn oversized_resizes_are_refused() {
+        let mut app = test_app(true);
+        let response = call(&mut app, UiOp::Resize { width: 100_000, height: 600 });
+        assert_eq!(response["ok"], false);
     }
 
     #[test]

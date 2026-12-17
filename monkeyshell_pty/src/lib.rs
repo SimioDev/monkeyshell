@@ -283,7 +283,13 @@ fn resolve_spawn_cwd(cwd: Option<&Path>) -> Option<CString> {
 }
 
 const SCRUB_ENV_PREFIXES: [&str; 4] = ["TERMINATOR_", "KITTY_", "WEZTERM_", "ALACRITTY_"];
-const SCRUB_ENV_EXACT: [&str; 4] = ["VTE_VERSION", "TERM_PROGRAM", "WINDOWID", "COLORFGBG"];
+const SCRUB_ENV_EXACT: [&str; 5] = [
+    "VTE_VERSION",
+    "TERM_PROGRAM",
+    "WINDOWID",
+    "COLORFGBG",
+    "MONKEYSHELL_UI_CONTROL",
+];
 
 fn should_scrub_env_key(key: &OsString) -> bool {
     let key = key.to_string_lossy();
@@ -374,6 +380,7 @@ mod tests {
             (OsString::from("TERM_PROGRAM"), OsString::from("x")),
             (OsString::from("WINDOWID"), OsString::from("1")),
             (OsString::from("COLORFGBG"), OsString::from("1;0")),
+            (OsString::from("MONKEYSHELL_UI_CONTROL"), OsString::from("1")),
             (OsString::from("PATH"), OsString::from("/bin")),
         ];
         let keys = env_keys_to_scrub_from(vars);
@@ -384,6 +391,7 @@ mod tests {
                 OsString::from("TERM_PROGRAM"),
                 OsString::from("WINDOWID"),
                 OsString::from("COLORFGBG"),
+                OsString::from("MONKEYSHELL_UI_CONTROL"),
             ]
         );
     }
