@@ -1,0 +1,96 @@
+# UI testing harness
+
+MonkeyShell can be opened, driven and photographed by a script, without
+showing anything on the real desktop.
+
+Pieces:
+
+- `MONKEYSHELL_UI_CONTROL=1` turns on the `ui_*` operations of the control
+  socket (see `docs/2026-11-22-monkeyshell-control-socket-protocol.md`).
+- `tools/headless.py` starts a throwaway Wayland compositor with a virtual
+  monitor (`gnome-shell --headless` on this machine; `weston`, `cage` and
+  `sway` are tried if installed). It has its own `WAYLAND_DISPLAY` socket and
+  its own D-Bus session, so no window ever appears on the real screen or takes
+  focus. Only the processes it started are signalled.
+- `tools/msui.py` launches an instance, connects to its socket and exposes
+  `state()`, `action(name)`, `key(...)`, `click/drag/wheel(...)`,
+  `resize(w, h)`, `screenshot(path)`, `sync()`, `type_text(...)`,
+  `read_pane(...)`, `zombies()` and `kill()`. Standard library only.
+- `tools/soak.py` is a seeded random tester that checks invariants after every
+  step.
+
+## Quick start
+
+```sh
+cargo build
+python3 tools/msui.py --screenshot /tmp/first.png   # open headless, dump state, take a PNG
+python3 tools/soak.py --seed 1-5 --steps 300         # 5 seeds x 300 random steps
+python3 tools/soak.py --seed 3 --steps 60 --screenshots --out /tmp/soak-3
+```
+
+From Python:
+
+```python
+import sys; sys.path.insert(0, "tools")
+from msui import MonkeyShell
+
+with MonkeyShell(headless=True, size=(1000, 700)) as ms:
+    ms.action("split_vertical")
+    ms.type_text("echo hello\n")
+    ms.sync()
+    ms.screenshot("/tmp/split.png")
+    print([p["rect"] for p in ms.state()["tabs"][0]["panes"]])
+```
+
+`MonkeyShell(...)` refuses to open a window on the real desktop: pass
+`headless=True` (own compositor) or an explicit `display=`. Other options:
+`binary=` (default `target/debug/monkeyshell`), `use_installed=True`
+(`~/.local/bin/monkeyshell`), `config_text=` (TOML written to a private
+`MONKEYSHELL_CONFIG`), `software_gpu=True` (sets `VK_ICD_FILENAMES` to
+lavapipe, `/usr/share/vulkan/icd.d/lvp_icd.json`, for machines without a GPU).
+
+`python3 tools/headless.py probe` lists which compositors and software Vulkan
+drivers are available.
+
+## Soak tester
+
+Options: `--seed N|A-B|a,b,c`, `--steps`, `--size WxH` (initial window),
+`--variant` (`default`, `notitlebar`, `noscrollback`, `hold`, `restart`,
+`dim`, `palette`, `smallfont`, `bigfont`), `--screenshots` (PNG after every
+relevant step), `--out DIR`, `--allow inv1,inv2` (ignore known open bugs),
+`--rss-limit-mib`, `--verbose`.
+
+The random step menu: split, close pane, new/close tab (menu, middle click,
+confirmation dialog), next/previous/move tab, zoom, window resize, pane resize
+and focus by keyboard, pane swap, divider drag, pane-title drag, tab and pane
+rename, palette / search / preferences / git changes / agents overlays, typing
+commands, `yes | head -n 100000`, `cat` of a large file, broadcast, context
+menu, tab bar clicks, scrolling, mouse selection, large pastes, font zoom,
+full-screen programs, shell exit.
+
+Invariants checked after each step (`tools/soak.py` docstring has the same
+list): `alive`, `responsive`, `bounds`, `tiling`, `grid`, `focus`, `modal`,
+`drags`, `zombies`, and at the end `resources` (RSS growth, thread and fd
+growth relative to the warm-up).
+
+On failure it saves `<seed>-<variant>-<WxH>-FAIL.png` and
+`...-fail.json` (every concrete socket operation sent). Reproduce with the
+same flags, or replay exactly and shrink it:
+
+```sh
+python3 tools/soak.py --replay soak-out/seed4-default-800x600-fail.json
+python3 tools/soak.py --replay soak-out/seed4-default-800x600-fail.json --minimize
+```
+
+`--minimize` delta-debugs the action list (at most ~30 replays) and writes
+`...-fail-min.json`.
+
+## Limits
+
+- Screenshots come from the frame MonkeyShell presents to the compositor, so
+  they show exactly what MonkeyShell drew (no window decorations).
+- Synthetic input goes through the application's own event handlers, not the
+  compositor, so it does not test the compositor's keyboard/pointer protocol
+  (focus handling, key repeat, IME, real clipboard).
+- Headless GNOME Shell renders with the machine's GPU through EGL; the
+  application itself uses wgpu/Vulkan on the same adapter.
