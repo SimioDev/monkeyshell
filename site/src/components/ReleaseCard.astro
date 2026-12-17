@@ -14,6 +14,7 @@ const label = release.tag ?? ui.unreleasedHeading;
 const summary = summaries[release.version ?? 'unreleased'];
 const groups = CATEGORIES.map((c) => ({ c, items: release.entries.filter((e) => e.category === c) })).filter((g) => g.items.length);
 const H = heading;
+const CH = detail ? 'h2' : 'h3';
 const count = release.entries.length;
 ---
 <article class={`rel ${release.released ? '' : 'rel-next'}`} id={release.slug} data-release aria-labelledby={`h-${release.slug}`}>
@@ -42,7 +43,7 @@ const count = release.entries.length;
   <div class="rel-body" lang="en">
     {groups.map((g) => (
       <section class="cat" data-cat-group={g.c}>
-        <h3 class={`cat-h cat-${g.c}`}><span class="cat-dot" aria-hidden="true"></span><span lang={lang}>{cats[g.c]}</span><span class="cat-n" lang={lang}>{g.items.length}</span></h3>
+        <CH class={`cat-h cat-${g.c}`}><span class="cat-dot" aria-hidden="true"></span><span lang={lang}>{cats[g.c]}</span><span class="cat-n" lang={lang}>{g.items.length}</span></CH>
         <ul>
           {g.items.map((e) => <li data-cat={g.c} data-text={e.text.toLowerCase()} set:html={e.html} />)}
         </ul>

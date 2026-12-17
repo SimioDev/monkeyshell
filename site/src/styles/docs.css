@@ -48,11 +48,11 @@
 @media (min-width: 82rem) { .toc-m { display: none; } }
 
 .docs-body { margin-top: 1rem; }
-.doc-sec { margin-top: 3.5rem; scroll-margin-top: 5rem; }
+.doc-sec { margin-top: 3.5rem; }
 .doc-sec:first-child { margin-top: 2rem; }
 .doc-sec > h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 0.6rem; font-size: clamp(1.5rem, 1.15rem + 1.2vw, 2.05rem); line-height: 1.15; letter-spacing: -0.02em; font-weight: 730; font-stretch: 97%; padding-top: 1.1rem; border-top: 1px solid var(--color-edge-2); }
 .doc-sec > h2 span:first-child { overflow-wrap: anywhere; }
-.doc-sec h3 { display: flex; align-items: baseline; gap: 0.4rem; margin-top: 2rem; font-size: 1.2rem; font-weight: 700; letter-spacing: -0.015em; scroll-margin-top: 5rem; }
+.doc-sec h3 { display: flex; align-items: baseline; gap: 0.4rem; margin-top: 2rem; font-size: 1.2rem; font-weight: 700; letter-spacing: -0.015em; }
 .doc-sec p { margin-top: 1rem; color: var(--color-fg-2); max-width: 46rem; }
 .doc-sec > h2 + p { margin-top: 1.1rem; }
 .doc-sec strong { color: var(--color-fg); font-weight: 650; }
@@ -112,7 +112,7 @@ ol.doc-list li::marker { font-family: var(--font-mono); color: var(--color-glow)
 .dtable tbody tr { transition: background 0.2s; }
 .dtable tbody tr:hover { background: rgb(60 244 126 / 0.03); }
 .dtable tr:target { background: rgb(60 244 126 / 0.07); }
-.dtable tr { scroll-margin-top: 5.5rem; }
+.dtable tr { }
 
 .dtable-cfg thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .dtable-cfg, .dtable-cfg tbody { display: block; }

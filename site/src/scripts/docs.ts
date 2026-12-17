@@ -48,27 +48,27 @@ document.addEventListener('click', async (e) => {
 });
 
 const toc = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-toc]'));
-if (toc.length && 'IntersectionObserver' in window) {
-  const byId = new Map(toc.map((a) => [a.dataset.toc!, a]));
-  const visible = new Set<string>();
-  const order = toc.map((a) => a.dataset.toc!);
+if (toc.length) {
+  const sections = toc.map((a) => ({ a, el: document.getElementById(a.dataset.toc!) })).filter((x): x is { a: HTMLAnchorElement; el: HTMLElement } => x.el !== null);
+  let queued = false;
   const mark = () => {
-    const first = order.find((id) => visible.has(id));
-    toc.forEach((a) => a.removeAttribute('aria-current'));
-    const id = first ?? [...order].reverse().find((i) => (document.getElementById(i)?.getBoundingClientRect().top ?? 1) < 120);
-    if (id) byId.get(id)?.setAttribute('aria-current', 'true');
+    queued = false;
+    let current = sections[0];
+    for (const s of sections) if (s.el.getBoundingClientRect().top <= 130) current = s;
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) current = sections[sections.length - 1];
+    for (const s of sections) {
+      if (s === current) s.a.setAttribute('aria-current', 'true');
+      else s.a.removeAttribute('aria-current');
+    }
   };
-  const io = new IntersectionObserver(
-    (entries) => {
-      for (const en of entries) (en.isIntersecting ? visible.add(en.target.id) : visible.delete(en.target.id));
-      mark();
-    },
-    { rootMargin: '-80px 0px -60% 0px' },
-  );
-  order.forEach((id) => {
-    const el = document.getElementById(id);
-    if (el) io.observe(el);
-  });
+  const onScroll = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(mark);
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll, { passive: true });
+  mark();
 }
 
 const km = document.querySelector<HTMLElement>('[data-keymap]');
