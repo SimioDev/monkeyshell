@@ -103,3 +103,32 @@ fn an_empty_command_with_a_nonexistent_shell_name_on_path_is_not_found() {
     let spec = SpawnSpec::new("no-such-binary-monkeyshell", vec![OsString::from("x")]);
     assert_eq!(Pty::spawn_spec(24, 80, &spec).err().unwrap().kind(), std::io::ErrorKind::NotFound);
 }
+
+fn broken_shebang_script(tag: &str) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let path = std::env::temp_dir().join(format!("monkeyshell-broken-shebang-{tag}-{}", std::process::id()));
+    std::fs::write(&path, "#!/nonexistent/interpreter\necho never\n").unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    path
+}
+
+#[test]
+fn a_program_that_exists_but_cannot_be_executed_is_reported_as_a_spawn_error() {
+    let script = broken_shebang_script("pty");
+    let spec = SpawnSpec::new(script.clone().into_os_string(), vec![OsString::from("broken")]);
+    let result = Pty::spawn_spec(24, 80, &spec);
+    let _ = std::fs::remove_file(&script);
+    let err = match result {
+        Ok(_) => panic!("a script with a missing interpreter must not spawn successfully"),
+        Err(err) => err,
+    };
+    assert_eq!(err.kind(), std::io::ErrorKind::NotFound, "{err}");
+}
+
+#[test]
+fn a_successful_exec_still_spawns_normally_after_the_exec_error_check() {
+    let spec = shell_spec("/bin/sh", false, "echo exec-ok-$((1+1))");
+    let mut pty = Pty::spawn_spec(24, 80, &spec).unwrap();
+    let out = read_until(&mut pty, "exec-ok-2");
+    assert!(out.contains("exec-ok-2"), "{out}");
+}

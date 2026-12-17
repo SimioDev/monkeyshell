@@ -410,6 +410,21 @@ mod tests {
     }
 
     #[test]
+    fn a_configured_shell_that_exists_but_cannot_be_executed_falls_back_with_a_message() {
+        use std::os::unix::fs::PermissionsExt;
+        let script = std::env::temp_dir().join(format!("monkeyshell-session-broken-shebang-{}", std::process::id()));
+        std::fs::write(&script, "#!/nonexistent/interpreter\n").unwrap();
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let mut config = Config::default();
+        config.terminal.shell = script.to_string_lossy().into_owned();
+        let pane = Pane::spawn(24, 80, &config);
+        let _ = std::fs::remove_file(&script);
+        let pane = pane.expect("the fallback shell must start");
+        let text: String = (0..3).flat_map(|r| (0..80).map(move |c| (r, c))).map(|(r, c)| pane.vt.cell(r, c).c).collect();
+        assert!(text.contains("could not start"), "{text}");
+    }
+
+    #[test]
     fn a_configured_command_runs_in_the_pane_and_the_shell_exits() {
         let mut config = Config::default();
         config.terminal.shell = "/bin/sh".into();

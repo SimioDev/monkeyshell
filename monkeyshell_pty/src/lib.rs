@@ -11,7 +11,7 @@ use std::process::ExitStatus;
 use nix::fcntl::{FcntlArg, FdFlag, OFlag, fcntl};
 use nix::pty::{ForkptyResult, Winsize, forkpty};
 use nix::sys::signal::{SigHandler, Signal, kill, signal};
-use nix::unistd::{Pid, chdir, execvpe, tcgetpgrp};
+use nix::unistd::{Pid, chdir, execvpe, pipe2, tcgetpgrp};
 
 pub struct Pty {
     master: File,
@@ -157,6 +157,8 @@ impl Pty {
         let child_envp = build_child_envp(&spec.env);
         let cwd_cstring = resolve_spawn_cwd(spec.cwd.as_deref());
 
+        let (exec_status_read, exec_status_write) = pipe2(OFlag::O_CLOEXEC).map_err(io::Error::from)?;
+
         match unsafe { forkpty(&winsize, None) }.map_err(io::Error::from)? {
             ForkptyResult::Child => {
                 unsafe {
@@ -165,14 +167,22 @@ impl Pty {
                 if let Some(dir) = cwd_cstring.as_deref() {
                     let _ = chdir(dir);
                 }
-                let _ = execvpe(&program, &args, &child_envp);
-                const MESSAGE: &[u8] = b"monkeyshell: failed to execute the shell\r\n";
+                let errno = execvpe(&program, &args, &child_envp).err().map_or(libc::ENOEXEC, |e| e as i32);
+                let code = errno.to_ne_bytes();
                 unsafe {
-                    libc::write(2, MESSAGE.as_ptr().cast(), MESSAGE.len());
+                    libc::write(exec_status_write.as_raw_fd(), code.as_ptr().cast(), code.len());
                     libc::_exit(127);
                 }
             }
             ForkptyResult::Parent { child, master } => {
+                drop(exec_status_write);
+                if let Some(errno) = read_exec_failure(exec_status_read) {
+                    let mut status: libc::c_int = 0;
+                    unsafe {
+                        libc::waitpid(child.as_raw(), &mut status, 0);
+                    }
+                    return Err(io::Error::from_raw_os_error(errno));
+                }
                 set_nonblocking(&master)?;
                 set_cloexec(&master)?;
                 Ok(Pty {
@@ -241,6 +251,21 @@ impl Pty {
             None
         }
     }
+}
+
+fn read_exec_failure(read_end: std::os::fd::OwnedFd) -> Option<i32> {
+    let mut file = File::from(read_end);
+    let mut bytes = [0u8; 4];
+    let mut filled = 0;
+    while filled < bytes.len() {
+        match file.read(&mut bytes[filled..]) {
+            Ok(0) => break,
+            Ok(n) => filled += n,
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => {}
+            Err(_) => break,
+        }
+    }
+    (filled == bytes.len()).then(|| i32::from_ne_bytes(bytes))
 }
 
 fn resolve_spawn_cwd(cwd: Option<&Path>) -> Option<CString> {
