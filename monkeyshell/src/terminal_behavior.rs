@@ -78,6 +78,8 @@ pub fn exit_code_of(status: ExitStatus) -> i32 {
     status.code().or_else(|| status.signal().map(|signal| 128 + signal)).unwrap_or(-1)
 }
 
+pub const TERMINAL_STATE_RESET: &str = "\x1b[?1049l\x1b[?1047l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1004l\x1b[?1005l\x1b[?1006l\x1b[?2004l\x1b[?1l\x1b>\x1b[?7h\x1b[?25h\x1b[0m";
+
 pub fn hold_message(code: i32) -> String {
     format!("\r\n\x1b[2mProcess exited with code {code}, press Enter to close\x1b[0m\r\n")
 }

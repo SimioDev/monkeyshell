@@ -8,7 +8,9 @@ use monkeyshell_renderer::Renderer;
 use monkeyshell_vt::{AgentStatus, Vt};
 
 use crate::layout::{PaneId, SplitNode};
-use crate::terminal_behavior::{ExitDecision, RestartTracker, hold_message, restart_loop_message, restart_message};
+use crate::terminal_behavior::{
+    ExitDecision, RestartTracker, TERMINAL_STATE_RESET, hold_message, restart_loop_message, restart_message,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PaneExit {
@@ -126,6 +128,7 @@ impl Pane {
                 let cwd = self.vt.cwd().map(PathBuf::from).or_else(|| configured_working_directory(&config.terminal));
                 match spawn_pty(self.rows, self.cols, &config.terminal, cwd.as_deref()) {
                     Ok((pty, notice)) => {
+                        self.vt.feed(TERMINAL_STATE_RESET.as_bytes());
                         self.vt.feed(restart_message(code).as_bytes());
                         if let Some(notice) = notice {
                             self.vt.feed(notice.as_bytes());
@@ -145,6 +148,7 @@ impl Pane {
     }
 
     fn hold(&mut self, code: i32, message: &str) {
+        self.vt.feed(TERMINAL_STATE_RESET.as_bytes());
         self.vt.feed(message.as_bytes());
         self.exit_code = Some(code);
         self.pending_write.clear();
@@ -297,6 +301,42 @@ mod tests {
             "expected the queued remainder to fully drain once the real pty keeps getting read, \
              instead of staying stuck forever"
         );
+    }
+
+    fn pane_whose_shell_dies_in_the_alternate_screen(exit_action: monkeyshell_config::ExitAction) -> (Pane, Config) {
+        let mut config = Config::default();
+        config.terminal.shell = "/bin/sh".to_string();
+        config.terminal.command = "printf '\\033[?1049h\\033[?1000h\\033[?1006h\\033[?25l'; exit 3".to_string();
+        config.terminal.exit_action = exit_action;
+        let mut pane = Pane::spawn_in(24, 80, &config, None).expect("spawning /bin/sh should succeed");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        while pane.pty.try_wait().is_none() && std::time::Instant::now() < deadline {
+            pane.drain_output();
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        pane.drain_output();
+        assert!(pane.vt.alt_screen_active() && pane.vt.mouse_reporting_active());
+        (pane, config)
+    }
+
+    #[test]
+    fn holding_a_pane_whose_shell_died_in_the_alternate_screen_resets_the_terminal_state() {
+        let (mut pane, config) = pane_whose_shell_dies_in_the_alternate_screen(monkeyshell_config::ExitAction::Hold);
+        assert_eq!(pane.handle_exit(3, &config), PaneExit::Held);
+        assert!(!pane.vt.alt_screen_active());
+        assert!(!pane.vt.mouse_reporting_active());
+        assert!(pane.vt.cursor_visible());
+        assert!(pane.vt.recent_text(Some(30)).contains("Process exited with code 3"));
+    }
+
+    #[test]
+    fn restarting_a_pane_whose_shell_died_in_the_alternate_screen_resets_the_terminal_state() {
+        let (mut pane, config) = pane_whose_shell_dies_in_the_alternate_screen(monkeyshell_config::ExitAction::Restart);
+        let outcome = pane.handle_exit(3, &config);
+        assert_eq!(outcome, PaneExit::Restarted);
+        assert!(!pane.vt.alt_screen_active());
+        assert!(!pane.vt.mouse_reporting_active());
+        assert!(pane.vt.recent_text(Some(30)).contains("restarting"));
     }
 
     #[test]
