@@ -12,7 +12,7 @@ function hash(x: number, y: number) {
 }
 
 const LEVELS = 8;
-const ATLAS_CHARS = [...GLYPHS, '·', '.'];
+const ATLAS_CHARS = [...GLYPHS, '·', '.', '░', '▒'];
 
 export function startCells(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d');
@@ -32,6 +32,8 @@ export function startCells(canvas: HTMLCanvasElement) {
   let t0 = -1;
   let painted = false;
   let fadeX = 0;
+  let cLeft = 0;
+  let cTop = 0;
   let last = 0;
   let sx = 0;
   let amp = 1;
@@ -60,10 +62,12 @@ export function startCells(canvas: HTMLCanvasElement) {
   };
 
   const resize = () => {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
     const r = canvas.getBoundingClientRect();
     W = r.width;
     H = r.height;
+    cLeft = r.left + window.scrollX;
+    cTop = r.top + window.scrollY;
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -71,12 +75,13 @@ export function startCells(canvas: HTMLCanvasElement) {
     amp = W < 700 ? 0.4 : W < 1150 ? 0.3 : 1;
     cell = W < 700 ? 9 : W < 1100 ? 11 : W < 1700 ? 15 : W < 2200 ? 18 : 24;
     const wide = W >= 1150;
-    const cx = wide ? W * 0.66 : W * 0.5;
+    if (wide) cell = Math.max(11, Math.min(20, Math.floor((H * 0.62) / MR)));
+    const cx = wide ? W * 0.7 : W * 0.5;
     const txt = canvas.parentElement?.querySelector('.hero-grid > div');
     fadeX = wide && txt ? txt.getBoundingClientRect().right + 10 : 0;
     atlas = null;
     ox = Math.round(cx - (MC * cell) / 2);
-    oy = Math.round(wide ? 40 : 40);
+    oy = Math.round(wide ? 56 : 40);
     if (reduce) draw(0);
     else if (painted) wake(200);
   };
@@ -109,10 +114,10 @@ export function startCells(canvas: HTMLCanvasElement) {
         if (k === 'g' || k === 'w') {
           const flick = reduce ? 0 : Math.floor(t / 900 + h * 9) % 8;
           ci = near > 0.45 ? 5 : (Math.floor(h * 8) + flick) % 8;
-          a = (0.5 + h * 0.35 + near * 0.6 + scan * 0.5) * amp;
+          a = (0.66 + h * 0.3 + near * 0.5 + scan * 0.5) * amp;
         } else {
-          ci = h > 0.5 ? 8 : 9;
-          a = (0.2 + near * 0.3 + scan * 0.14) * amp;
+          ci = h > 0.55 ? 11 : 10;
+          a = (0.4 + near * 0.3 + scan * 0.14) * amp;
           row2 = LEVELS;
         }
         if (fadeX) a *= Math.max(0, Math.min(1, (x - fadeX) / 140));
@@ -152,9 +157,8 @@ export function startCells(canvas: HTMLCanvasElement) {
   }
 
   const onMove = (e: PointerEvent) => {
-    const r = canvas.getBoundingClientRect();
-    tx = e.clientX - r.left;
-    ty = e.clientY - r.top;
+    tx = e.clientX + window.scrollX - cLeft;
+    ty = e.clientY + window.scrollY - cTop;
     if (px < -900) {
       px = tx;
       py = ty;
@@ -162,18 +166,11 @@ export function startCells(canvas: HTMLCanvasElement) {
     if (ty > -200 && ty < H + 200) wake(900);
   };
 
-  const onScroll = () => {
-    const y = window.scrollY;
-    if (Math.abs(y - sx) > 0) canvas.style.transform = `translate3d(0, ${Math.min(y, 900) * 0.12}px, 0)`;
-    sx = y;
-  };
-
   resize();
   window.addEventListener('resize', resize);
   document.fonts?.load('500 12px "JetBrains Mono"').then(() => reduce && draw(0));
   if (!reduce) {
     window.addEventListener('pointermove', onMove, { passive: true });
-    window.addEventListener('scroll', onScroll, { passive: true });
     new IntersectionObserver((en) => {
       visible = en[0].isIntersecting;
       if (visible && painted) wake(300);

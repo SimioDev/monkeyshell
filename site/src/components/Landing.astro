@@ -7,6 +7,7 @@ import AskDemo from './AskDemo';
 import PluginImport from './PluginImport';
 import KeyFilter from './KeyFilter';
 import InstallTabs from './InstallTabs';
+import CrateMap from './CrateMap';
 import { KEYS } from '../lib/data';
 import { useT, localePath, type Lang } from '../i18n';
 
@@ -30,12 +31,14 @@ type FaqItem = { q: string; a: string[] };
 const faq = raw<FaqItem[]>('faq.items');
 const facts = raw<{ b: string; s: string }[]>('panes.facts');
 const spec = raw<{ dt: string; dd?: string; chips?: string[] }[]>('internals.rows');
-const treeNotes = raw<string[]>('internals.treeNotes');
+const crates = raw<{ name: string; note: string; detail: string }[]>('internals.crates');
+const faqAside = raw<{ title: string; rows: { k: string; v: string }[]; notTitle: string; not: string[]; issues: string; security: string }>('faq.aside');
+const heroMeta = raw<{ k: string; v: string }[]>('hero.meta');
+const big = raw<{ n: string; l: string }[]>('perf.big');
 const req = raw<{ b: string; s: string }[]>('install.req');
 const road = raw<{ small: string; h: string; p: string }[]>('road.items');
 const footLinks = raw<string[]>('foot.links');
 const footHref = [repo, `${repo}/releases`, `${repo}/blob/main/CHANGELOG.md`, `${repo}/blob/main/docs/plugins.md`, `${repo}/blob/main/SECURITY.md`, `${repo}/blob/main/CONTRIBUTING.md`, `${repo}/blob/main/LICENSE-MIT`, `${repo}/blob/main/LICENSE-APACHE`, `${repo}/issues`];
-const notes = ['monkeyshell', 'monkeyshell_vt', 'monkeyshell_pty', 'monkeyshell_renderer', 'monkeyshell_config', 'monkeyshell_panel', 'monkeyshell_plugin'];
 
 const jsonld = [
   {
@@ -118,8 +121,11 @@ const navItems: [string, string][] = [
             <a class="btn btn-solid" href={`${repo}/releases`}>{t('hero.download')}</a>
             <a class="btn btn-ghost" href={repo}>{t('hero.source')}</a>
           </div>
+          <dl class="hero-meta stag" style="--i:5">
+            {heroMeta.map((m) => <div><dt>{m.k}</dt><dd>{m.v}</dd></div>)}
+          </dl>
         </div>
-        <div class="stag min-w-0" style="--i:3">
+        <div class="stag min-w-0 hero-demo" style="--i:3">
           <TerminalDemo client:idle preset="hero" tools="palette,git" height="clamp(22rem, 8rem + 38vw, 31rem)" ui={demoUi} />
         </div>
       </div>
@@ -133,7 +139,7 @@ const navItems: [string, string][] = [
           <p class="sec-lede">{t('panes.lede')}</p>
         </header>
         <div class="reveal">
-          <TerminalDemo client:visible preset="bench" tools="all" height="clamp(26rem, 10rem + 40vw, 34rem)" ui={demoUi} />
+          <TerminalDemo client:visible={{ rootMargin: '900px' }} preset="bench" tools="all" height="clamp(26rem, 10rem + 40vw, 34rem)" ui={demoUi} />
         </div>
         <ul class="facts reveal">
           {facts.map((f) => <li><b>{f.b}</b><span set:html={f.s} /></li>)}
@@ -147,7 +153,7 @@ const navItems: [string, string][] = [
           <p class="eyebrow"><span class="n">02</span> <i>/</i> {t('claude.eyebrow')}</p>
           <h2 id="h-claude">{t('claude.h2')}</h2>
         </header>
-        <div class="split">
+        <div class="split flip">
           <div class="prose-ms reveal">
             <p set:html={t('claude.p1')} />
             <h3>{t('claude.h3a')}</h3>
@@ -159,7 +165,7 @@ const navItems: [string, string][] = [
               <div class="bar-row"><span>{t('claude.now')}</span><div class="bar good"><i style="--w:6.7%"></i></div><b>{lang === 'es' ? '~3.100' : '~3,100'} {t('claude.tokens')}<small>{lang === 'es' ? '0,01' : '0.01'} USD</small></b></div>
             </figure>
           </div>
-          <div class="reveal"><AskDemo client:visible ui={askUi} /></div>
+          <div class="reveal"><AskDemo client:visible={{ rootMargin: '900px' }} ui={askUi} /></div>
         </div>
       </div>
     </section>
@@ -189,7 +195,7 @@ const navItems: [string, string][] = [
 <span class="k">shortcut</span> = <span class="s">"ctrl+shift+m"</span></code></pre>
             </figure>
           </div>
-          <div class="reveal"><PluginImport client:visible ui={impUi} /></div>
+          <div class="reveal"><PluginImport client:visible={{ rootMargin: '900px' }} ui={impUi} /></div>
         </div>
         <p class="warn reveal"><b>{t('plugins.warnB')}</b> {t('plugins.warn')}</p>
       </div>
@@ -210,21 +216,22 @@ const navItems: [string, string][] = [
               </div>
             ))}
           </dl>
-          <figure class="tree reveal" aria-label={t('internals.treeLabel')}>
-            <pre><code><span class="d">workspace/</span>
-{notes.map((n, i) => (<Fragment>{i === notes.length - 1 ? '└─ ' : '├─ '}{i === 0 ? <b>{n.padEnd(22)}</b> : n.padEnd(22)}<span class="d">{treeNotes[i]}</span>{i < notes.length - 1 ? '\n' : ''}</Fragment>))}</code></pre>
-          </figure>
+          <div class="reveal"><CrateMap client:visible={{ rootMargin: '900px' }} crates={crates} hint={t('internals.crateHint')} label={t('internals.treeLabel')} /></div>
         </div>
       </div>
     </section>
 
-    <section class="sec" id="performance" aria-labelledby="h-perf">
+    <section class="sec band" id="performance" aria-labelledby="h-perf">
       <div class="wrap">
         <header class="sec-head reveal">
           <p class="eyebrow"><span class="n">05</span> <i>/</i> {t('perf.eyebrow')}</p>
           <h2 id="h-perf">{t('perf.h2')}</h2>
           <p class="sec-lede">{t('perf.lede')}</p>
         </header>
+        <ul class="big reveal">
+          {big.map((b) => <li><b>{b.n}</b><span>{b.l}</span></li>)}
+        </ul>
+        <p class="big-note reveal">{t('perf.bigNote')}</p>
         <div class="perf-wrap reveal">
           <div class="perf" role="table" aria-label={t('perf.tableLabel')}>
             <div class="perf-h" role="row"><span role="columnheader"><span class="vh">{t('perf.metric')}</span></span><span role="columnheader" class="me">MonkeyShell</span><span role="columnheader">Ghostty</span><span role="columnheader">Terminator</span></div>
@@ -257,11 +264,11 @@ const navItems: [string, string][] = [
           <h2 id="h-keys">{t('keys.h2')}</h2>
           <p class="sec-lede">{t('keys.lede')}</p>
         </header>
-        <div class="reveal"><KeyFilter client:visible rows={keyRows} ui={keysUi} /></div>
+        <div class="reveal"><KeyFilter client:visible={{ rootMargin: '900px' }} rows={keyRows} ui={keysUi} /></div>
       </div>
     </section>
 
-    <section class="sec" id="install" aria-labelledby="h-inst">
+    <section class="sec band" id="install" aria-labelledby="h-inst">
       <div class="wrap">
         <header class="sec-head reveal">
           <p class="eyebrow"><span class="n">07</span> <i>/</i> {t('install.eyebrow')}</p>
@@ -269,7 +276,7 @@ const navItems: [string, string][] = [
         </header>
         <div class="split">
           <div class="reveal">
-            <InstallTabs client:visible ui={installUi} copyUi={copyUi} />
+            <InstallTabs client:visible={{ rootMargin: '900px' }} ui={installUi} copyUi={copyUi} />
             <p class="fine" set:html={t('install.after')} />
           </div>
           <div class="reveal">
@@ -301,13 +308,22 @@ const navItems: [string, string][] = [
           <p class="eyebrow"><span class="n">09</span> <i>/</i> {t('faq.eyebrow')}</p>
           <h2 id="h-faq">{t('faq.h2')}</h2>
         </header>
-        <div class="faq reveal">
-          {faq.map((f) => (
-            <details>
-              <summary>{f.q}</summary>
-              <div class="a">{f.a.map((p) => <p>{p}</p>)}</div>
-            </details>
-          ))}
+        <div class="faq-grid">
+          <div class="faq reveal">
+            {faq.map((f) => (
+              <details>
+                <summary>{f.q}</summary>
+                <div class="a">{f.a.map((p) => <p>{p}</p>)}</div>
+              </details>
+            ))}
+          </div>
+          <aside class="faq-aside reveal">
+            <h3>{faqAside.title}</h3>
+            <dl>{faqAside.rows.map((r) => <div><dt>{r.k}</dt><dd>{r.v}</dd></div>)}</dl>
+            <h3>{faqAside.notTitle}</h3>
+            <ul>{faqAside.not.map((n) => <li>{n}</li>)}</ul>
+            <p class="faq-links"><a href={`${repo}/issues`}>{faqAside.issues}</a><a href={`${repo}/blob/main/SECURITY.md`}>{faqAside.security}</a></p>
+          </aside>
         </div>
       </div>
     </section>

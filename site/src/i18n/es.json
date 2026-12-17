@@ -35,7 +35,21 @@
     "binary": "¿Prefieres un binario?",
     "download": "Descargar v0.3.0",
     "source": "Ver el código",
-    "copyLabel": "Copiar los comandos de instalación"
+    "copyLabel": "Copiar los comandos de instalación",
+    "meta": [
+      {
+        "k": "Escrito en",
+        "v": "Rust"
+      },
+      {
+        "k": "Dibuja con",
+        "v": "wgpu, glyphon"
+      },
+      {
+        "k": "Licencia",
+        "v": "MIT o Apache-2.0"
+      }
+    ]
   },
   "panes": {
     "eyebrow": "Paneles",
@@ -159,15 +173,44 @@
         "dd": "Un archivo TOML que se degrada en lugar de romperse: si está dañado se conserva como <code>.broken</code> y la aplicación te avisa."
       }
     ],
-    "treeNotes": [
-      "aplicación, winit",
-      "motor de terminal",
-      "PTY real",
-      "wgpu, glyphon",
-      "TOML, temas",
-      "capa de Claude",
-      ".mcplugin"
-    ]
+    "crates": [
+      {
+        "name": "monkeyshell",
+        "note": "aplicación, winit",
+        "detail": "El binario. Un bucle de eventos de winit que gestiona las tabs, un árbol de splits y un PTY con su estado de terminal por cada pane. También aloja Preferencias, la paleta y las superposiciones de Ask Claude."
+      },
+      {
+        "name": "monkeyshell_vt",
+        "note": "motor de terminal",
+        "detail": "Envuelve una copia vendoreada de alacritty_terminal 0.25.1 (Apache-2.0). Ninguno de sus tipos aparece en la API pública; las celdas, los colores y las formas de cursor son propios del crate."
+      },
+      {
+        "name": "monkeyshell_pty",
+        "note": "PTY real",
+        "detail": "Lanza el shell en un pseudo-terminal real y lo gestiona. Es también la pieza que abre un pane nuevo en el mismo directorio."
+      },
+      {
+        "name": "monkeyshell_renderer",
+        "note": "wgpu, glyphon",
+        "detail": "Dibuja todos los panes, la barra de tabs y las superposiciones con un único mecanismo de quads y texto sobre wgpu. Los caracteres de cajas y bloques se generan como geometría en lugar de salir de una fuente."
+      },
+      {
+        "name": "monkeyshell_config",
+        "note": "TOML, temas",
+        "detail": "Lee la configuración TOML y los perfiles. Un archivo dañado nunca lo hace fallar: se conserva como .broken y se te avisa."
+      },
+      {
+        "name": "monkeyshell_panel",
+        "note": "capa de Claude",
+        "detail": "Ejecuta el CLI claude con streaming y cancelación y arma el prompt a partir de la selección, el último bloque de comando o la pantalla."
+      },
+      {
+        "name": "monkeyshell_plugin",
+        "note": "plugins",
+        "detail": "Lee los manifiestos de los plugins, importa y exporta archivos .mcplugin con cuidado y expone las acciones al menú y a la paleta."
+      }
+    ],
+    "crateHint": "Pasa el ratón por un crate o enfócalo"
   },
   "perf": {
     "eyebrow": "Rendimiento",
@@ -183,7 +226,22 @@
     "startMs": "~0,3 a 0,4 s",
     "noneToolkit": "ninguno, wgpu y winit",
     "warnB": "Antes de leer las cifras.",
-    "warn": "Terminator se activa por D-Bus como instancia única, así que solo su primer arranque es un arranque en frío de verdad; los otros dos miden abrir una ventana en un proceso que ya estaba en marcha. Las barras de una misma fila comparten escala. <a href=\"{repo}/blob/main/docs/2026-11-22-monkeyshell-benchmark-vs-competitors.md\">Datos en bruto y método</a>."
+    "warn": "Terminator se activa por D-Bus como instancia única, así que solo su primer arranque es un arranque en frío de verdad; los otros dos miden abrir una ventana en un proceso que ya estaba en marcha. Las barras de una misma fila comparten escala. <a href=\"{repo}/blob/main/docs/2026-11-22-monkeyshell-benchmark-vs-competitors.md\">Datos en bruto y método</a>.",
+    "big": [
+      {
+        "n": "0,3–0,4 s",
+        "l": "arranque en frío hasta reposo"
+      },
+      {
+        "n": "112 MB",
+        "l": "memoria en reposo"
+      },
+      {
+        "n": "9",
+        "l": "hilos, sin GTK"
+      }
+    ],
+    "bigNote": "En la máquina del autor, 22-11-2026, versión temprana."
   },
   "keys": {
     "eyebrow": "Atajos",
@@ -222,7 +280,10 @@
       "clear": "Limpiar el scrollback",
       "search": "Buscar en el scrollback",
       "prefs": "Preferencias"
-    }
+    },
+    "panelPress": "Pulsa",
+    "panelPick": "Elige una acción",
+    "panelHint": "Pasa el ratón por una fila o enfócala para iluminar sus teclas."
   },
   "install": {
     "eyebrow": "Instalar",
@@ -348,7 +409,36 @@
           "Los avisos de seguridad se envían por el reporte privado de vulnerabilidades de GitHub en el repositorio, no en issues públicos. Para cambios de código, lee primero CONTRIBUTING.md y ten en cuenta que cargo test y clippy deben pasar sin avisos."
         ]
       }
-    ]
+    ],
+    "aside": {
+      "title": "De un vistazo",
+      "rows": [
+        {
+          "k": "Versión",
+          "v": "0.3.0"
+        },
+        {
+          "k": "Licencia",
+          "v": "MIT o Apache-2.0"
+        },
+        {
+          "k": "Plataforma",
+          "v": "Linux, Wayland"
+        },
+        {
+          "k": "Lenguaje",
+          "v": "Rust"
+        }
+      ],
+      "notTitle": "Probablemente no es para ti si",
+      "not": [
+        "no usas Linux con Wayland",
+        "necesitas sesiones que sobrevivan a la ventana",
+        "hoy dependes de imágenes en línea"
+      ],
+      "issues": "Abrir un issue",
+      "security": "Política de seguridad"
+    }
   },
   "foot": {
     "p": "Un terminal para Linux escrito en Rust, que su autor, Nestor F. Cabrera (<a href=\"https://github.com/SimioDev\">SimioDev</a>), usa todos los días.",

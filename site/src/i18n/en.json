@@ -35,7 +35,21 @@
     "binary": "Prefer a binary?",
     "download": "Download v0.3.0",
     "source": "View source",
-    "copyLabel": "Copy install commands"
+    "copyLabel": "Copy install commands",
+    "meta": [
+      {
+        "k": "Written in",
+        "v": "Rust"
+      },
+      {
+        "k": "Renders with",
+        "v": "wgpu, glyphon"
+      },
+      {
+        "k": "License",
+        "v": "MIT or Apache-2.0"
+      }
+    ]
   },
   "panes": {
     "eyebrow": "Panes",
@@ -159,15 +173,44 @@
         "dd": "A TOML file that degrades instead of crashing: a broken one is kept as <code>.broken</code> and you are told."
       }
     ],
-    "treeNotes": [
-      "app, winit",
-      "terminal engine",
-      "real PTY",
-      "wgpu, glyphon",
-      "TOML, themes",
-      "Claude layer",
-      ".mcplugin"
-    ]
+    "crates": [
+      {
+        "name": "monkeyshell",
+        "note": "app, winit",
+        "detail": "The binary. A winit event loop that owns the tabs, a tree of split panes and one PTY plus one terminal state per pane. It also hosts the Preferences, palette and Ask Claude overlays."
+      },
+      {
+        "name": "monkeyshell_vt",
+        "note": "terminal engine",
+        "detail": "Wraps a vendored copy of alacritty_terminal 0.25.1 (Apache-2.0). None of its types appear in the public API; cells, colors and cursor shapes are the crate's own."
+      },
+      {
+        "name": "monkeyshell_pty",
+        "note": "real PTY",
+        "detail": "Spawns the shell on a real pseudo-terminal and manages it. Also the part that starts a new pane in the same directory."
+      },
+      {
+        "name": "monkeyshell_renderer",
+        "note": "wgpu, glyphon",
+        "detail": "Draws every pane, the tab bar and the overlays with one mechanism of quads and text on wgpu. Box and block characters are generated as geometry instead of coming from a font."
+      },
+      {
+        "name": "monkeyshell_config",
+        "note": "TOML, themes",
+        "detail": "Reads the TOML configuration and the profiles. A broken file never crashes it: the file is kept as .broken and you are told."
+      },
+      {
+        "name": "monkeyshell_panel",
+        "note": "Claude layer",
+        "detail": "Runs the claude CLI with streaming and cancellation and builds the prompt from the selection, the last command block or the screen."
+      },
+      {
+        "name": "monkeyshell_plugin",
+        "note": "plugins",
+        "detail": "Reads plugin manifests, imports and exports .mcplugin archives defensively, and exposes the actions to the menu and palette."
+      }
+    ],
+    "crateHint": "Hover or focus a crate"
   },
   "perf": {
     "eyebrow": "Performance",
@@ -183,7 +226,22 @@
     "startMs": "~0.3 to 0.4 s",
     "noneToolkit": "none, wgpu and winit",
     "warnB": "Read this first.",
-    "warn": "Terminator is activated over D-Bus as a single instance, so only its first launch is a true cold start; the other two measure opening a window in a process already running. Bars within a row share a scale. <a href=\"{repo}/blob/main/docs/2026-11-22-monkeyshell-benchmark-vs-competitors.md\">Raw data and method</a>."
+    "warn": "Terminator is activated over D-Bus as a single instance, so only its first launch is a true cold start; the other two measure opening a window in a process already running. Bars within a row share a scale. <a href=\"{repo}/blob/main/docs/2026-11-22-monkeyshell-benchmark-vs-competitors.md\">Raw data and method</a>.",
+    "big": [
+      {
+        "n": "0.3–0.4 s",
+        "l": "cold start to idle"
+      },
+      {
+        "n": "112 MB",
+        "l": "memory at idle"
+      },
+      {
+        "n": "9",
+        "l": "threads, no GTK"
+      }
+    ],
+    "bigNote": "On the author's machine, 2026-11-22, early version."
   },
   "keys": {
     "eyebrow": "Keys",
@@ -222,7 +280,10 @@
       "clear": "Clear scrollback",
       "search": "Search scrollback",
       "prefs": "Preferences"
-    }
+    },
+    "panelPress": "Press",
+    "panelPick": "Pick an action",
+    "panelHint": "Hover or focus a row to light up its keys."
   },
   "install": {
     "eyebrow": "Install",
@@ -348,7 +409,36 @@
           "Security reports go through GitHub private vulnerability reporting on the repository, not public issues. For code changes, read CONTRIBUTING.md first and note that cargo test and clippy must pass cleanly."
         ]
       }
-    ]
+    ],
+    "aside": {
+      "title": "At a glance",
+      "rows": [
+        {
+          "k": "Version",
+          "v": "0.3.0"
+        },
+        {
+          "k": "License",
+          "v": "MIT or Apache-2.0"
+        },
+        {
+          "k": "Platform",
+          "v": "Linux, Wayland"
+        },
+        {
+          "k": "Language",
+          "v": "Rust"
+        }
+      ],
+      "notTitle": "Probably not for you if",
+      "not": [
+        "you are not on Linux with Wayland",
+        "you need sessions that outlive the window",
+        "you rely on inline images today"
+      ],
+      "issues": "Open an issue",
+      "security": "Security policy"
+    }
   },
   "foot": {
     "p": "A terminal for Linux, written in Rust and used every day by its author, Nestor F. Cabrera (<a href=\"https://github.com/SimioDev\">SimioDev</a>).",

@@ -560,8 +560,8 @@ export default function TerminalDemo({ preset, tools, height, ui }: Props) {
               layout.divs.map((d) => {
                 const row = d.dir === 'row';
                 const st = row
-                  ? { left: `${d.pos * 100}%`, top: `${d.rect.y * 100}%`, height: `${d.rect.h * 100}%` }
-                  : { top: `${d.pos * 100}%`, left: `${d.rect.x * 100}%`, width: `${d.rect.w * 100}%` };
+                  ? { left: `${d.pos * 100}%`, top: `calc(${d.rect.y * 100}% + 10px)`, height: `calc(${d.rect.h * 100}% - 20px)` }
+                  : { top: `${d.pos * 100}%`, left: `calc(${d.rect.x * 100}% + 10px)`, width: `calc(${d.rect.w * 100}% - 20px)` };
                 return (
                   <div
                     key={d.path || 'root'}
