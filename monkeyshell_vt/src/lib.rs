@@ -1161,7 +1161,7 @@ pub struct Vt {
 impl Vt {
     /// Create a new terminal of the given size, blank and in default state.
     pub fn new(rows: u16, cols: u16, default_fg: Rgb, default_bg: Rgb) -> Vt {
-        let size = TermSize::new(cols as usize, rows as usize);
+        let size = TermSize::new(usable_cols(cols) as usize, rows as usize);
         let events = TermEventSink::default();
         let term_options = Config::default();
         let term = Term::new(term_options.clone(), &size, events.clone());
@@ -1589,7 +1589,7 @@ impl Vt {
 
     /// Resize the terminal grid in place.
     pub fn resize(&mut self, rows: u16, cols: u16) {
-        let size = TermSize::new(cols as usize, rows as usize);
+        let size = TermSize::new(usable_cols(cols) as usize, rows as usize);
         self.term.resize(size);
         self.selection_damaged = true;
     }
@@ -2234,6 +2234,12 @@ fn palette_slot(named: NamedColor) -> Option<usize> {
         NamedColor::BrightWhite => 15,
         _ => return None,
     })
+}
+
+pub const MIN_COLS: u16 = 2;
+
+fn usable_cols(cols: u16) -> u16 {
+    if cols == 1 { MIN_COLS } else { cols }
 }
 
 #[cfg(test)]

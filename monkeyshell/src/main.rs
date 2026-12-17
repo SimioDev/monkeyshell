@@ -115,7 +115,7 @@ const SEARCH_ACTIVE_MATCH_BACKGROUND: monkeyshell_vt::Rgb =
 
 fn size_to_grid(width: u32, height: u32, cell_size: (f32, f32)) -> (u16, u16) {
     let (cell_w, cell_h) = cell_size;
-    let cols = ((width as f32 / cell_w).floor() as u16).max(1);
+    let cols = ((width as f32 / cell_w).floor() as u16).max(monkeyshell_vt::MIN_COLS);
     let rows = ((height as f32 / cell_h).floor() as u16).max(1);
     (rows, cols)
 }
@@ -754,6 +754,18 @@ fn layouts_dir_for(config_path: &std::path::Path) -> PathBuf {
         .parent()
         .map(|parent| parent.join("layouts"))
         .unwrap_or_else(|| PathBuf::from("layouts"))
+}
+
+#[cfg(test)]
+mod grid_size_tests {
+    use super::*;
+
+    #[test]
+    fn a_pane_never_gets_fewer_than_two_columns_or_one_row() {
+        assert_eq!(size_to_grid(3, 3, (10.0, 20.0)), (1, monkeyshell_vt::MIN_COLS));
+        assert_eq!(size_to_grid(0, 0, (10.0, 20.0)), (1, monkeyshell_vt::MIN_COLS));
+        assert_eq!(size_to_grid(100, 40, (10.0, 20.0)), (2, 10));
+    }
 }
 
 #[cfg(test)]
