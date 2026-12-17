@@ -262,12 +262,9 @@ fn draw_row(ui: &mut egui::Ui, row: &AgentRow, selected: bool) -> egui::Response
 mod tests {
     use super::*;
     use crate::layout::Orientation;
-    use monkeyshell_config::Config;
 
-    fn app(tag: &str) -> App {
-        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let path = std::env::temp_dir().join(format!("monkeyshell-test-agents-{tag}-{nanos}/monkeyshell.toml"));
-        App::new(Config::default(), path)
+    fn app(tag: &str) -> crate::test_support::TestApp {
+        crate::test_support::test_app(tag)
     }
 
     #[test]

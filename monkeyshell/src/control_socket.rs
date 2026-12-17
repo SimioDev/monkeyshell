@@ -58,7 +58,10 @@ pub struct ControlSocketServer {
 
 impl ControlSocketServer {
     pub fn spawn() -> std::io::Result<ControlSocketServer> {
-        let socket_path = default_socket_path();
+        ControlSocketServer::spawn_at(default_socket_path())
+    }
+
+    pub fn spawn_at(socket_path: PathBuf) -> std::io::Result<ControlSocketServer> {
         bind_and_serve(socket_path)
     }
 }

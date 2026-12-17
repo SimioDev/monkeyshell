@@ -160,18 +160,12 @@ impl App {
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
-    use std::time::{Duration, Instant};
 
-    fn unique_dir(tag: &str) -> PathBuf {
-        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("monkeyshell-palette-{tag}-{nanos}"));
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
-    }
 
-    fn app_in(tag: &str) -> (App, PathBuf) {
-        let root = unique_dir(tag);
-        (App::new(Config::default(), root.join("monkeyshell.toml")), root)
+    fn app_in(tag: &str) -> (crate::test_support::TestApp, PathBuf) {
+        let app = crate::test_support::test_app(tag);
+        let root = app.dir().path().to_path_buf();
+        (app, root)
     }
 
     fn entry(label: &str) -> PaletteEntry {
@@ -417,11 +411,10 @@ mod tests {
         assert!(app.palette_pending_action.is_none());
         assert!(app.claude_run.is_some());
         assert_eq!(app.claude_title, "Shout");
-        let deadline = Instant::now() + Duration::from_secs(8);
-        while app.claude_run.is_some() && Instant::now() < deadline {
+        crate::test_support::wait_until(crate::test_support::test_timeout(), || {
             app.poll_claude();
-            std::thread::sleep(Duration::from_millis(20));
-        }
+            app.claude_run.is_none()
+        });
         assert!(app.claude_text.contains("from-palette"), "{}", app.claude_text);
     }
 

@@ -162,16 +162,8 @@ mod tests {
     const W: f32 = 800.0;
     const H: f32 = 600.0;
 
-    fn unique_config_path(tag: &str) -> PathBuf {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        std::env::temp_dir().join(format!("monkeyshell-arrange-{tag}-{nanos}/monkeyshell.toml"))
-    }
-
-    fn app_with_two_panes(tag: &str) -> App {
-        let mut app = App::new(Config::default(), unique_config_path(tag));
+    fn app_with_two_panes(tag: &str) -> crate::test_support::TestApp {
+        let mut app = crate::test_support::test_app(tag);
         app.split_focused(Orientation::Vertical);
         app
     }

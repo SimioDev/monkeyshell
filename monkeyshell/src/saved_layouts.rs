@@ -271,8 +271,8 @@ mod tests {
 
     #[test]
     fn save_and_load_round_trips_through_disk() {
-        let dir =
-            std::env::temp_dir().join(format!("monkeyshell-layout-test-{}", std::process::id()));
+        let guard = crate::test_support::TestDir::new("layout-disk");
+        let dir = guard.path().to_path_buf();
         let tab = Tab::single_pane("1", PaneId::new(0));
         let mut cwds = HashMap::new();
         cwds.insert(PaneId::new(0), "/tmp".to_string());
@@ -284,25 +284,25 @@ mod tests {
 
         let loaded = load_layout(&dir, "disk-test").expect("load should succeed");
         assert_eq!(loaded, layout);
-
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn list_layout_names_on_a_missing_directory_returns_empty_instead_of_erroring() {
-        let dir = std::env::temp_dir().join("monkeyshell-layout-dir-that-does-not-exist");
+        let guard = crate::test_support::TestDir::new("layout-missing");
+        let dir = guard.path().join("absent");
         assert_eq!(list_layout_names(&dir), Vec::<String>::new());
     }
 
     #[test]
     fn load_layout_on_a_missing_file_returns_an_error_instead_of_panicking() {
-        let dir = std::env::temp_dir().join("monkeyshell-layout-dir-that-does-not-exist");
+        let guard = crate::test_support::TestDir::new("layout-missing");
+        let dir = guard.path().join("absent");
         assert!(load_layout(&dir, "nope").is_err());
     }
 
     #[test]
     fn spawn_node_for_a_leaf_with_an_invalid_cwd_falls_back_instead_of_failing() {
-        let config = Config::default();
+        let config = crate::test_support::test_config();
         let saved = SavedNode::Leaf { cwd: Some("/this/path/does/not/exist/monkeyshell".to_string()) };
         let mut next_pane_id = 0u64;
         let mut panes = HashMap::new();
@@ -372,7 +372,7 @@ kind = "leaf"
 
     #[test]
     fn spawn_tab_for_a_nested_split_creates_one_pane_per_leaf() {
-        let config = Config::default();
+        let config = crate::test_support::test_config();
         let saved = SavedTab {
             name: "restored".to_string(),
             custom_name: false,
@@ -396,7 +396,7 @@ kind = "leaf"
 
     #[test]
     fn spawn_tab_for_a_split_with_no_children_returns_an_error_instead_of_panicking() {
-        let config = Config::default();
+        let config = crate::test_support::test_config();
         let saved = SavedTab {
             name: "broken".to_string(),
             custom_name: false,

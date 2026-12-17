@@ -260,12 +260,9 @@ impl App {
 mod tests {
     use super::*;
     use crate::git_changes::{BranchInfo, StatusSnapshot};
-    use monkeyshell_config::Config;
 
-    fn app(tag: &str) -> App {
-        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let path = std::env::temp_dir().join(format!("monkeyshell-test-changes-{tag}-{nanos}/monkeyshell.toml"));
-        App::new(Config::default(), path)
+    fn app(tag: &str) -> crate::test_support::TestApp {
+        crate::test_support::test_app(tag)
     }
 
     fn file(path: &str) -> FileChange {
@@ -369,11 +366,10 @@ mod tests {
             return;
         }
         app.open_changes();
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while app.changes.is_busy() && std::time::Instant::now() < deadline {
+        crate::test_support::wait_until(crate::test_support::test_timeout(), || {
             app.poll_changes();
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
+            !app.changes.is_busy()
+        });
         if let ChangesLoad::Failed(error) = &app.changes.load {
             assert!(error.to_string().contains("no known working directory"));
         }
@@ -393,11 +389,10 @@ mod tests {
         app.changes.select(2);
         app.changes.refresh(None);
         assert!(matches!(app.changes.load, ChangesLoad::Loading));
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while app.changes.is_busy() && std::time::Instant::now() < deadline {
+        crate::test_support::wait_until(crate::test_support::test_timeout(), || {
             app.changes.poll();
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
+            !app.changes.is_busy()
+        });
         assert!(matches!(app.changes.load, ChangesLoad::Failed(_)));
         assert_eq!(app.changes.selected, 0);
     }

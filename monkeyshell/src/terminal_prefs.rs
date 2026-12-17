@@ -68,9 +68,9 @@ mod tests {
         assert!(validate(&settings).is_empty());
     }
 
-    fn app_with(terminal: TerminalSettings) -> crate::app::App {
-        let config = monkeyshell_config::Config { terminal, ..monkeyshell_config::Config::default() };
-        crate::app::App::new(config, std::env::temp_dir().join("monkeyshell-test-terminal-prefs.toml"))
+    fn app_with(terminal: TerminalSettings) -> crate::test_support::TestApp {
+        let config = monkeyshell_config::Config { terminal, ..crate::test_support::test_config() };
+        crate::test_support::test_app_with("terminal-prefs", config)
     }
 
     #[test]
@@ -112,7 +112,7 @@ mod tests {
         assert!(app.panes.values().all(|pane| pane.vt.scrollback_limit() == 0));
     }
 
-    fn exiting_app(action: monkeyshell_config::ExitAction) -> crate::app::App {
+    fn exiting_app(action: monkeyshell_config::ExitAction) -> crate::test_support::TestApp {
         app_with(TerminalSettings {
             shell: "/bin/sh".into(),
             command: "exit 3".into(),
@@ -122,16 +122,11 @@ mod tests {
     }
 
     fn reap_until(app: &mut crate::app::App, done: impl Fn(&crate::app::App) -> bool) -> bool {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
-        while std::time::Instant::now() < deadline {
+        crate::test_support::wait_until(crate::test_support::test_timeout(), || {
             app.pump_pty();
             app.reap_exited_panes();
-            if done(app) {
-                return true;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
-        false
+            done(app)
+        })
     }
 
     #[test]

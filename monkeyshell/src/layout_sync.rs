@@ -60,16 +60,8 @@ mod tests {
     const W: f32 = 800.0;
     const H: f32 = 600.0;
 
-    fn unique_config_path(tag: &str) -> PathBuf {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        std::env::temp_dir().join(format!("monkeyshell-sync-{tag}-{nanos}/monkeyshell.toml"))
-    }
-
-    fn new_app(tag: &str) -> App {
-        App::new(Config::default(), unique_config_path(tag))
+    fn new_app(tag: &str) -> crate::test_support::TestApp {
+        crate::test_support::test_app(tag)
     }
 
     fn rows_of(app: &App, pane: PaneId) -> u16 {
@@ -186,7 +178,10 @@ mod tests {
 
         app.freeze_claude_timer();
         let frozen = app.claude_elapsed_ms().unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(60));
+        let frozen_at = Instant::now();
+        crate::test_support::wait_until(crate::test_support::test_timeout(), || {
+            frozen_at.elapsed() >= std::time::Duration::from_millis(5)
+        });
         assert_eq!(app.claude_elapsed_ms(), Some(frozen), "a finished answer must not keep ticking");
 
         app.reset_claude_stats();

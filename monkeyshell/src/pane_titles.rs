@@ -189,16 +189,8 @@ mod tests {
     const W: f32 = 800.0;
     const H: f32 = 600.0;
 
-    fn unique_config_path(tag: &str) -> PathBuf {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        std::env::temp_dir().join(format!("monkeyshell-titles-{tag}-{nanos}/monkeyshell.toml"))
-    }
-
-    fn app_with_two_panes(tag: &str) -> App {
-        let mut app = App::new(Config::default(), unique_config_path(tag));
+    fn app_with_two_panes(tag: &str) -> crate::test_support::TestApp {
+        let mut app = crate::test_support::test_app(tag);
         app.split_focused(Orientation::Vertical);
         app
     }
@@ -217,7 +209,7 @@ mod tests {
 
     #[test]
     fn the_title_prefers_the_terminal_title_then_the_directory_then_a_default() {
-        let config = Config::default();
+        let config = crate::test_support::test_config();
         let mut pane = Pane::spawn(24, 80, &config).unwrap();
         pane.vt.feed(b"\x1b]0;user@host: ~/work\x07");
         assert_eq!(pane_title_text(&pane), "user@host: ~/work");
@@ -230,7 +222,7 @@ mod tests {
 
     #[test]
     fn broadcast_group_members_are_marked_in_the_title() {
-        let config = Config::default();
+        let config = crate::test_support::test_config();
         let mut pane = Pane::spawn(24, 80, &config).unwrap();
         pane.vt.feed(b"\x1b]0;build\x07");
         pane.broadcast_group_member = true;
@@ -239,7 +231,7 @@ mod tests {
 
     #[test]
     fn a_tab_with_a_single_pane_has_no_title_bar_because_the_tab_already_names_it() {
-        let app = App::new(Config::default(), unique_config_path("single"));
+        let app = crate::test_support::test_app("single");
         assert_eq!(app.pane_title_height(), 0.0);
         assert_eq!(app.pane_title_hit_with_size(10.0, 60.0, W, H), None);
     }
@@ -303,7 +295,7 @@ mod tests {
 
     #[test]
     fn panes_lose_the_title_strip_from_their_terminal_grid_only_while_the_tab_is_split() {
-        let mut app = App::new(Config::default(), unique_config_path("grid"));
+        let mut app = crate::test_support::test_app("grid");
         let first = app.tabs[0].focused;
         app.relayout_active_tab(W, H);
         let single_rows = app.panes[&first].rows;
@@ -321,7 +313,7 @@ mod tests {
 
     #[test]
     fn a_custom_title_wins_over_the_automatic_one_and_keeps_the_broadcast_marker() {
-        let config = Config::default();
+        let config = crate::test_support::test_config();
         let mut pane = Pane::spawn(24, 80, &config).unwrap();
         pane.vt.feed(b"\x1b]0;auto\x07");
         pane.custom_title = Some("deploy".to_string());
@@ -428,11 +420,10 @@ mod tests {
         assert_eq!(pane_branch_text(&mut cache, true, None, now), None);
         assert_eq!(pane_branch_text(&mut cache, true, Some(""), now), None);
         assert_eq!(pane_branch_text(&mut cache, true, Some("/r"), now), None);
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while pane_branch_text(&mut cache, true, Some("/r"), now).is_none() && std::time::Instant::now() < deadline {
+        crate::test_support::wait_until(crate::test_support::test_timeout(), || {
             cache.poll(now);
-            std::thread::sleep(std::time::Duration::from_millis(2));
-        }
+            pane_branch_text(&mut cache, true, Some("/r"), now).is_some()
+        });
         assert_eq!(pane_branch_text(&mut cache, true, Some("/r"), now).as_deref(), Some("main"));
     }
 }

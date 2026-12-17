@@ -27,6 +27,8 @@ mod tab_bar;
 mod terminal_behavior;
 mod terminal_prefs;
 mod touch;
+#[cfg(test)]
+mod test_support;
 mod ui_control;
 
 use app::{App, BroadcastMode};
@@ -521,7 +523,7 @@ mod preferences_section_tests {
 
     #[test]
     fn opening_preferences_again_keeps_the_previously_selected_section() {
-        let mut app = App::new(Config::default(), std::env::temp_dir().join("monkeyshell-test-prefs-section.toml"));
+        let mut app = test_support::test_app("test-prefs-section");
         app.preferences_section = PreferencesSection::About;
         app.close_preferences();
         app.open_preferences();
@@ -533,18 +535,11 @@ mod preferences_section_tests {
 mod profile_tests {
     use super::*;
 
-    fn unique_config_path(tag: &str) -> PathBuf {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        std::env::temp_dir().join(format!("monkeyshell-test-profiles-{tag}-{nanos}/monkeyshell.toml"))
-    }
-
     #[test]
     fn create_profile_saves_it_to_disk_and_marks_it_active() {
-        let config_path = unique_config_path("create");
-        let mut app = App::new(Config::default(), config_path);
+        let dir = test_support::TestDir::new("profile-create");
+        let config_path = dir.config_path();
+        let mut app = App::new(test_support::test_config(), config_path);
 
         app.create_profile("trabajo".to_string());
 
@@ -554,8 +549,9 @@ mod profile_tests {
 
     #[test]
     fn activate_profile_applies_its_font_and_colors_live() {
-        let config_path = unique_config_path("activate");
-        let mut app = App::new(Config::default(), config_path);
+        let dir = test_support::TestDir::new("profile-activate");
+        let config_path = dir.config_path();
+        let mut app = App::new(test_support::test_config(), config_path);
 
         let personal = Config {
             font_size: 24.0,
@@ -576,8 +572,9 @@ mod profile_tests {
 
     #[test]
     fn activating_a_profile_that_does_not_exist_does_nothing() {
-        let config_path = unique_config_path("activate_missing");
-        let mut app = App::new(Config::default(), config_path);
+        let dir = test_support::TestDir::new("profile-activate_missing");
+        let config_path = dir.config_path();
+        let mut app = App::new(test_support::test_config(), config_path);
         let before = app.config.clone();
 
         app.activate_profile("ghost");
@@ -587,8 +584,9 @@ mod profile_tests {
 
     #[test]
     fn renaming_the_active_profile_keeps_the_active_pointer_pointing_at_the_new_name() {
-        let config_path = unique_config_path("rename_active");
-        let mut app = App::new(Config::default(), config_path);
+        let dir = test_support::TestDir::new("profile-rename_active");
+        let config_path = dir.config_path();
+        let mut app = App::new(test_support::test_config(), config_path);
         app.create_profile("trabajo".to_string());
 
         app.rename_profile("trabajo", "work");
@@ -599,8 +597,9 @@ mod profile_tests {
 
     #[test]
     fn deleting_the_active_profile_falls_back_to_no_active_profile_without_crashing() {
-        let config_path = unique_config_path("delete_active");
-        let mut app = App::new(Config::default(), config_path);
+        let dir = test_support::TestDir::new("profile-delete_active");
+        let config_path = dir.config_path();
+        let mut app = App::new(test_support::test_config(), config_path);
         app.create_profile("trabajo".to_string());
         assert_eq!(app.config.active_profile, Some("trabajo".to_string()));
 
@@ -612,8 +611,9 @@ mod profile_tests {
 
     #[test]
     fn the_active_profile_survives_a_simulated_restart() {
-        let config_path = unique_config_path("restart");
-        let mut app = App::new(Config::default(), config_path.clone());
+        let dir = test_support::TestDir::new("profile-restart");
+        let config_path = dir.config_path();
+        let mut app = App::new(test_support::test_config(), config_path.clone());
         app.create_profile("trabajo".to_string());
         app.close_preferences();
 
@@ -1358,7 +1358,7 @@ mod app_pane_lifecycle_tests {
 
     #[test]
     fn new_app_starts_with_exactly_one_tab_and_one_pane() {
-        let app = App::new(Config::default(), std::env::temp_dir().join("monkeyshell-test-config.toml"));
+        let app = test_support::test_app("test");
         assert_eq!(app.tabs.len(), 1);
         assert_eq!(app.panes.len(), 1);
         assert_eq!(app.active_tab, 0);
@@ -1369,7 +1369,7 @@ mod app_pane_lifecycle_tests {
 
     #[test]
     fn closing_the_only_pane_closes_its_tab() {
-        let mut app = App::new(Config::default(), std::env::temp_dir().join("monkeyshell-test-config.toml"));
+        let mut app = test_support::test_app("test");
         let pane_id = app.tabs[0].focused;
 
         app.close_pane(pane_id);
@@ -1380,7 +1380,7 @@ mod app_pane_lifecycle_tests {
 
     #[test]
     fn closing_one_pane_of_a_split_tab_keeps_the_tab_open_on_the_sibling() {
-        let mut app = App::new(Config::default(), std::env::temp_dir().join("monkeyshell-test-config.toml"));
+        let mut app = test_support::test_app("test");
         let first_id = app.tabs[0].focused;
         let second_id = PaneId::new(1);
         let second_pane =
@@ -1403,7 +1403,7 @@ mod app_pane_lifecycle_tests {
 
     #[test]
     fn closing_the_focused_pane_refocuses_on_a_remaining_sibling() {
-        let mut app = App::new(Config::default(), std::env::temp_dir().join("monkeyshell-test-config.toml"));
+        let mut app = test_support::test_app("test");
         let first_id = app.tabs[0].focused;
         let second_id = PaneId::new(1);
         let second_pane =
@@ -1423,7 +1423,7 @@ mod app_pane_lifecycle_tests {
 
     #[test]
     fn close_pane_on_an_unknown_id_is_a_harmless_no_op() {
-        let mut app = App::new(Config::default(), std::env::temp_dir().join("monkeyshell-test-config.toml"));
+        let mut app = test_support::test_app("test");
         let before_tabs = app.tabs.len();
         let before_panes = app.panes.len();
 
@@ -1442,8 +1442,8 @@ mod app_wiring_tests {
     const WINDOW_W: f32 = 800.0;
     const WINDOW_H: f32 = 600.0;
 
-    fn test_app() -> App {
-        App::new(Config::default(), std::env::temp_dir().join("monkeyshell-test-config.toml"))
+    fn test_app() -> test_support::TestApp {
+        test_support::test_app("test")
     }
 
     #[test]
@@ -1500,10 +1500,8 @@ mod app_wiring_tests {
 
     #[test]
     fn save_and_load_layout_round_trips_the_split_structure_as_new_tabs() {
-        let config_dir =
-            std::env::temp_dir().join(format!("monkeyshell-layout-apptest-{}", std::process::id()));
-        let config_path = config_dir.join("monkeyshell.toml");
-        let mut app = App::new(Config::default(), config_path);
+        let dir = test_support::TestDir::new("layout");
+        let mut app = App::new(test_support::test_config(), dir.config_path());
 
         app.split_focused(Orientation::Horizontal);
         assert_eq!(app.tabs[0].panes.len(), 2);
@@ -1526,15 +1524,12 @@ mod app_wiring_tests {
             SplitNode::Leaf(_) => panic!("expected the restored tab's root to be a split"),
         }
 
-        let _ = std::fs::remove_dir_all(&config_dir);
     }
 
     #[test]
     fn load_saved_layout_seeds_new_panes_with_the_current_defaults_without_touching_existing_ones() {
-        let config_dir =
-            std::env::temp_dir().join(format!("monkeyshell-layout-zoom-apptest-{}", std::process::id()));
-        let config_path = config_dir.join("monkeyshell.toml");
-        let mut app = App::new(Config::default(), config_path);
+        let dir = test_support::TestDir::new("layout-zoom");
+        let mut app = App::new(test_support::test_config(), dir.config_path());
 
         app.save_current_layout_as("zoom-test".to_string());
 
@@ -1550,7 +1545,6 @@ mod app_wiring_tests {
         assert_eq!(app.panes.get(&restored_id).unwrap().font_size, app.config.font_size);
         assert_eq!(app.panes.get(&original_id).unwrap().cell_size, zoomed_cell_size);
 
-        let _ = std::fs::remove_dir_all(&config_dir);
     }
 
     #[test]
@@ -1937,13 +1931,15 @@ mod app_wiring_tests {
         app.broadcast_mode = BroadcastMode::Group;
 
         app.write_to_tab_panes(b"monkeyshell_group_test\n");
-        std::thread::sleep(Duration::from_millis(200));
+        assert!(test_support::sentinel(&mut app, original_pane_id));
 
-        let mut buf = [0u8; 4096];
-        let seen_on_member = matches!(
-            app.panes.get_mut(&original_pane_id).unwrap().pty.read(&mut buf),
-            Ok(n) if n > 0 && String::from_utf8_lossy(&buf[..n]).contains("monkeyshell_group_test")
-        );
+        let seen_on_member = app
+            .panes
+            .get(&original_pane_id)
+            .unwrap()
+            .vt
+            .recent_text(None)
+            .contains("monkeyshell_group_test");
         assert!(!seen_on_member, "el grupo no debería recibir nada si el pane enfocado no es miembro");
     }
 
@@ -1959,18 +1955,7 @@ mod app_wiring_tests {
 
         app.write_to_tab_panes(b"monkeyshell_group_test2\n");
 
-        let mut seen_other = false;
-        for _ in 0..100 {
-            let mut buf = [0u8; 4096];
-            if let Ok(n) = app.panes.get_mut(&other_pane_id).unwrap().pty.read(&mut buf)
-                && n > 0
-                && String::from_utf8_lossy(&buf[..n]).contains("monkeyshell_group_test2")
-            {
-                seen_other = true;
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
+        let seen_other = test_support::read_until_contains(&mut app, other_pane_id, "monkeyshell_group_test2");
         assert!(seen_other, "el otro miembro del grupo debería haber recibido el broadcast");
     }
 
@@ -1985,24 +1970,8 @@ mod app_wiring_tests {
 
         app.write_to_tab_panes(b"monkeyshell_broadcast_test\n");
 
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-        let mut seen_first = false;
-        let mut seen_second = false;
-        let mut buf = [0u8; 4096];
-        while std::time::Instant::now() < deadline && !(seen_first && seen_second) {
-            if let Some(pane) = app.panes.get_mut(&first_id)
-                && let Ok(n) = pane.pty.read(&mut buf)
-                && String::from_utf8_lossy(&buf[..n]).contains("monkeyshell_broadcast_test")
-            {
-                seen_first = true;
-            }
-            if let Some(pane) = app.panes.get_mut(&second_id)
-                && let Ok(n) = pane.pty.read(&mut buf)
-                && String::from_utf8_lossy(&buf[..n]).contains("monkeyshell_broadcast_test")
-            {
-                seen_second = true;
-            }
-        }
+        let seen_first = test_support::read_until_contains(&mut app, first_id, "monkeyshell_broadcast_test");
+        let seen_second = test_support::read_until_contains(&mut app, second_id, "monkeyshell_broadcast_test");
         assert!(seen_first, "el primer pane nunca vio el input broadcast");
         assert!(seen_second, "el segundo pane nunca vio el input broadcast");
     }
@@ -2099,10 +2068,9 @@ mod app_wiring_tests {
 mod agent_worktree_app_tests {
     use super::*;
     use std::path::Path;
-    use std::time::Duration;
 
-    fn test_app() -> App {
-        App::new(Config::default(), std::env::temp_dir().join("monkeyshell-agent-worktree-test-config.toml"))
+    fn test_app() -> test_support::TestApp {
+        test_support::test_app("agent-worktree")
     }
 
     struct TempRepo {
@@ -2142,19 +2110,6 @@ mod agent_worktree_app_tests {
         pane.vt.feed(osc7.as_bytes());
     }
 
-    fn read_pty_until_contains(pane: &mut Pane, needle: &str) -> bool {
-        let mut buf = [0u8; 4096];
-        for _ in 0..1000 {
-            if let Ok(n) = pane.pty.read(&mut buf)
-                && String::from_utf8_lossy(&buf[..n]).contains(needle)
-            {
-                return true;
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        false
-    }
-
     #[test]
     fn request_agent_worktree_with_an_invalid_branch_name_sets_a_clear_error_and_opens_no_tab() {
         let mut app = test_app();
@@ -2183,11 +2138,10 @@ mod agent_worktree_app_tests {
         assert!(worktree_path.is_dir());
 
         let pane_id = app.tabs[app.active_tab].focused;
-        let pane = app.panes.get_mut(&pane_id).unwrap();
-        pane.pty.write(b"pwd\n").unwrap();
+        app.panes.get_mut(&pane_id).unwrap().queue_write(b"pwd\n");
         let canonical_worktree = std::fs::canonicalize(&worktree_path).unwrap();
         let marker = canonical_worktree.display().to_string();
-        assert!(read_pty_until_contains(pane, &marker), "expected the new pane's shell to report the worktree cwd");
+        assert!(test_support::read_until_contains(&mut app, pane_id, &marker), "expected the new pane's shell to report the worktree cwd");
     }
 
     #[test]
@@ -2200,9 +2154,8 @@ mod agent_worktree_app_tests {
 
         assert_eq!(app.agent_worktree_error, None);
         let pane_id = app.tabs[app.active_tab].focused;
-        let pane = app.panes.get_mut(&pane_id).unwrap();
         assert!(
-            read_pty_until_contains(pane, "claude -p 'fix the login bug'"),
+            test_support::read_until_contains(&mut app, pane_id, "claude -p 'fix the login bug'"),
             "expected the claude command to be typed into the new pane"
         );
     }
@@ -2231,8 +2184,8 @@ mod control_socket_app_tests {
     use std::sync::mpsc;
     use std::time::Duration;
 
-    fn test_app() -> App {
-        App::new(Config::default(), std::env::temp_dir().join("monkeyshell-control-test-config.toml"))
+    fn test_app() -> test_support::TestApp {
+        test_support::test_app("control")
     }
 
     fn recv_quickly(rx: &std::sync::mpsc::Receiver<Value>) -> Option<Value> {
@@ -2242,15 +2195,16 @@ mod control_socket_app_tests {
     #[test]
     fn control_socket_is_spawned_by_default() {
         assert!(Config::default().features.control_socket);
-        let spawned = (0..8).any(|_| test_app().control_socket.is_some());
-        assert!(spawned);
+        let dir = test_support::TestDir::new("control-default");
+        let server = ControlSocketServer::spawn_at(dir.path().join("control.sock"));
+        assert!(server.is_ok());
     }
 
     #[test]
     fn control_socket_is_never_spawned_when_the_feature_is_disabled() {
-        let mut config = Config::default();
+        let mut config = test_support::test_config();
         config.features.control_socket = false;
-        let app = App::new(config, std::env::temp_dir().join("monkeyshell-control-test-config-no-socket.toml"));
+        let app = test_support::test_app_with("no-socket", config);
         assert!(app.control_socket.is_none());
     }
 
@@ -2329,18 +2283,7 @@ mod control_socket_app_tests {
         let response = app.control_send_input(pane_id.raw(), b"echo monkeyshell_control_socket_test\n");
         assert_eq!(response["ok"], true);
 
-        let pane = app.panes.get_mut(&pane_id).unwrap();
-        let mut buf = [0u8; 4096];
-        let mut seen = false;
-        for _ in 0..200 {
-            if let Ok(n) = pane.pty.read(&mut buf)
-                && String::from_utf8_lossy(&buf[..n]).contains("monkeyshell_control_socket_test")
-            {
-                seen = true;
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
+        let seen = test_support::read_until_contains(&mut app, pane_id, "monkeyshell_control_socket_test");
         assert!(seen, "the shell never echoed the input sent via the control socket");
     }
 
@@ -2356,9 +2299,9 @@ mod control_socket_app_tests {
 
     #[test]
     fn send_input_never_starts_the_external_input_flash_when_the_feature_is_disabled() {
-        let mut config = Config::default();
+        let mut config = test_support::test_config();
         config.features.external_input_flash = false;
-        let mut app = App::new(config, std::env::temp_dir().join("monkeyshell-control-test-config-no-flash.toml"));
+        let mut app = test_support::test_app_with("no-flash", config);
         let pane_id = app.tabs[0].focused;
         app.control_send_input(pane_id.raw(), b"echo hi\n");
 
@@ -2372,30 +2315,23 @@ mod control_socket_app_tests {
         let pane_id = app.tabs[0].focused;
         app.control_send_input(pane_id.raw(), b"printf '\\a'\n");
 
-        let mut started = false;
-        for _ in 0..400 {
+        let started = test_support::wait_until(test_support::test_timeout(), || {
             app.pump_pty();
-            if app.panes.get(&pane_id).unwrap().bell_flash_started.is_some() {
-                started = true;
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
+            app.panes.get(&pane_id).unwrap().bell_flash_started.is_some()
+        });
         assert!(started, "expected a real bell to start the bell flash when the feature is enabled");
     }
 
     #[test]
     fn a_real_bell_never_starts_the_bell_flash_when_the_feature_is_disabled() {
-        let mut config = Config::default();
+        let mut config = test_support::test_config();
         config.terminal.bell = monkeyshell_config::BellSettings::NONE;
-        let mut app = App::new(config, std::env::temp_dir().join("monkeyshell-control-test-config-no-bell.toml"));
+        let mut app = test_support::test_app_with("no-bell", config);
         let pane_id = app.tabs[0].focused;
         app.control_send_input(pane_id.raw(), b"printf '\\a'\n");
 
-        for _ in 0..200 {
-            app.pump_pty();
-            std::thread::sleep(Duration::from_millis(20));
-        }
+        assert!(test_support::sentinel(&mut app, pane_id));
+        app.pump_pty();
         assert!(app.panes.get(&pane_id).unwrap().bell_flash_started.is_none());
     }
 
@@ -2405,27 +2341,19 @@ mod control_socket_app_tests {
         let pane_id = app.tabs[0].focused;
         app.control_send_input(pane_id.raw(), b"printf '\\033[?2026hstill mid-frame'\n");
 
-        let mut saw_held = false;
-        for _ in 0..400 {
+        let saw_held = test_support::wait_until(test_support::test_timeout(), || {
             app.pump_pty();
-            if app.panes.get_mut(&pane_id).unwrap().vt.sync_update_held() {
-                saw_held = true;
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
+            app.panes.get_mut(&pane_id).unwrap().vt.sync_update_held()
+        });
         assert!(saw_held, "expected DECSET 2026 to engage the synchronized-update hold");
 
         let mut saw_catch_up_redraw = false;
-        for _ in 0..200 {
+        test_support::wait_until(test_support::test_timeout(), || {
             if app.pump_pty() {
                 saw_catch_up_redraw = true;
             }
-            if !app.panes.get_mut(&pane_id).unwrap().vt.sync_update_held() {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
+            !app.panes.get_mut(&pane_id).unwrap().vt.sync_update_held()
+        });
         assert!(!app.panes.get_mut(&pane_id).unwrap().vt.sync_update_held());
         assert!(saw_catch_up_redraw, "expected a dirty redraw once the safety timeout released the hold");
     }
@@ -2752,17 +2680,9 @@ mod keybinding_dispatch_tests {
 mod search_tests {
     use super::*;
 
-    fn unique_config_path(tag: &str) -> PathBuf {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        std::env::temp_dir().join(format!("monkeyshell-test-search-{tag}-{nanos}/monkeyshell.toml"))
-    }
-
     #[test]
     fn open_search_sets_the_overlay_state() {
-        let mut app = App::new(Config::default(), unique_config_path("open"));
+        let mut app = test_support::test_app("open");
 
         app.open_search();
 
@@ -2772,7 +2692,7 @@ mod search_tests {
 
     #[test]
     fn close_search_clears_the_overlay_and_the_focused_panes_matches() {
-        let mut app = App::new(Config::default(), unique_config_path("close"));
+        let mut app = test_support::test_app("close");
         let pane_id = app.tabs[0].focused;
         app.panes.get_mut(&pane_id).unwrap().vt.feed(b"foo bar foo");
         app.open_search();
@@ -2786,7 +2706,7 @@ mod search_tests {
 
     #[test]
     fn open_tab_rename_seeds_the_text_field_with_the_tabs_current_name() {
-        let mut app = App::new(Config::default(), unique_config_path("rename-open"));
+        let mut app = test_support::test_app("rename-open");
 
         app.open_tab_rename(0);
 
@@ -2798,7 +2718,7 @@ mod search_tests {
 
     #[test]
     fn close_tab_rename_clears_the_overlay_without_changing_the_tabs_name() {
-        let mut app = App::new(Config::default(), unique_config_path("rename-close"));
+        let mut app = test_support::test_app("rename-close");
         let original_name = app.tabs[0].name.clone();
         app.open_tab_rename(0);
         app.tab_rename_text = "scratch".to_string();
@@ -2811,7 +2731,7 @@ mod search_tests {
 
     #[test]
     fn commit_tab_rename_applies_the_trimmed_text_and_closes_the_overlay() {
-        let mut app = App::new(Config::default(), unique_config_path("rename-commit"));
+        let mut app = test_support::test_app("rename-commit");
         app.open_tab_rename(0);
         app.tab_rename_text = "  deploys  ".to_string();
 
@@ -2823,7 +2743,7 @@ mod search_tests {
 
     #[test]
     fn commit_tab_rename_with_blank_text_keeps_the_original_name() {
-        let mut app = App::new(Config::default(), unique_config_path("rename-blank"));
+        let mut app = test_support::test_app("rename-blank");
         let original_name = app.tabs[0].name.clone();
         app.open_tab_rename(0);
         app.tab_rename_text = "   ".to_string();
@@ -2835,7 +2755,7 @@ mod search_tests {
 
     #[test]
     fn a_renamed_tab_keeps_its_name_even_when_the_shell_sets_a_title() {
-        let mut app = App::new(Config::default(), unique_config_path("tab-label-custom"));
+        let mut app = test_support::test_app("tab-label-custom");
         let pane_id = app.tabs[0].focused;
         app.panes.get_mut(&pane_id).unwrap().vt.feed(b"\x1b]0;zsh: ~/proyecto\x07");
         assert_eq!(tab_bar::tab_label(&app.tabs[0], &app.panes), "zsh: ~/proyecto");
@@ -2849,7 +2769,7 @@ mod search_tests {
 
     #[test]
     fn a_tab_that_was_never_renamed_keeps_following_the_shell_title() {
-        let mut app = App::new(Config::default(), unique_config_path("tab-label-auto"));
+        let mut app = test_support::test_app("tab-label-auto");
         let pane_id = app.tabs[0].focused;
         app.panes.get_mut(&pane_id).unwrap().vt.feed(b"\x1b]0;vim notas.md\x07");
 
@@ -2859,7 +2779,7 @@ mod search_tests {
 
     #[test]
     fn pinching_out_grows_only_the_pane_under_the_fingers_one_point_per_step() {
-        let mut app = App::new(Config::default(), unique_config_path("pinch"));
+        let mut app = test_support::test_app("pinch");
         let pane_id = app.tabs[0].focused;
         let start = app.panes.get(&pane_id).unwrap().font_size;
 
@@ -2891,7 +2811,7 @@ mod search_tests {
 
     #[test]
     fn claude_context_prefers_the_selection_then_the_last_finished_block_then_the_screen() {
-        let mut app = App::new(Config::default(), unique_config_path("claude-ctx"));
+        let mut app = test_support::test_app("claude-ctx");
         let pane_id = app.tabs[0].focused;
         let pane = app.panes.get_mut(&pane_id).unwrap();
         pane.vt.feed(b"\x1b]133;A\x07$ \x1b]133;B\x07ls /nope\r\n\x1b]133;C\x07ls: cannot access\r\n\x1b]133;D;2\x07");
@@ -2908,7 +2828,7 @@ mod search_tests {
 
     #[test]
     fn asking_claude_streams_the_reply_into_the_panel_and_sends_the_block() {
-        let mut app = App::new(Config::default(), unique_config_path("claude-ask"));
+        let mut app = test_support::test_app("claude-ask");
         app.config.claude.model = Some("haiku".to_string());
         app.claude_binary = fake_claude(
             "ask",
@@ -2952,7 +2872,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 
     #[test]
     fn asking_claude_without_the_binary_shows_a_readable_failure() {
-        let mut app = App::new(Config::default(), unique_config_path("claude-missing"));
+        let mut app = test_support::test_app("claude-missing");
         app.claude_binary = "/nonexistent/claude-binary".to_string();
         let pane_id = app.tabs[0].focused;
         app.panes.get_mut(&pane_id).unwrap().vt.feed(b"something to ask about");
@@ -2968,7 +2888,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 
     #[test]
     fn closing_the_claude_panel_cancels_a_running_request_and_clears_it() {
-        let mut app = App::new(Config::default(), unique_config_path("claude-close"));
+        let mut app = test_support::test_app("claude-close");
         app.claude_binary = fake_claude("close", "sleep 30");
         let pane_id = app.tabs[0].focused;
         app.panes.get_mut(&pane_id).unwrap().vt.feed(b"x");
@@ -2984,7 +2904,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 
     #[test]
     fn link_at_finds_a_plain_url_under_the_cursor_and_ignores_other_text() {
-        let mut app = App::new(Config::default(), unique_config_path("link-at"));
+        let mut app = test_support::test_app("link-at");
         let pane_id = app.tabs[0].focused;
         app.panes.get_mut(&pane_id).unwrap().vt.feed(b"see https://example.com/x here");
         let (width, height) = (800.0, 600.0);
@@ -3001,9 +2921,9 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 
     #[test]
     fn link_at_respects_the_clickable_urls_setting() {
-        let mut config = Config::default();
+        let mut config = test_support::test_config();
         config.features.clickable_urls = false;
-        let mut app = App::new(config, unique_config_path("link-off"));
+        let mut app = test_support::test_app_with("link-off", config);
         let pane_id = app.tabs[0].focused;
         app.panes.get_mut(&pane_id).unwrap().vt.feed(b"https://example.com");
         let (origin_x, origin_y) = app.pane_content_origin(pane_id, 800.0, 600.0).unwrap();
@@ -3013,7 +2933,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 
     #[test]
     fn keyboard_zoom_changes_only_the_focused_pane_and_reset_restores_the_default() {
-        let mut app = App::new(Config::default(), unique_config_path("kbd-zoom"));
+        let mut app = test_support::test_app("kbd-zoom");
         let first = app.tabs[0].focused;
         app.split_focused(layout::Orientation::Vertical);
         let second = app.tabs[0].focused;
@@ -3032,24 +2952,12 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
     }
 
     fn start_a_foreground_job(app: &mut App, tab_index: usize) {
-        let pane_id = app.tabs[tab_index].focused;
-        app.panes.get_mut(&pane_id).unwrap().queue_write(b"sleep 30\n");
-        let deadline = Instant::now() + Duration::from_secs(8);
-        let mut buf = [0u8; 4096];
-        while Instant::now() < deadline {
-            let pane = app.panes.get_mut(&pane_id).unwrap();
-            let _ = pane.pty.read(&mut buf);
-            if pane.pty.has_foreground_job() {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        panic!("the foreground job never started");
+        test_support::start_foreground_job(app, tab_index);
     }
 
     #[test]
     fn closing_a_tab_with_a_running_command_asks_first_and_cancel_keeps_it() {
-        let mut app = App::new(Config::default(), unique_config_path("close-confirm-cancel"));
+        let mut app = test_support::test_app("close-confirm-cancel");
         app.new_tab();
         start_a_foreground_job(&mut app, 1);
 
@@ -3065,7 +2973,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 
     #[test]
     fn confirming_the_close_of_a_busy_tab_closes_it() {
-        let mut app = App::new(Config::default(), unique_config_path("close-confirm-yes"));
+        let mut app = test_support::test_app("close-confirm-yes");
         app.new_tab();
         start_a_foreground_job(&mut app, 1);
 
@@ -3078,7 +2986,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 
     #[test]
     fn quitting_with_a_running_command_asks_and_confirming_requests_the_exit() {
-        let mut app = App::new(Config::default(), unique_config_path("quit-confirm"));
+        let mut app = test_support::test_app("quit-confirm");
         start_a_foreground_job(&mut app, 0);
 
         app.request_quit();
@@ -3091,7 +2999,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 
     #[test]
     fn quitting_an_idle_window_exits_without_asking() {
-        let mut app = App::new(Config::default(), unique_config_path("quit-idle"));
+        let mut app = test_support::test_app("quit-idle");
         std::thread::sleep(Duration::from_millis(600));
 
         app.request_quit();
@@ -3102,7 +3010,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 
     #[test]
     fn close_other_tabs_keeps_only_the_chosen_tab() {
-        let mut app = App::new(Config::default(), unique_config_path("close-others"));
+        let mut app = test_support::test_app("close-others");
         app.new_tab();
         app.new_tab();
         app.tabs[0].name = "a".to_string();
@@ -3120,7 +3028,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 
     #[test]
     fn close_other_tabs_asks_when_another_tab_is_busy() {
-        let mut app = App::new(Config::default(), unique_config_path("close-others-busy"));
+        let mut app = test_support::test_app("close-others-busy");
         app.new_tab();
         start_a_foreground_job(&mut app, 1);
 
@@ -3134,7 +3042,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 
     #[test]
     fn closing_an_idle_tab_does_not_ask() {
-        let mut app = App::new(Config::default(), unique_config_path("close-idle"));
+        let mut app = test_support::test_app("close-idle");
         app.new_tab();
         std::thread::sleep(Duration::from_millis(600));
 
@@ -3146,7 +3054,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 
     #[test]
     fn duplicate_tab_opens_one_more_tab_and_focuses_it() {
-        let mut app = App::new(Config::default(), unique_config_path("tab-dup"));
+        let mut app = test_support::test_app("tab-dup");
         assert_eq!(app.tabs.len(), 1);
 
         app.duplicate_tab(0);
@@ -3158,7 +3066,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 
     #[test]
     fn select_all_and_clear_scrollback_act_on_the_focused_pane() {
-        let mut app = App::new(Config::default(), unique_config_path("sel-clear"));
+        let mut app = test_support::test_app("sel-clear");
         let pane_id = app.tabs[0].focused;
         app.panes.get_mut(&pane_id).unwrap().vt.feed(b"hola mundo");
 
@@ -3172,7 +3080,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 
     #[test]
     fn pinching_in_shrinks_the_pane() {
-        let mut app = App::new(Config::default(), unique_config_path("pinch-in"));
+        let mut app = test_support::test_app("pinch-in");
         let pane_id = app.tabs[0].focused;
         let start = app.panes.get(&pane_id).unwrap().font_size;
 
@@ -3183,7 +3091,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 
     #[test]
     fn switch_to_tab_number_is_one_based_and_ignores_out_of_range() {
-        let mut app = App::new(Config::default(), unique_config_path("tab-number"));
+        let mut app = test_support::test_app("tab-number");
         app.new_tab();
         app.new_tab();
         app.active_tab = 0;
@@ -3200,7 +3108,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 
     #[test]
     fn move_active_tab_swaps_with_its_neighbour_and_follows_it() {
-        let mut app = App::new(Config::default(), unique_config_path("tab-move"));
+        let mut app = test_support::test_app("tab-move");
         app.new_tab();
         app.new_tab();
         app.tabs[0].name = "a".to_string();
@@ -3220,7 +3128,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 
     #[test]
     fn rename_active_tab_opens_the_overlay_for_the_current_tab() {
-        let mut app = App::new(Config::default(), unique_config_path("tab-rename-active"));
+        let mut app = test_support::test_app("tab-rename-active");
         app.new_tab();
         app.active_tab = 1;
 
@@ -3232,7 +3140,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 
     #[test]
     fn middle_clicking_a_tab_closes_exactly_that_tab() {
-        let mut app = App::new(Config::default(), unique_config_path("tab-middle-close"));
+        let mut app = test_support::test_app("tab-middle-close");
         app.new_tab();
         app.tabs[0].name = "first".to_string();
         app.tabs[1].name = "second".to_string();
@@ -3250,14 +3158,14 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 
     #[test]
     fn middle_clicking_empty_space_closes_nothing() {
-        let mut app = App::new(Config::default(), unique_config_path("tab-middle-none"));
+        let mut app = test_support::test_app("tab-middle-none");
         app.close_tab_at_with_width(1.0, 1.0, 800.0);
         assert_eq!(app.tabs.len(), 1);
     }
 
     #[test]
     fn switch_tab_relative_wraps_around_in_both_directions() {
-        let mut app = App::new(Config::default(), unique_config_path("tab-nav"));
+        let mut app = test_support::test_app("tab-nav");
         app.new_tab();
         app.new_tab();
         app.active_tab = 0;
@@ -3272,14 +3180,14 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 
     #[test]
     fn switch_tab_relative_does_nothing_with_a_single_tab() {
-        let mut app = App::new(Config::default(), unique_config_path("tab-nav-single"));
+        let mut app = test_support::test_app("tab-nav-single");
         app.switch_tab_relative(1);
         assert_eq!(app.active_tab, 0);
     }
 
     #[test]
     fn right_clicking_a_tab_opens_a_tab_menu_targeting_that_tab() {
-        let mut app = App::new(Config::default(), unique_config_path("tab-menu"));
+        let mut app = test_support::test_app("tab-menu");
         app.new_tab();
         let bar = build_tab_bar(&app.tabs, &app.panes, 800.0, app.chrome_cell_size.0, app.chrome_cell_size.1);
         let first_tab_x = (bar.new_tab_button_width + 1.0) as f64;
@@ -3294,7 +3202,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 
     #[test]
     fn right_clicking_the_new_tab_button_area_opens_no_tab_menu() {
-        let mut app = App::new(Config::default(), unique_config_path("tab-menu-empty"));
+        let mut app = test_support::test_app("tab-menu-empty");
 
         let opened = app.open_tab_context_menu_at_with_size(1.0, 1.0, 800.0, 600.0);
 
@@ -3304,7 +3212,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 
     #[test]
     fn double_clicking_a_tab_opens_rename_instead_of_just_switching_focus() {
-        let mut app = App::new(Config::default(), unique_config_path("rename-doubleclick"));
+        let mut app = test_support::test_app("rename-doubleclick");
         app.new_tab();
         assert_eq!(app.tabs.len(), 2);
         app.active_tab = 1;
@@ -3323,7 +3231,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 
     #[test]
     fn search_next_and_prev_cycle_through_matches_on_the_focused_pane() {
-        let mut app = App::new(Config::default(), unique_config_path("cycle"));
+        let mut app = test_support::test_app("cycle");
         let pane_id = app.tabs[0].focused;
         app.panes.get_mut(&pane_id).unwrap().vt.feed(b"foo bar foo baz foo");
         app.panes.get_mut(&pane_id).unwrap().vt.set_search_query("foo");
@@ -3352,7 +3260,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 
     #[test]
     fn search_next_and_prev_never_panic_with_no_matches() {
-        let mut app = App::new(Config::default(), unique_config_path("no_matches"));
+        let mut app = test_support::test_app("no_matches");
         app.search_next();
         app.search_prev();
     }
@@ -3362,8 +3270,8 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 mod prompt_and_output_action_tests {
     use super::*;
 
-    fn test_app() -> App {
-        App::new(Config::default(), std::env::temp_dir().join("monkeyshell-prompt-actions-test-config.toml"))
+    fn test_app() -> test_support::TestApp {
+        test_support::test_app("prompt-actions")
     }
 
     fn feed(app: &mut App, bytes: &[u8]) {

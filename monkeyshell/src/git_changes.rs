@@ -1153,7 +1153,8 @@ mod tests {
     fn a_missing_directory_or_no_directory_never_panics() {
         assert_eq!(load_status(None).unwrap_err(), ChangesError::NoDirectory);
         assert!(ChangesError::NoDirectory.to_string().contains("no known working directory"));
-        let missing = std::env::temp_dir().join("monkeyshell-definitely-missing-dir-xyz");
+        let guard = crate::test_support::TestDir::new("git-missing");
+        let missing = guard.path().join("absent");
         assert!(matches!(load_status(Some(&missing)), Err(ChangesError::NotARepo(_))));
     }
 
@@ -1226,7 +1227,8 @@ mod tests {
         }
         let plain = unique_dir("pane-norepo");
         assert_eq!(read_pane_branch(&plain), None);
-        assert_eq!(read_pane_branch(&std::env::temp_dir().join("monkeyshell-missing-branch-dir")), None);
+        let guard = crate::test_support::TestDir::new("branch-missing");
+        assert_eq!(read_pane_branch(&guard.path().join("absent")), None);
         let broken = init_repo("pane-broken");
         std::fs::write(broken.join(".git/HEAD"), b"garbage").unwrap();
         assert_eq!(read_pane_branch(&broken), None);

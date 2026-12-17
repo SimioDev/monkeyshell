@@ -685,11 +685,10 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use monkeyshell_config::Config;
     use std::sync::mpsc;
 
-    fn test_app(enabled: bool) -> App {
-        let mut app = App::new(Config::default(), std::env::temp_dir().join("monkeyshell-ui-control-test.toml"));
+    fn test_app(enabled: bool) -> crate::test_support::TestApp {
+        let mut app = crate::test_support::test_app("ui-control");
         app.ui_control_enabled = enabled;
         app
     }

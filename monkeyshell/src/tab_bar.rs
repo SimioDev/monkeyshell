@@ -260,10 +260,8 @@ mod tab_bar_tests {
         assert_eq!(tab_bar_close_button_hit_test(&bar, cell_width, 5.0, 100.0), None);
     }
 
-    fn app_with_two_tabs(tag: &str) -> crate::App {
-        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let path = std::env::temp_dir().join(format!("monkeyshell-tabbar-{tag}-{nanos}/monkeyshell.toml"));
-        let mut app = crate::App::new(monkeyshell_config::Config::default(), path);
+    fn app_with_two_tabs(tag: &str) -> crate::test_support::TestApp {
+        let mut app = crate::test_support::test_app(tag);
         app.new_tab();
         app
     }

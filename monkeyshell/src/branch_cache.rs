@@ -116,12 +116,11 @@ mod tests {
     }
 
     fn settle(cache: &mut BranchCache, now: Instant) -> bool {
-        let deadline = Instant::now() + Duration::from_secs(5);
         let mut changed = false;
-        while cache.in_flight > 0 && Instant::now() < deadline {
+        crate::test_support::wait_until(crate::test_support::test_timeout(), || {
             changed |= cache.poll(now);
-            std::thread::sleep(Duration::from_millis(2));
-        }
+            cache.in_flight == 0
+        });
         changed
     }
 

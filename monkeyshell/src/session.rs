@@ -54,7 +54,18 @@ impl Pane {
     }
 
     pub fn spawn_in(rows: u16, cols: u16, config: &Config, cwd: Option<&Path>) -> io::Result<Pane> {
-        let (pty, notice) = spawn_pty(rows, cols, &config.terminal, cwd)?;
+        let env_shell = std::env::var("SHELL").ok();
+        Pane::spawn_in_with_env_shell(rows, cols, config, cwd, env_shell.as_deref())
+    }
+
+    fn spawn_in_with_env_shell(
+        rows: u16,
+        cols: u16,
+        config: &Config,
+        cwd: Option<&Path>,
+        env_shell: Option<&str>,
+    ) -> io::Result<Pane> {
+        let (pty, notice) = spawn_pty(rows, cols, &config.terminal, cwd, env_shell)?;
         let mut vt = Vt::new(rows, cols, config.colors.foreground, config.colors.background);
         vt.set_scrollback_lines(config.terminal.scrollback_lines as usize);
         vt.set_word_chars(&config.terminal.word_chars);
@@ -126,7 +137,7 @@ impl Pane {
             }
             ExitDecision::Restart => {
                 let cwd = self.vt.cwd().map(PathBuf::from).or_else(|| configured_working_directory(&config.terminal));
-                match spawn_pty(self.rows, self.cols, &config.terminal, cwd.as_deref()) {
+                match spawn_pty(self.rows, self.cols, &config.terminal, cwd.as_deref(), std::env::var("SHELL").ok().as_deref()) {
                     Ok((pty, notice)) => {
                         self.vt.feed(TERMINAL_STATE_RESET.as_bytes());
                         self.vt.feed(restart_message(code).as_bytes());
@@ -205,13 +216,13 @@ fn spawn_pty(
     cols: u16,
     terminal: &TerminalSettings,
     cwd: Option<&Path>,
+    env_shell: Option<&str>,
 ) -> io::Result<(Pty, Option<String>)> {
-    let env_shell = std::env::var("SHELL").ok();
-    let spec = launch_spec(terminal, env_shell.as_deref(), cwd);
+    let spec = launch_spec(terminal, env_shell, cwd);
     match Pty::spawn_spec(rows, cols, &spec) {
         Ok(pty) => Ok((pty, None)),
         Err(err) => {
-            let fallback_shell = resolve_shell("", env_shell.as_deref());
+            let fallback_shell = resolve_shell("", env_shell);
             let fallback = shell_spec(&fallback_shell, false, "").with_cwd(cwd.map(Path::to_path_buf));
             let pty = Pty::spawn_spec(rows, cols, &fallback)?;
             let notice = format!(
@@ -248,9 +259,16 @@ impl Tab {
 mod tests {
     use super::*;
 
+    fn read_pane_until(pane: &mut Pane, needle: &str) -> bool {
+        crate::test_support::wait_until(crate::test_support::test_timeout(), || {
+            pane.drain_output();
+            pane.vt.recent_text(None).contains(needle)
+        })
+    }
+
     #[test]
     fn spawn_creates_a_pane_with_a_live_pty_and_matching_grid_size() {
-        let config = Config::default();
+        let config = crate::test_support::test_config();
         let mut pane = Pane::spawn(24, 80, &config).expect("spawning a real shell should succeed");
         assert_eq!(pane.rows, 24);
         assert_eq!(pane.cols, 80);
@@ -267,7 +285,7 @@ mod tests {
 
     #[test]
     fn queue_write_writes_immediately_when_the_pty_is_not_backed_up() {
-        let config = Config::default();
+        let config = crate::test_support::test_config();
         let mut pane = Pane::spawn(24, 80, &config).expect("spawning a real shell should succeed");
 
         pane.queue_write(b"echo monkeyshell_queue_write_test\n");
@@ -277,7 +295,7 @@ mod tests {
 
     #[test]
     fn queue_write_keeps_the_remainder_queued_under_real_backpressure_and_drains_once_read() {
-        let config = Config::default();
+        let config = crate::test_support::test_config();
         let mut pane = Pane::spawn(24, 80, &config).expect("spawning a real shell should succeed");
 
         let chunk = vec![b'a'; 1024 * 1024];
@@ -290,12 +308,12 @@ mod tests {
             "expected the real pty's buffer to back up and queue a remainder within the deadline"
         );
 
-        let drain_deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
         let mut buf = [0u8; 65536];
-        while !pane.pending_write.is_empty() && std::time::Instant::now() < drain_deadline {
+        crate::test_support::wait_until(crate::test_support::test_timeout(), || {
             let _ = pane.pty.read(&mut buf);
             pane.flush_pending_write();
-        }
+            pane.pending_write.is_empty()
+        });
         assert!(
             pane.pending_write.is_empty(),
             "expected the queued remainder to fully drain once the real pty keeps getting read, \
@@ -304,17 +322,15 @@ mod tests {
     }
 
     fn pane_whose_shell_dies_in_the_alternate_screen(exit_action: monkeyshell_config::ExitAction) -> (Pane, Config) {
-        let mut config = Config::default();
+        let mut config = crate::test_support::test_config();
         config.terminal.shell = "/bin/sh".to_string();
         config.terminal.command = "printf '\\033[?1049h\\033[?1000h\\033[?1006h\\033[?25l'; exit 3".to_string();
         config.terminal.exit_action = exit_action;
         let mut pane = Pane::spawn_in(24, 80, &config, None).expect("spawning /bin/sh should succeed");
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
-        while pane.pty.try_wait().is_none() && std::time::Instant::now() < deadline {
+        crate::test_support::wait_until(crate::test_support::test_timeout(), || {
             pane.drain_output();
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
-        pane.drain_output();
+            pane.vt.alt_screen_active() && pane.vt.mouse_reporting_active() && pane.pty.try_wait().is_some()
+        });
         assert!(pane.vt.alt_screen_active() && pane.vt.mouse_reporting_active());
         (pane, config)
     }
@@ -341,7 +357,7 @@ mod tests {
 
     #[test]
     fn spawn_in_starts_the_pane_in_the_requested_directory() {
-        let config = Config::default();
+        let config = crate::test_support::test_config();
         let dir = std::env::temp_dir();
         let canonical = std::fs::canonicalize(&dir).unwrap_or_else(|_| dir.clone());
         let marker = format!("monkeyshell-pane-cwd-{}", canonical.display());
@@ -349,19 +365,7 @@ mod tests {
             .expect("spawning a real shell should succeed");
 
         pane.pty.write(b"echo monkeyshell-pane-cwd-$(pwd)\n").expect("pty should accept input");
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
-        let mut out = Vec::new();
-        let mut buf = [0u8; 4096];
-        while std::time::Instant::now() < deadline && !String::from_utf8_lossy(&out).contains(&marker)
-        {
-            if let Ok(n) = pane.pty.read(&mut buf) {
-                out.extend_from_slice(&buf[..n]);
-            }
-        }
-        assert!(
-            String::from_utf8_lossy(&out).contains(&marker),
-            "expected pane cwd to be {canonical:?}"
-        );
+        assert!(read_pane_until(&mut pane, &marker), "expected pane cwd to be {canonical:?}");
     }
 
     #[test]
@@ -392,21 +396,14 @@ mod tests {
 
     #[test]
     fn a_missing_configured_shell_falls_back_and_shows_a_message_in_the_pane() {
-        let mut config = Config::default();
+        let mut config = crate::test_support::test_config();
         config.terminal.shell = "/definitely/not/a/shell".into();
-        let mut pane = Pane::spawn(24, 80, &config).expect("the fallback shell must start");
+        let mut pane = Pane::spawn_in_with_env_shell(24, 80, &config, None, Some("/bin/sh"))
+            .expect("the fallback shell must start");
         let text: String = (0..80).map(|c| pane.vt.cell(0, c).c).collect();
         assert!(text.contains("could not start"), "{text}");
         pane.pty.write(b"echo fallback-pane-$((1+1))\n").unwrap();
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
-        let mut out = Vec::new();
-        let mut buf = [0u8; 4096];
-        while std::time::Instant::now() < deadline && !String::from_utf8_lossy(&out).contains("fallback-pane-2") {
-            if let Ok(n) = pane.pty.read(&mut buf) {
-                out.extend_from_slice(&buf[..n]);
-            }
-        }
-        assert!(String::from_utf8_lossy(&out).contains("fallback-pane-2"));
+        assert!(read_pane_until(&mut pane, "fallback-pane-2"));
     }
 
     #[test]
@@ -415,7 +412,7 @@ mod tests {
         let script = std::env::temp_dir().join(format!("monkeyshell-session-broken-shebang-{}", std::process::id()));
         std::fs::write(&script, "#!/nonexistent/interpreter\n").unwrap();
         std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let mut config = Config::default();
+        let mut config = crate::test_support::test_config();
         config.terminal.shell = script.to_string_lossy().into_owned();
         let pane = Pane::spawn(24, 80, &config);
         let _ = std::fs::remove_file(&script);
@@ -426,20 +423,22 @@ mod tests {
 
     #[test]
     fn a_configured_command_runs_in_the_pane_and_the_shell_exits() {
-        let mut config = Config::default();
+        let mut config = crate::test_support::test_config();
         config.terminal.shell = "/bin/sh".into();
         config.terminal.command = "echo pane-cmd-$((5+5)); exit 7".into();
         let mut pane = Pane::spawn(24, 80, &config).unwrap();
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
         let mut out = Vec::new();
         let mut buf = [0u8; 4096];
         let mut status = None;
-        while std::time::Instant::now() < deadline && status.is_none() {
+        crate::test_support::wait_until(crate::test_support::test_timeout(), || {
             if let Ok(n) = pane.pty.read(&mut buf) {
                 out.extend_from_slice(&buf[..n]);
             }
-            status = pane.pty.try_wait();
-        }
+            if status.is_none() {
+                status = pane.pty.try_wait();
+            }
+            status.is_some() && String::from_utf8_lossy(&out).contains("pane-cmd-10")
+        });
         assert!(String::from_utf8_lossy(&out).contains("pane-cmd-10"));
         assert_eq!(status.and_then(|s| s.code()), Some(7));
     }
@@ -458,7 +457,7 @@ mod tests {
 
     #[test]
     fn close_action_tells_the_caller_to_close_the_pane() {
-        let config = Config::default();
+        let config = crate::test_support::test_config();
         let mut pane = exited_pane(&config);
         assert_eq!(pane.handle_exit(0, &config), PaneExit::Close);
         assert!(!pane.is_held());
@@ -466,7 +465,7 @@ mod tests {
 
     #[test]
     fn hold_keeps_the_pane_and_shows_the_exit_code_message() {
-        let mut config = Config::default();
+        let mut config = crate::test_support::test_config();
         config.terminal.exit_action = monkeyshell_config::ExitAction::Hold;
         let mut pane = exited_pane(&config);
         assert_eq!(pane.handle_exit(42, &config), PaneExit::Held);
@@ -477,7 +476,7 @@ mod tests {
 
     #[test]
     fn restart_relaunches_the_shell_in_the_same_pane() {
-        let mut config = Config::default();
+        let mut config = crate::test_support::test_config();
         config.terminal.exit_action = monkeyshell_config::ExitAction::Restart;
         config.terminal.shell = "/bin/sh".into();
         let mut pane = exited_pane(&config);
@@ -485,20 +484,12 @@ mod tests {
         assert!(!pane.is_held());
         assert!(screen_text(&pane).contains("code 1, restarting"));
         pane.pty.write(b"echo restarted-$((3+4))\n").unwrap();
-        let deadline = Instant::now() + std::time::Duration::from_secs(8);
-        let mut out = Vec::new();
-        let mut buf = [0u8; 4096];
-        while Instant::now() < deadline && !String::from_utf8_lossy(&out).contains("restarted-7") {
-            if let Ok(n) = pane.pty.read(&mut buf) {
-                out.extend_from_slice(&buf[..n]);
-            }
-        }
-        assert!(String::from_utf8_lossy(&out).contains("restarted-7"));
+        assert!(read_pane_until(&mut pane, "restarted-7"));
     }
 
     #[test]
     fn restart_gives_up_and_holds_after_three_fast_exits() {
-        let mut config = Config::default();
+        let mut config = crate::test_support::test_config();
         config.terminal.exit_action = monkeyshell_config::ExitAction::Restart;
         config.terminal.shell = "/bin/sh".into();
         let mut pane = exited_pane(&config);
@@ -511,7 +502,7 @@ mod tests {
 
     #[test]
     fn restart_with_an_unusable_shell_degrades_to_hold_or_fallback_never_panics() {
-        let mut config = Config::default();
+        let mut config = crate::test_support::test_config();
         config.terminal.exit_action = monkeyshell_config::ExitAction::Restart;
         let mut pane = exited_pane(&config);
         config.terminal.shell = "/no/such/shell".into();
@@ -520,7 +511,7 @@ mod tests {
     }
 
     fn double_click_word(word_chars: &str, text: &str, col: u16) -> Option<String> {
-        let mut config = Config::default();
+        let mut config = crate::test_support::test_config();
         config.terminal.shell = "/bin/sh".into();
         config.terminal.word_chars = word_chars.into();
         let mut pane = Pane::spawn(24, 80, &config).unwrap();
