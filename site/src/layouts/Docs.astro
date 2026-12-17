@@ -1,0 +1,121 @@
+---
+import Base from './Base.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import { useT, useDocs, localePath, type Lang } from '../i18n';
+import { GUIDES, type Guide } from '../lib/docs';
+import { latestRelease } from '../lib/changelog';
+import '../styles/docs.css';
+
+interface Props {
+  lang: Lang;
+  slug: Guide | 'index';
+  title: string;
+  metaTitle: string;
+  description: string;
+  lede: string;
+  headings?: { id: string; text: string }[];
+  eyebrow?: string;
+}
+const { lang, slug, title, metaTitle, description, lede, headings = [], eyebrow } = Astro.props;
+const { t } = useT(lang);
+const d = useDocs(lang);
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const site = 'https://simiodev.github.io';
+const home = localePath(lang, base);
+const docsHome = `${home}docs/`;
+const path = slug === 'index' ? 'docs/' : `docs/${slug}/`;
+const url = `${site}${home}${path}`;
+const latest = latestRelease();
+const idx = slug === 'index' ? -1 : GUIDES.indexOf(slug);
+const prev = idx > 0 ? GUIDES[idx - 1] : null;
+const next = idx >= 0 && idx < GUIDES.length - 1 ? GUIDES[idx + 1] : null;
+const guideTitle = (g: Guide) => d.t(`guides.${g}.short`);
+const ogAlt = t('meta.ogAlt');
+const crumbs = [
+  { name: d.t('ui.home'), url: `${site}${home}` },
+  { name: d.t('ui.docs'), url: `${site}${docsHome}` },
+  ...(slug === 'index' ? [] : [{ name: guideTitle(slug), url }]),
+];
+const jsonld = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'TechArticle',
+    headline: title,
+    description,
+    inLanguage: lang,
+    url,
+    mainEntityOfPage: url,
+    image: `${site}${base}/assets/og${lang === 'es' ? '-es' : ''}.png`,
+    author: { '@type': 'Person', name: 'Nestor F. Cabrera', url: 'https://github.com/SimioDev' },
+    isPartOf: { '@type': 'WebSite', name: 'MonkeyShell', url: `${site}${home}` },
+    about: { '@type': 'SoftwareApplication', name: 'MonkeyShell', url: `${site}${home}` },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: c.url })),
+  },
+];
+---
+<Base lang={lang} title={metaTitle} description={description} ogTitle={metaTitle} ogAlt={ogAlt} path={path} ogType="article" jsonld={jsonld}>
+  <SiteHeader lang={lang} path={path} current="docs" />
+  <main id="main" class="docs-main">
+    <div class="wrap docs-grid">
+      <aside class="docs-side" aria-label={d.t('ui.sidebar')}>
+        <p class="side-t">{d.t('ui.guidesTitle')}</p>
+        <nav>
+          <ul>
+            <li><a href={docsHome} aria-current={slug === 'index' ? 'page' : undefined}>{d.t('ui.docs')}</a></li>
+            {GUIDES.map((g) => <li><a href={`${docsHome}${g}/`} aria-current={slug === g ? 'page' : undefined}>{guideTitle(g)}</a></li>)}
+            <li><a href={`${home}changelog/`}>{d.t('ui.changelog')}</a></li>
+          </ul>
+        </nav>
+      </aside>
+      <article class="docs-article">
+        <nav class="crumbs" aria-label={d.t('ui.breadcrumbs')}>
+          <ol>
+            {crumbs.map((c, i) => (
+              <li>{i < crumbs.length - 1 ? <a href={c.url.replace(site, '')}>{c.name}</a> : <span aria-current="page">{c.name}</span>}</li>
+            ))}
+          </ol>
+        </nav>
+        <header class="docs-head">
+          <p class="eyebrow"><span class="live" aria-hidden="true"></span>{eyebrow ?? d.t('ui.docs')}</p>
+          <h1>{title}</h1>
+          <p class="docs-lede">{lede}</p>
+          {slug !== 'index' && <p class="legend" set:html={d.t('ui.nextNote', { tag: `<span class="nr">${d.t('ui.nextRelease')}</span>` })} />}
+        </header>
+        {headings.length > 0 && (
+          <details class="toc-m">
+            <summary>{d.t('ui.onThisPage')}</summary>
+            <ol>{headings.map((h) => <li><a href={`#${h.id}`}>{h.text}</a></li>)}</ol>
+          </details>
+        )}
+        <div class="docs-body">
+          <slot />
+        </div>
+        {slug !== 'index' && (
+          <>
+            <p class="fine docs-ver">{d.t('ui.updated', { v: latest.tag! })}</p>
+            <nav class="pager" aria-label={d.t('ui.pager')}>
+              {prev ? <a class="pg pg-p" href={`${docsHome}${prev}/`} rel="prev"><small>{d.t('ui.prev')}</small><span>{guideTitle(prev)}</span></a> : <a class="pg pg-p" href={docsHome}><small>{d.t('ui.prev')}</small><span>{d.t('ui.docs')}</span></a>}
+              {next ? <a class="pg pg-n" href={`${docsHome}${next}/`} rel="next"><small>{d.t('ui.next')}</small><span>{guideTitle(next)}</span></a> : <a class="pg pg-n" href={`${home}changelog/`}><small>{d.t('ui.next')}</small><span>{d.t('ui.changelog')}</span></a>}
+            </nav>
+          </>
+        )}
+      </article>
+      {headings.length > 0 && (
+        <aside class="docs-toc" aria-label={d.t('ui.onThisPage')}>
+          <p class="side-t">{d.t('ui.onThisPage')}</p>
+          <ol>{headings.map((h) => <li><a href={`#${h.id}`} data-toc={h.id}>{h.text}</a></li>)}</ol>
+        </aside>
+      )}
+    </div>
+  </main>
+  <SiteFooter lang={lang} />
+  <span class="vh" role="status" aria-live="polite" id="copy-status" data-msg={d.t('ui.announce')} data-link={d.t('ui.linkCopied')}></span>
+  <script>
+    import '../scripts/docs';
+  </script>
+</Base>

@@ -1,0 +1,7 @@
+---
+import GuidePage from '../../components/GuidePage.astro';
+import { GUIDES } from '../../lib/docs';
+export const getStaticPaths = () => GUIDES.map((guide) => ({ params: { guide } }));
+const { guide } = Astro.params;
+---
+<GuidePage lang="en" guide={guide as any} />

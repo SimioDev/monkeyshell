@@ -1,0 +1,151 @@
+---
+import { Code } from 'astro:components';
+import { useDocs, localePath, type Lang } from '../i18n';
+import { CONFIG, BINDABLE, FIXED, CODE, type KeyRow } from '../lib/docs';
+
+interface Block { t: string; [k: string]: any }
+interface Section { id: string; h: string; next?: boolean; blocks: Block[] }
+const { lang, sections } = Astro.props as { lang: Lang; sections: Section[] };
+const d = useDocs(lang);
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const home = localePath(lang, base);
+const repo = 'https://github.com/SimioDev/monkeyshell';
+const tag = `<span class="nr">${d.t('ui.nextRelease')}</span>`;
+const fill = (s: string) => s.replaceAll('{docs}', `${home}docs/`).replaceAll('{repo}', repo).replaceAll('{next}', tag);
+const copyLabel = d.t('ui.copyLink');
+const keyLabels = d.pick<Record<string, string>>('keys.labels');
+const keyHow = d.pick<Record<string, string>>('keys.how');
+const kui = d.pick<Record<string, string>>('keys.ui');
+const cui = d.pick<Record<string, string>>('cfg.ui');
+
+const typeLabel = (t: string) => ({ hex: cui.hex, 'list of 16 hex': cui.listHex, 'string or list': cui.strOrList } as Record<string, string>)[t] ?? t;
+const defLabel = (v: string) => ({ unset: cui.unset, 'built-in palette': cui.builtin } as Record<string, string>)[v] ?? v;
+
+const keyRows: (KeyRow & { fixed: boolean })[] = [...BINDABLE.map((r) => ({ ...r, fixed: false })), ...FIXED.map((r) => ({ ...r, fixed: true }))];
+const joiner = (id: string) => (id === 'tab_n' ? kui.to : kui.or);
+const searchText = (r: KeyRow & { fixed: boolean }) =>
+  [keyLabels[r.id], r.configKey ?? '', ...r.combos.map((c) => c.join(' ')), r.fixed ? kui.fixed : ''].join(' ').toLowerCase();
+---
+{sections.map((s) => (
+  <section class="doc-sec" id={s.id} aria-labelledby={`h-${s.id}`}>
+    <h2 id={`h-${s.id}`} data-spy>
+      <span>{s.h}</span>
+      {s.next && <span class="nr" title={d.t('ui.nextReleaseTip')}>{d.t('ui.nextRelease')}</span>}
+      <a class="hash" href={`#${s.id}`} data-hash aria-label={`${copyLabel}: ${s.h}`}><span aria-hidden="true">#</span></a>
+    </h2>
+    {s.blocks.map((b) => {
+      if (b.t === 'p') return <p set:html={fill(b.html)} />;
+      if (b.t === 'h3') return (
+        <h3 id={b.id}><span>{b.text}</span><a class="hash" href={`#${b.id}`} data-hash aria-label={`${copyLabel}: ${b.text}`}><span aria-hidden="true">#</span></a></h3>
+      );
+      if (b.t === 'ul') return <ul class="doc-list">{b.items.map((i: string) => <li set:html={fill(i)} />)}</ul>;
+      if (b.t === 'ol') return <ol class="doc-list">{b.items.map((i: string) => <li set:html={fill(i)} />)}</ol>;
+      if (b.t === 'note') return <aside class={`note note-${b.kind}`} set:html={fill(b.html)} />;
+      if (b.t === 'dl') return (
+        <dl class="doc-dl">
+          {b.items.map((i: { dt: string; dd: string }) => <div><dt>{i.dt}</dt><dd set:html={fill(i.dd)} /></div>)}
+        </dl>
+      );
+      if (b.t === 'code') {
+        const c = CODE[b.id];
+        if (!c) throw new Error(`docs: unknown code block "${b.id}"`);
+        return (
+          <figure class="dcode">
+            <figcaption>
+              <span>{c.title}</span>
+              <button class="copy" type="button" data-copy data-label={d.t('ui.copy')} data-done={d.t('ui.copied')} aria-label={`${d.t('ui.copyCode')}: ${c.title}`}>{d.t('ui.copy')}</button>
+            </figcaption>
+            <Code code={c.code.replace(/\n$/, '')} lang={c.lang === 'text' ? 'plaintext' : (c.lang as any)} theme="css-variables" />
+          </figure>
+        );
+      }
+      if (b.t === 'table') return (
+        <div class="dtable-wrap">
+          <table class="dtable dtable-simple">
+            <thead><tr>{b.head.map((h: string) => <th scope="col">{h}</th>)}</tr></thead>
+            <tbody>
+              {b.rows.map((r: string[]) => (
+                <tr>{r.map((c, i) => <td data-l={b.head[i]}>{i === 0 || (i === r.length - 1 && /^[a-z]+_[a-z_]+$/.test(c)) ? <code>{c}</code> : c}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+      if (b.t === 'cfg') {
+        const sec = CONFIG.find((x) => x.id === b.section)!;
+        const texts = d.pick<Record<string, { range: string; d: string }>>(`cfg.${sec.id}`);
+        return (
+          <div class="dtable-wrap">
+            <table class="dtable dtable-cfg">
+              <caption class="vh">{d.t('cfg.ui.table', { section: sec.head })}</caption>
+              <thead>
+                <tr><th scope="col">{cui.key}</th><th scope="col">{cui.default}</th><th scope="col">{cui.range}</th><th scope="col">{cui.description}</th></tr>
+              </thead>
+              <tbody>
+                {sec.rows.map((r) => {
+                  const tx = texts[r.k];
+                  if (!tx) throw new Error(`docs: missing cfg text for ${sec.id}.${r.k} (${lang})`);
+                  return (
+                    <tr id={r.k}>
+                      <td data-l={cui.key}>
+                        <span class="kname"><code>{r.k}</code><a class="hash" href={`#${r.k}`} data-hash aria-label={`${copyLabel}: ${r.k}`}><span aria-hidden="true">#</span></a></span>
+                        <span class="ktype">{typeLabel(r.type)}</span>
+                        {r.next && <span class="nr" title={d.t('ui.nextReleaseTip')}>{d.t('ui.nextRelease')}</span>}
+                      </td>
+                      <td data-l={cui.default}><code class="def">{defLabel(r.def)}</code></td>
+                      <td data-l={cui.range}>{tx.range}</td>
+                      <td data-l={cui.description}>{tx.d}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        );
+      }
+      if (b.t === 'keymap') return (
+        <div class="keymap" data-keymap>
+          <label class="kfilter" hidden>
+            <span class="vh">{kui.filterLabel}</span>
+            <input type="search" data-filter placeholder={kui.placeholder} autocomplete="off" spellcheck="false" />
+          </label>
+          <p class="kcount" role="status" aria-live="polite" data-count data-all={kui.count} data-of={kui.countOf} data-total={String(keyRows.length)}>{kui.count.replace('{n}', String(keyRows.length))}</p>
+          <div class="dtable-wrap">
+            <table class="dtable dtable-keys">
+              <caption class="vh">{kui.tableLabel}</caption>
+              <thead><tr><th scope="col">{kui.action}</th><th scope="col">{kui.shortcut}</th><th scope="col">{kui.change}</th></tr></thead>
+              <tbody>
+                {keyRows.map((r) => (
+                  <tr data-q={searchText(r)} id={r.configKey ? `key-${r.configKey}` : `key-${r.id}`}>
+                    <td data-l={kui.action}>
+                      <span>{keyLabels[r.id]}</span>
+                      {r.next && <span class="nr" title={d.t('ui.nextReleaseTip')}>{d.t('ui.nextRelease')}</span>}
+                      {['prev_prompt', 'next_prompt', 'copy_last_output', 'select_last_output'].includes(r.id) && <small class="knote">{d.t('keys.notes.needsOsc')}</small>}
+                    </td>
+                    <td data-l={kui.shortcut}>
+                      <span class="combos">
+                        {r.combos.map((c, i) => (
+                          <>
+                            {i > 0 && <span class="grp">{joiner(r.id)}</span>}
+                            <span class="combo">{c.map((k) => <kbd>{k}</kbd>)}</span>
+                          </>
+                        ))}
+                      </span>
+                    </td>
+                    <td data-l={kui.change}>
+                      {r.fixed
+                        ? <><span class="badge">{kui.fixed}</span>{keyHow[r.id] && <span class="how">{keyHow[r.id]}</span>}</>
+                        : <span class="how" set:html={kui.rebind.replace('{key}', `<code>${r.configKey}</code>`)} />}
+                    </td>
+                  </tr>
+                ))}
+                <tr data-empty hidden><td colspan="3" data-tpl={kui.none}></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      );
+      throw new Error(`docs: unknown block type "${b.t}"`);
+    })}
+  </section>
+))}

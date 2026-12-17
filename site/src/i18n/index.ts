@@ -36,3 +36,27 @@ export function localePath(lang: Lang, base: string) {
 
 export const htmlLang: Record<Lang, string> = { en: 'en', es: 'es' };
 export const ogLocale: Record<Lang, string> = { en: 'en_US', es: 'es_ES' };
+
+import docsEn from './docs/en.json';
+import docsEs from './docs/es.json';
+
+const docsDicts: Record<Lang, unknown> = { en: docsEn, es: docsEs };
+
+export function useDocs(lang: Lang) {
+  const dict = docsDicts[lang] as Record<string, any>;
+  const pick = <T = any>(path: string): T => {
+    let cur: any = dict;
+    for (const part of path.split('.')) {
+      if (cur == null || typeof cur !== 'object' || !(part in cur)) {
+        throw new Error(`i18n(docs): missing key "${path}" for locale "${lang}"`);
+      }
+      cur = cur[part];
+    }
+    return cur as T;
+  };
+  const t = (path: string, vars: Record<string, string> = {}) => {
+    const v = pick<string>(path);
+    return Object.entries(vars).reduce((s, [k, x]) => s.replaceAll(`{${k}}`, x), v);
+  };
+  return { t, pick };
+}

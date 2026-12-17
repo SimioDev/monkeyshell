@@ -1,0 +1,63 @@
+---
+import LangSwitch from './LangSwitch.astro';
+import { useT, useDocs, localePath, type Lang } from '../i18n';
+
+const { lang, path = '', current = '' } = Astro.props as { lang: Lang; path?: string; current?: 'docs' | 'changelog' | '' };
+const { t } = useT(lang);
+const d = useDocs(lang);
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const home = localePath(lang, base);
+const repo = 'https://github.com/SimioDev/monkeyshell';
+---
+<a class="skip" href="#main">{t('a11y.skip')}</a>
+<header class="top" id="top">
+  <div class="top-in">
+    <a class="brand" href={home} aria-label={t('a11y.home')}>
+      <img src={`${base}/assets/logo-96.png`} width="32" height="32" alt="" />
+      <span>monkeyshell</span>
+    </a>
+    <nav class="nav" id="nav-menu" aria-label={d.t('ui.navLabel')}>
+      <a href={`${home}docs/`} aria-current={current === 'docs' ? 'page' : undefined}>{d.t('ui.docs')}</a>
+      <a href={`${home}changelog/`} aria-current={current === 'changelog' ? 'page' : undefined}>{d.t('ui.changelog')}</a>
+      <a href={home}>{d.t('ui.home')}</a>
+      <a class="nav-cta" href={repo}>{t('nav.github')}</a>
+      <a class="nav-cta" href={`${home}#install`}>{t('nav.install')}</a>
+    </nav>
+    <div class="top-cta">
+      <LangSwitch lang={lang} label={t('a11y.language')} path={path} />
+      <a class="btn btn-ghost btn-sm cta-d" href={repo}>{t('nav.github')}</a>
+      <a class="btn btn-solid btn-sm cta-d" href={`${home}#install`}>{t('nav.install')}</a>
+      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav-menu" data-open={t('a11y.menuOpen')} data-close={t('a11y.menuClose')} aria-label={t('a11y.menuOpen')}>
+        <span aria-hidden="true"></span>
+      </button>
+    </div>
+  </div>
+</header>
+<script>
+  const btn = document.querySelector<HTMLButtonElement>('.menu-btn');
+  const nav = document.getElementById('nav-menu');
+  const setMenu = (open: boolean) => {
+    if (!btn || !nav) return;
+    btn.setAttribute('aria-expanded', String(open));
+    btn.setAttribute('aria-label', (open ? btn.dataset.close : btn.dataset.open) ?? '');
+    document.documentElement.classList.toggle('menu-open', open);
+  };
+  btn?.addEventListener('click', () => setMenu(btn.getAttribute('aria-expanded') !== 'true'));
+  nav?.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('a')) setMenu(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && btn?.getAttribute('aria-expanded') === 'true') {
+      setMenu(false);
+      btn.focus();
+    }
+  });
+  window.matchMedia('(min-width: 62rem)').addEventListener('change', (e) => e.matches && setMenu(false));
+  const syncHash = () => {
+    document.querySelectorAll<HTMLAnchorElement>('[data-lang-link]').forEach((a) => {
+      a.hash = location.hash;
+    });
+  };
+  syncHash();
+  window.addEventListener('hashchange', syncHash);
+</script>

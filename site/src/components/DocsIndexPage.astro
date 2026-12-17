@@ -1,0 +1,29 @@
+---
+import Docs from '../layouts/Docs.astro';
+import { useDocs, localePath, type Lang } from '../i18n';
+import { GUIDES } from '../lib/docs';
+
+const { lang } = Astro.props as { lang: Lang };
+const d = useDocs(lang);
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const home = localePath(lang, base);
+---
+<Docs lang={lang} slug="index" title={d.t('index.h1')} metaTitle={d.t('index.title')} description={d.t('index.description')} lede={d.t('index.lede')} eyebrow={d.t('index.eyebrow')}>
+  <p class="fine">{d.t('index.versionLine')}</p>
+  <div class="dcards">
+    {GUIDES.map((g, i) => (
+      <a class="dcard" href={`${home}docs/${g}/`}>
+        <small>{String(i + 1).padStart(2, '0')}</small>
+        <h2>{d.t(`guides.${g}.title`)}</h2>
+        <p>{d.t(`guides.${g}.card`)}</p>
+        <span class="go">{d.t('index.open')}</span>
+      </a>
+    ))}
+    <a class="dcard dcard-wide" href={`${home}changelog/`}>
+      <small>{String(GUIDES.length + 1).padStart(2, '0')}</small>
+      <h2>{d.t('ui.changelog')}</h2>
+      <p>{d.t('index.changelogCard')}</p>
+      <span class="go">{d.t('index.open')}</span>
+    </a>
+  </div>
+</Docs>

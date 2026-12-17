@@ -1,0 +1,52 @@
+---
+import { useDocs, localePath, type Lang } from '../i18n';
+import { CATEGORIES, formatDate, releaseLinks, type Release } from '../lib/changelog';
+
+const { lang, release, latest, heading = 'h2', detail = false } = Astro.props as { lang: Lang; release: Release; latest: boolean; heading?: 'h1' | 'h2'; detail?: boolean };
+const d = useDocs(lang);
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const home = localePath(lang, base);
+const cats = d.pick<Record<string, string>>('changelog.categories');
+const ui = d.pick<Record<string, string>>('changelog.ui');
+const summaries = d.pick<Record<string, string>>('changelog.summaries');
+const links = releaseLinks(release);
+const label = release.tag ?? ui.unreleasedHeading;
+const summary = summaries[release.version ?? 'unreleased'];
+const groups = CATEGORIES.map((c) => ({ c, items: release.entries.filter((e) => e.category === c) })).filter((g) => g.items.length);
+const H = heading;
+const count = release.entries.length;
+---
+<article class={`rel ${release.released ? '' : 'rel-next'}`} id={release.slug} data-release aria-labelledby={`h-${release.slug}`}>
+  <span class="rel-dot" aria-hidden="true"></span>
+  <header class="rel-head">
+    <div class="rel-tags">
+      {latest && <span class="tagx tagx-latest">{ui.latest}</span>}
+      {!release.released && <span class="nr">{ui.unreleased}</span>}
+      {!release.released && <span class="tagx tagx-flag">{ui.unreleasedFlag}</span>}
+      {release.date && <time datetime={release.date}>{d.t('changelog.ui.released', { date: formatDate(release.date, lang) })}</time>}
+      <span class="rel-count">{count === 1 ? ui.change : ui.changes.replace('{n}', String(count))}</span>
+    </div>
+    {detail
+      ? <H class="rel-ver" id={`h-${release.slug}`}>{label}</H>
+      : <H class="rel-ver" id={`h-${release.slug}`}><a href={`${home}changelog/${release.slug}/`}>{label}</a></H>}
+    {summary && <p class="rel-sum">{summary}</p>}
+    {!release.released && <p class="rel-warn">{ui.unreleasedNote}</p>}
+  </header>
+  <div class="rel-links">
+    {!detail && <a class="rl rl-main" href={`${home}changelog/${release.slug}/`}>{ui.openNotes}</a>}
+    {links.release && <a class="rl" href={links.release}>{ui.githubRelease}</a>}
+    {links.compare && <a class="rl" href={links.compare}>{release.released ? ui.compare.replace('{a}', `v${release.prev}`).replace('{b}', release.tag!) : ui.compareMain.replace('{a}', `v${release.prev}`)}</a>}
+    {links.tarball && <a class="rl" href={links.tarball}>{ui.download}</a>}
+    {links.checksum && <a class="rl" href={links.checksum}>{ui.checksum}</a>}
+  </div>
+  <div class="rel-body" lang="en">
+    {groups.map((g) => (
+      <section class="cat" data-cat-group={g.c}>
+        <h3 class={`cat-h cat-${g.c}`}><span class="cat-dot" aria-hidden="true"></span><span lang={lang}>{cats[g.c]}</span><span class="cat-n" lang={lang}>{g.items.length}</span></h3>
+        <ul>
+          {g.items.map((e) => <li data-cat={g.c} data-text={e.text.toLowerCase()} set:html={e.html} />)}
+        </ul>
+      </section>
+    ))}
+  </div>
+</article>

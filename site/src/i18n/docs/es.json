@@ -1,0 +1,1144 @@
+{
+  "ui": {
+    "docs": "Docs",
+    "changelog": "Changelog",
+    "home": "Inicio",
+    "github": "GitHub",
+    "install": "Instalar",
+    "navLabel": "Principal",
+    "breadcrumbs": "Migas de pan",
+    "sidebar": "Guías de la documentación",
+    "guidesTitle": "Guías",
+    "onThisPage": "En esta página",
+    "pager": "Más guías",
+    "prev": "Anterior",
+    "next": "Siguiente",
+    "nextRelease": "Próxima versión",
+    "nextReleaseTip": "Solo está en main. No forma parte de la v0.3.0, la última versión publicada.",
+    "copyLink": "Copiar enlace a esta sección",
+    "linkCopied": "Enlace copiado",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "copyCode": "Copiar código",
+    "announce": "Copiado al portapapeles",
+    "wide": "Desliza hacia los lados para ver toda la tabla",
+    "whatsNew": "Novedades de {v}",
+    "editOnGithub": "Editar esta página en GitHub",
+    "updated": "Documenta la versión {v} y la rama main actual.",
+    "nextNote": "Lo marcado con {tag} existe solo en la rama main y no está en la v0.3.0. Perderá la etiqueta cuando salga la siguiente versión."
+  },
+  "index": {
+    "title": "Documentación | MonkeyShell",
+    "description": "Guías de MonkeyShell, la terminal con GPU para Linux Wayland: la referencia completa de configuración, todos los atajos de teclado, plugins, paneles y pestañas, el panel Ask Claude y el changelog.",
+    "eyebrow": "Documentación",
+    "h1": "Todo lo que puedes configurar, atar a una tecla y ampliar.",
+    "lede": "Páginas de referencia escritas contra el código fuente, no contra el folleto. Si una página y el código no coinciden, manda el código y la página tiene un error: abre un issue, por favor.",
+    "versionLine": "Escrita para la v0.3.0 y main. Lo que solo está en main lleva la etiqueta «Próxima versión».",
+    "open": "Leer la guía",
+    "changelogCard": "Todas las versiones, de la más reciente a la más antigua, cada una con su página, un feed al que suscribirte y enlaces a las descargas."
+  },
+  "guides": {
+    "configuration": {
+      "title": "Referencia de configuración",
+      "short": "Configuración",
+      "meta": "Referencia de configuración | MonkeyShell",
+      "description": "Todas las claves de monkeyshell.toml con su tipo, valor por defecto, rango válido y efecto: colores, cursor, terminal, features y Claude, más un ejemplo completo y cómo se trata un fichero roto.",
+      "card": "Todas las claves de monkeyshell.toml con su tipo, valor por defecto, rango y efecto.",
+      "lede": "MonkeyShell guarda su configuración en un único fichero TOML. Todas las claves son opcionales y casi todas se pueden cambiar también desde Preferencias.",
+      "sections": [
+        {
+          "id": "file",
+          "h": "El fichero",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "La configuración está en <code>~/.config/monkeyshell/monkeyshell.toml</code>. Define la variable de entorno <code>MONKEYSHELL_CONFIG</code> para usar otra ruta."
+            },
+            {
+              "t": "code",
+              "id": "config-path"
+            },
+            {
+              "t": "p",
+              "html": "El fichero se lee al arrancar MonkeyShell. Preferencias aplica los cambios al instante y los guarda, así que edita a mano con la terminal cerrada o usa Preferencias."
+            },
+            {
+              "t": "p",
+              "html": "Al guardar desde Preferencias se reescribe el fichero entero, por lo que los comentarios que hayas añadido a mano no se conservan. La sección <code>[terminal]</code> se escribe siempre; las claves de apariencia de <code>[colors]</code> y <code>[cursor]</code> solo se escriben cuando las apartas de su valor por defecto."
+            },
+            {
+              "t": "note",
+              "kind": "info",
+              "html": "Las claves marcadas con {next} están solo en la rama main. La v0.3.0 las ignora: una clave desconocida nunca provoca un error."
+            }
+          ]
+        },
+        {
+          "id": "root",
+          "h": "Nivel superior",
+          "blocks": [
+            {
+              "t": "cfg",
+              "section": "root"
+            }
+          ]
+        },
+        {
+          "id": "colors",
+          "h": "[colors]",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Colores de la ventana y paleta de la terminal. Los colores se escriben como cadenas <code>\"#rrggbb\"</code>. La paleta y el resto de claves de apariencia tienen además su propia página en Preferences, Appearance."
+            },
+            {
+              "t": "cfg",
+              "section": "colors"
+            },
+            {
+              "t": "note",
+              "kind": "warn",
+              "html": "Un <code>background</code>, <code>foreground</code>, <code>selection_background</code>, <code>divider_color</code> o <code>focus_border_color</code> mal escrito hace que MonkeyShell descarte el fichero entero y arranque con los valores por defecto (mira <a href=\"#loading\">cómo se carga</a>). Las claves de apariencia son más tolerantes: un valor erróneo solo restablece esa clave."
+            }
+          ]
+        },
+        {
+          "id": "cursor",
+          "h": "[cursor]",
+          "next": true,
+          "blocks": [
+            {
+              "t": "p",
+              "html": "El aspecto del cursor. Nada de esto se escribe en el fichero hasta que lo cambias respecto a los valores por defecto."
+            },
+            {
+              "t": "cfg",
+              "section": "cursor"
+            }
+          ]
+        },
+        {
+          "id": "terminal",
+          "h": "[terminal]",
+          "next": true,
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Cómo arrancan los shells, cuánto historial se guarda y cómo funcionan copiar y pegar. Cada campo mal escrito vuelve a su valor por defecto por separado y el resto del fichero se conserva."
+            },
+            {
+              "t": "cfg",
+              "section": "terminal"
+            },
+            {
+              "t": "code",
+              "id": "config-minimal"
+            }
+          ]
+        },
+        {
+          "id": "features",
+          "h": "[features]",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Interruptores para comportamientos concretos. Todos están activados por defecto. La mayoría tiene casilla en Preferences, Features."
+            },
+            {
+              "t": "cfg",
+              "section": "features"
+            }
+          ]
+        },
+        {
+          "id": "claude",
+          "h": "[claude]",
+          "next": true,
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Ajustes del panel Ask Claude. En la <a href=\"{docs}claude/\">guía de Ask Claude</a> verás qué hace el panel."
+            },
+            {
+              "t": "cfg",
+              "section": "claude"
+            }
+          ]
+        },
+        {
+          "id": "keybindings",
+          "h": "[keybindings]",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Una tabla que asocia el nombre de una acción con una combinación, por ejemplo <code>new_tab = \"ctrl+shift+t\"</code>. La lista de acciones y sus valores por defecto está en la <a href=\"{docs}keybindings/\">referencia de atajos</a>."
+            }
+          ]
+        },
+        {
+          "id": "example",
+          "h": "Un ejemplo completo",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Todas las claves con su valor por defecto, salvo las opcionales que no tienen ninguno (aquí con valores de muestra) y un par de atajos de ejemplo. Nunca necesitas todo esto: un fichero de tres líneas es válido."
+            },
+            {
+              "t": "code",
+              "id": "config-full"
+            }
+          ]
+        },
+        {
+          "id": "loading",
+          "h": "Carga, errores y perfiles",
+          "blocks": [
+            {
+              "t": "h3",
+              "id": "tolerant",
+              "text": "Carga tolerante"
+            },
+            {
+              "t": "p",
+              "html": "Un fichero de configuración roto nunca impide que la terminal arranque, pero no todos los errores se tratan igual."
+            },
+            {
+              "t": "ul",
+              "items": [
+                "<strong>Campo a campo:</strong> todo lo de <code>[terminal]</code> y <code>[cursor]</code>, las entradas de la paleta, <code>bold_is_bright</code>, <code>allow_bold</code>, <code>inactive_pane_dim</code>, los colores de título y <code>long_command_seconds</code>. Un tipo incorrecto o un color inválido restablece solo esa clave. Los números fuera de rango se ajustan al límite.",
+                "<strong>Fichero entero:</strong> sintaxis TOML inválida, un hex erróneo en las claves principales de <code>[colors]</code>, o un tipo incorrecto en <code>font_family</code>, <code>font_size</code>, <code>[features]</code> o <code>[claude]</code>. MonkeyShell arranca entonces con todo por defecto.",
+                "<strong>Se ignora sin avisar:</strong> las claves desconocidas, los nombres de acción desconocidos en <code>[keybindings]</code> y las combinaciones que no se pueden interpretar."
+              ]
+            },
+            {
+              "t": "h3",
+              "id": "broken",
+              "text": "La copia .broken"
+            },
+            {
+              "t": "p",
+              "html": "Cuando se descarta el fichero entero, MonkeyShell escribe el motivo en la salida de error estándar, lo muestra en Preferences, Global, y copia tu texto original a <code>monkeyshell.toml.broken</code> junto al fichero, para que arreglar el error no signifique reescribirlo todo."
+            },
+            {
+              "t": "h3",
+              "id": "profiles",
+              "text": "Perfiles y layouts"
+            },
+            {
+              "t": "p",
+              "html": "Preferences, Profiles guarda el aspecto actual con un nombre como <code>profiles/&lt;nombre&gt;.toml</code> en la misma carpeta que la configuración, y permite activar, renombrar y borrar perfiles. El activo queda registrado en <code>active_profile</code>. Un perfil cubre la fuente y los colores y, desde la próxima versión, {next} la paleta, el cursor, el atenuado, la negrita y los colores de título. Los perfiles antiguos se cargan sin cambios."
+            },
+            {
+              "t": "p",
+              "html": "Los layouts son aparte: guardan la estructura de tus pestañas y splits y el directorio de trabajo de cada pane en <code>layouts/&lt;nombre&gt;.toml</code>. Al cargar uno se abren pestañas nuevas; no puede restaurar el historial ni un programa en ejecución."
+            }
+          ]
+        }
+      ]
+    },
+    "keybindings": {
+      "title": "Referencia de atajos de teclado",
+      "short": "Atajos",
+      "meta": "Referencia de atajos de teclado | MonkeyShell",
+      "description": "Todos los atajos de teclado por defecto de MonkeyShell en una tabla filtrable, cuáles puedes cambiar y cómo, y los fijos para foco, tamaño, intercambio, pestañas y desplazamiento.",
+      "card": "Todos los atajos por defecto en una tabla filtrable y cómo cambiarlos.",
+      "lede": "Filtra por acción, tecla o nombre de configuración. Las filas marcadas como Fijo no se pueden cambiar; el resto se cambia en Preferencias o en el fichero.",
+      "sections": [
+        {
+          "id": "table",
+          "h": "Todos los atajos",
+          "blocks": [
+            {
+              "t": "keymap"
+            }
+          ]
+        },
+        {
+          "id": "rebinding",
+          "h": "Cambiar un atajo",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Abre Preferences (<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>P</kbd>), ve a Keybindings, elige una acción y pulsa la nueva combinación. Si la combinación ya pertenece a otra acción, Preferencias intercambia las dos para que ninguna se quede sin tecla."
+            },
+            {
+              "t": "p",
+              "html": "En el fichero, añade la acción a la tabla <code>[keybindings]</code> con el nombre de configuración de la tabla anterior:"
+            },
+            {
+              "t": "code",
+              "id": "keys-rebind"
+            },
+            {
+              "t": "ul",
+              "items": [
+                "Una combinación es <code>ctrl</code>, <code>shift</code> o ambas, más exactamente una tecla, unidas con <code>+</code>: <code>ctrl+shift+t</code>, <code>ctrl+pageup</code>, <code>ctrl+=</code>.",
+                "Los nombres de tecla van en minúsculas: letras, dígitos, símbolos como <code>=</code> y <code>-</code>, y nombres como <code>pageup</code>, <code>pagedown</code> y <code>space</code>.",
+                "Alt no puede formar parte de una combinación reasignable. Por eso los atajos con Alt son fijos.",
+                "Las entradas con una acción desconocida o una combinación que no se entiende se ignoran. El fichero se aplica tal cual está escrito: a diferencia de Preferencias, no intercambia conflictos, así que evita dar la misma combinación a dos acciones."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "precedence",
+          "h": "Qué atajo gana",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Cada pulsación se comprueba en este orden: primero las acciones reasignables, luego las teclas de los plugins activados, luego los atajos fijos de navegación y, por último, la propia terminal. Los atajos de MonkeyShell siempre ganan a los de los plugins, y una tecla que no coincide con nada llega al programa del pane como de costumbre."
+            },
+            {
+              "t": "p",
+              "html": "MonkeyShell nunca se queda con un <kbd>Ctrl</kbd><kbd>C</kbd> normal salvo que actives <code>smart_copy</code> {next}, y entonces solo mientras haya una selección. Copiar usa <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>C</kbd>, así que las interrupciones siguen funcionando."
+            }
+          ]
+        }
+      ]
+    },
+    "plugins": {
+      "title": "Escribir y compartir plugins",
+      "short": "Plugins",
+      "meta": "Escribir y compartir plugins | MonkeyShell",
+      "description": "Cómo escribir un plugin de MonkeyShell: el manifiesto plugin.toml, permisos, entradas y salidas, atajos de teclado, importar y exportar ficheros .mcplugin, y una mirada honesta a lo que el modelo de seguridad protege y lo que no.",
+      "card": "Manifiesto, permisos, entradas, salidas, atajos, compartir y el modelo de seguridad.",
+      "lede": "Un plugin añade acciones al menú contextual y a la paleta de comandos. Una acción es un comando que recibe texto de la terminal por su entrada estándar y manda su salida a algún sitio.",
+      "sections": [
+        {
+          "id": "layout",
+          "h": "Anatomía de un plugin",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Un plugin es una carpeta con un manifiesto <code>plugin.toml</code> y lo que necesiten sus comandos. Los plugins instalados viven en <code>~/.config/monkeyshell/plugins/</code> y se gestionan desde Preferences, Plugins."
+            },
+            {
+              "t": "code",
+              "id": "plugin-layout"
+            }
+          ]
+        },
+        {
+          "id": "example",
+          "h": "Un ejemplo mínimo",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Este plugin copia al portapapeles el texto seleccionado en mayúsculas. Haz el script ejecutable con <code>chmod +x run.sh</code>."
+            },
+            {
+              "t": "code",
+              "id": "plugin-toml"
+            },
+            {
+              "t": "code",
+              "id": "plugin-run"
+            },
+            {
+              "t": "p",
+              "html": "Hay plugins más completos en <a href=\"{repo}/tree/main/examples/plugins\">examples/plugins</a>, en el repositorio: Copy as Markdown y Explain with Claude."
+            }
+          ]
+        },
+        {
+          "id": "manifest",
+          "h": "El manifiesto",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Las claves de primer nivel describen el plugin y declaran sus permisos. Cada entrada <code>[[actions]]</code> define un elemento del menú."
+            },
+            {
+              "t": "dl",
+              "items": [
+                {
+                  "dt": "id",
+                  "dd": "De 1 a 40 caracteres: letras minúsculas, dígitos y guiones."
+                },
+                {
+                  "dt": "name, version, author, description",
+                  "dd": "Se muestran en Preferences, Plugins y en la revisión previa a activar el plugin."
+                },
+                {
+                  "dt": "permissions",
+                  "dd": "La lista de capacidades que pide el plugin. Mira la sección siguiente."
+                },
+                {
+                  "dt": "actions.id, actions.label",
+                  "dd": "El identificador de la acción y el texto de su entrada de menú."
+                },
+                {
+                  "dt": "actions.command",
+                  "dd": "El programa y sus argumentos como lista, ejecutado sin shell. Una ruta con barra debe quedarse dentro de la carpeta del plugin; un nombre simple como <code>python3</code> se busca en <code>PATH</code>. El directorio de trabajo es la carpeta del plugin."
+                },
+                {
+                  "dt": "actions.input",
+                  "dd": "Lo que llega por la entrada estándar. La variable de entorno <code>MONKEYSHELL_INPUT_KIND</code> indica cuál fue."
+                },
+                {
+                  "dt": "actions.output",
+                  "dd": "Adónde va la salida del comando. Un comando que falla siempre se muestra en el panel."
+                },
+                {
+                  "dt": "actions.shortcut",
+                  "dd": "Atajo de teclado opcional. Mira más abajo."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "io",
+          "h": "Permisos, entradas y salidas",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Cada entrada y salida que usa una acción debe declararse en <code>permissions</code>. Las salidas <code>panel</code> y <code>none</code>, y la entrada <code>none</code>, no necesitan permiso."
+            },
+            {
+              "t": "table",
+              "head": [
+                "Valor",
+                "Tipo",
+                "Qué significa",
+                "Permiso"
+              ],
+              "rows": [
+                [
+                  "input = \"none\"",
+                  "entrada",
+                  "No se envía nada al comando.",
+                  "ninguno"
+                ],
+                [
+                  "input = \"selection\"",
+                  "entrada",
+                  "El texto seleccionado.",
+                  "read_selection"
+                ],
+                [
+                  "input = \"last_block\"",
+                  "entrada",
+                  "El último comando terminado y su salida.",
+                  "read_last_block"
+                ],
+                [
+                  "input = \"screen\"",
+                  "entrada",
+                  "El texto visible del pane.",
+                  "read_screen"
+                ],
+                [
+                  "output = \"panel\"",
+                  "salida",
+                  "Se muestra en un panel.",
+                  "ninguno"
+                ],
+                [
+                  "output = \"clipboard\"",
+                  "salida",
+                  "Se copia al portapapeles.",
+                  "write_clipboard"
+                ],
+                [
+                  "output = \"paste\"",
+                  "salida",
+                  "Se escribe en el pane, sin salto de línea final.",
+                  "paste_to_pane"
+                ],
+                [
+                  "output = \"none\"",
+                  "salida",
+                  "Se descarta.",
+                  "ninguno"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "shortcuts",
+          "h": "Atajos",
+          "next": true,
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Una acción puede declarar un <code>shortcut</code> como <code>ctrl+shift+u</code>. Debe incluir Ctrl y Shift, más una letra o dígito, <code>f1</code> a <code>f12</code>, <code>pageup</code>, <code>pagedown</code>, <code>home</code>, <code>end</code>, <code>space</code> o <code>insert</code>."
+            },
+            {
+              "t": "ul",
+              "items": [
+                "Solo funciona mientras el plugin está activado y confirmado, así que un plugin recién importado no tiene atajo hasta que pulsas Trust and enable.",
+                "No hace nada mientras hay un diálogo, la paleta o el menú contextual abiertos; la tecla va a esa ventana.",
+                "Si la acción necesita una entrada que falta, por ejemplo una selección, recibes la misma explicación que desde el menú y la tecla no se envía a la terminal.",
+                "Los atajos de MonkeyShell siempre ganan. Entre plugins, el primero por id conserva el atajo disputado y la otra acción se ejecuta sin atajo.",
+                "Un atajo inválido o en conflicto nunca impide instalar el plugin. Preferences, Plugins explica el motivo junto a la acción, por ejemplo «shortcut ignored: used by New tab».",
+                "Los atajos que funcionan se muestran junto a la acción en el menú contextual y en la paleta de comandos."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sharing",
+          "h": "Importar y exportar",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "En Preferences, Plugins, pulsa Export en un plugin para obtener un fichero <code>.mcplugin</code>, que es un zip de la carpeta. Para instalar uno, pulsa Import e indica su ruta, o suelta el fichero sobre la ventana de MonkeyShell."
+            },
+            {
+              "t": "p",
+              "html": "Importar nunca ejecuta nada. MonkeyShell muestra lo que pide el plugin y los comandos que puede ejecutar, y nada se activa hasta que pulsas Trust and enable. Si los ficheros de un plugin cambian después, queda desactivado hasta que lo vuelvas a revisar."
+            }
+          ]
+        },
+        {
+          "id": "security",
+          "h": "Modelo de seguridad y sus límites",
+          "blocks": [
+            {
+              "t": "note",
+              "kind": "warn",
+              "html": "<strong>Un plugin no está aislado en un sandbox.</strong> Se ejecuta con tus propios permisos de usuario. La lista de permisos es lo que el plugin declara y lo que tú consientes, no algo que el sistema imponga. Lee los scripts de un plugin que no escribiste tú antes de activarlo."
+            },
+            {
+              "t": "p",
+              "html": "Lo que sí te da el diseño:"
+            },
+            {
+              "t": "ul",
+              "items": [
+                "Nada de un archivo importado se ejecuta ni se activa antes de que lo revises y confirmes.",
+                "Cambiar los ficheros de un plugin lo desactiva hasta que lo revises de nuevo.",
+                "Los comandos se ejecutan sin shell, desde la carpeta del plugin, y una ruta con barra no puede apuntar fuera de ella.",
+                "Los archivos se extraen a la defensiva: se rechazan rutas que escapan de la carpeta del plugin, enlaces simbólicos, más de 200 entradas, ficheros de más de 5 MB y más de 20 MB en total.",
+                "{next} La importación también rechaza entradas cifradas, nombres duplicados y rutas absolutas o con barra invertida, y nunca conserva los bits setuid, setgid ni sticky."
+              ]
+            },
+            {
+              "t": "p",
+              "html": "Lo que no te da: una vez activado, un plugin puede hacer todo lo que tu usuario pueda, diga lo que diga que declaró. Trata activar un plugin como ejecutar un script descargado de internet."
+            }
+          ]
+        }
+      ]
+    },
+    "panes": {
+      "title": "Paneles y pestañas",
+      "short": "Paneles y pestañas",
+      "meta": "Guía de paneles y pestañas | MonkeyShell",
+      "description": "Trabaja con los panes y pestañas de MonkeyShell: dividir, mover el foco, redimensionar, intercambiar, hacer zoom, renombrar, enviar la entrada a varios panes a la vez, y guardar layouts y perfiles.",
+      "card": "Splits, foco, tamaño, intercambio, zoom, títulos, pestañas, broadcast, layouts y perfiles.",
+      "lede": "Una ventana contiene pestañas. Cada pestaña es un árbol de panes divididos y cada pane es un shell con su propia barra de título.",
+      "sections": [
+        {
+          "id": "splits",
+          "h": "Dividir y cerrar",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>E</kbd> divide el pane enfocado en dos lado a lado (con un divisor vertical). <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>O</kbd> lo divide en dos apilados. <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>W</kbd> cierra el pane; si aún hay algo en ejecución, antes pregunta. Los splits se pueden anidar tanto como quieras."
+            },
+            {
+              "t": "p",
+              "html": "Los panes nuevos empiezan en la carpeta indicada en <code>working_directory</code> {next}, o en la carpeta del pane enfocado cuando está vacío y el shell la comunica."
+            }
+          ]
+        },
+        {
+          "id": "focus",
+          "h": "Foco, tamaño e intercambio",
+          "blocks": [
+            {
+              "t": "dl",
+              "items": [
+                {
+                  "dt": "Mover el foco",
+                  "dd": "<kbd>Alt</kbd><kbd>Flechas</kbd> pasa al pane vecino en esa dirección. Hacer clic en un pane también lo enfoca."
+                },
+                {
+                  "dt": "Redimensionar",
+                  "dd": "<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Flechas</kbd>, o arrastra un divisor con el ratón."
+                },
+                {
+                  "dt": "Intercambiar",
+                  "dd": "<kbd>Alt</kbd><kbd>Shift</kbd><kbd>Flechas</kbd> intercambia el pane con su vecino, o arrastra el título de un pane sobre otro."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "titles",
+          "h": "Títulos de pane",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Cada pane tiene una barra de título con el título de la terminal o de la carpeta, el punto de estado de un agente que se ejecute dentro y un botón de cerrar. Haz doble clic en el título para renombrar el pane. Desactiva la barra con <code>features.pane_titlebar</code>."
+            },
+            {
+              "t": "p",
+              "html": "{next} El título muestra además la rama git de la carpeta del pane. Un HEAD desacoplado muestra el hash corto y los worktrees de agentes quedan marcados. Un título largo se acorta antes que la rama. Desactívalo con <code>features.pane_branch</code>. Las barras se pueden colorear con <code>title_active_color</code>, <code>title_inactive_color</code> y <code>title_broadcast_color</code>, y <code>inactive_pane_dim</code> atenúa los panes sin foco."
+            }
+          ]
+        },
+        {
+          "id": "zoom",
+          "h": "Zoom",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Dos cosas distintas se llaman zoom. <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>X</kbd> maximiza el pane enfocado dentro de su pestaña y vuelve a restaurarlo. <kbd>Ctrl</kbd><kbd>=</kbd>, <kbd>Ctrl</kbd><kbd>-</kbd> y <kbd>Ctrl</kbd><kbd>0</kbd> cambian el tamaño de fuente solo del pane enfocado, y <kbd>Ctrl</kbd> con la rueda del ratón hace lo mismo en el pane que está bajo el puntero."
+            }
+          ]
+        },
+        {
+          "id": "tabs",
+          "h": "Pestañas",
+          "blocks": [
+            {
+              "t": "dl",
+              "items": [
+                {
+                  "dt": "Nueva pestaña",
+                  "dd": "<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>T</kbd>."
+                },
+                {
+                  "dt": "Cambiar",
+                  "dd": "<kbd>Ctrl</kbd><kbd>PageDown</kbd> y <kbd>Ctrl</kbd><kbd>PageUp</kbd>, o de <kbd>Alt</kbd><kbd>1</kbd> a <kbd>Alt</kbd><kbd>9</kbd> para una pestaña concreta."
+                },
+                {
+                  "dt": "Reordenar",
+                  "dd": "<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>PageUp</kbd> y <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>PageDown</kbd> mueven la pestaña a la izquierda o a la derecha."
+                },
+                {
+                  "dt": "Renombrar",
+                  "dd": "<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>R</kbd>."
+                },
+                {
+                  "dt": "Más",
+                  "dd": "Haz clic derecho en una pestaña para duplicarla o cerrar las demás."
+                }
+              ]
+            },
+            {
+              "t": "p",
+              "html": "{next} Cada pestaña muestra un punto de color con el estado de agente más urgente entre sus panes (bloqueado, error, trabajando, hecho). <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>D</kbd> abre un resumen de todos los panes de todas las pestañas con su estado, carpeta y rama git; con las flechas arriba y abajo más Enter, o con un clic, saltas a un pane."
+            }
+          ]
+        },
+        {
+          "id": "broadcast",
+          "h": "Enviar la entrada a varios panes",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>G</kbd> recorre los modos de broadcast: desactivado, todos los panes de la pestaña actual y un grupo. Mientras está activo, las teclas que pulsas llegan a todos los panes receptores, y el título de la ventana indica <code>[broadcast: all panes]</code> o <code>[broadcast: group]</code>."
+            },
+            {
+              "t": "p",
+              "html": "El grupo es el conjunto de panes que marcaste con <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>B</kbd> o con Toggle Broadcast Group Membership en el menú del pane. En modo grupo, lo que escribes en un pane miembro llega a todos los miembros; lo que escribes en uno que no es miembro solo llega a él. <code>inactive_pane_dim</code> nunca atenúa los panes que reciben un broadcast."
+            }
+          ]
+        },
+        {
+          "id": "layouts",
+          "h": "Layouts y perfiles",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Preferences, Layouts guarda con un nombre la estructura de tus pestañas y splits, las proporciones y el directorio de trabajo de cada pane. Al cargar un layout se abre como pestañas nuevas. No puede restaurar el historial del shell ni un programa en ejecución, solo dónde estaba cada cosa y cómo estaba dividida."
+            },
+            {
+              "t": "p",
+              "html": "Preferences, Profiles guarda y cambia entre aspectos (fuente y colores). Mira los <a href=\"{docs}configuration/#profiles\">perfiles en la referencia de configuración</a>."
+            }
+          ]
+        }
+      ]
+    },
+    "claude": {
+      "title": "Ask Claude",
+      "short": "Ask Claude",
+      "meta": "Guía del panel Ask Claude | MonkeyShell",
+      "description": "Qué envía el panel Ask Claude de MonkeyShell, con qué banderas de seguridad se ejecuta la CLI claude, cuánto cuesta, cómo elegir el modelo y cómo leer la cabecera de uso.",
+      "card": "Qué se envía, las banderas de seguridad, el coste, el modelo y la cabecera de uso.",
+      "lede": "Ask Claude envía texto de la terminal a la herramienta de línea de comandos claude instalada en tu equipo y muestra la respuesta en un panel, sin salir de la terminal. No se envía nada hasta que lo pides.",
+      "sections": [
+        {
+          "id": "use",
+          "h": "Cómo se usa",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Pulsa <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Y</kbd>, elige Ask Claude en el menú contextual o búscalo en la paleta de comandos. Necesitas la CLI <code>claude</code> instalada y con la sesión iniciada: la petición la hace esa herramienta con tu propia cuenta, y MonkeyShell no habla con ningún servicio por su cuenta."
+            },
+            {
+              "t": "p",
+              "html": "La respuesta llega en streaming al panel. Si preguntas de nuevo, se cancela la ejecución en curso. Si el pane aún no tiene nada de lo que preguntar, recibes un mensaje breve."
+            },
+            {
+              "t": "p",
+              "html": "Para usar una CLI que no está en tu <code>PATH</code>, define la variable de entorno <code>MONKEYSHELL_CLAUDE_BIN</code>:"
+            },
+            {
+              "t": "code",
+              "id": "claude-bin"
+            }
+          ]
+        },
+        {
+          "id": "sent",
+          "h": "Qué se envía",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "MonkeyShell elige un único fragmento de contexto, en este orden:"
+            },
+            {
+              "t": "ol",
+              "items": [
+                "La selección actual, si no está en blanco.",
+                "Si no, el último bloque de comando terminado, con su código de salida. Esto requiere que el shell emita marcas de prompt OSC 133.",
+                "Si no, las últimas 60 líneas de la pantalla visible."
+              ]
+            },
+            {
+              "t": "p",
+              "html": "Un bloque de comando de más de 12 000 caracteres se recorta a sus últimos 12 000, con una nota que lo indica. El texto va dentro de un prompt fijo que pide una explicación breve, la causa si algo falló y el siguiente comando más útil, en el idioma en que escribiste. No se incluyen tu entorno, tus ficheros ni los demás panes."
+            }
+          ]
+        },
+        {
+          "id": "flags",
+          "h": "Banderas de seguridad y coste",
+          "next": true,
+          "blocks": [
+            {
+              "t": "p",
+              "html": "La CLI se lanza en modo no interactivo con todo lo que podría actuar o costar de más desactivado:"
+            },
+            {
+              "t": "code",
+              "id": "claude-args"
+            },
+            {
+              "t": "table",
+              "head": [
+                "Bandera",
+                "Efecto"
+              ],
+              "rows": [
+                [
+                  "--tools \"\"",
+                  "Sin ninguna herramienta, así que el texto de la terminal no puede hacer que la CLI ejecute comandos ni lea ficheros."
+                ],
+                [
+                  "--strict-mcp-config",
+                  "Solo se usan los servidores MCP indicados en la línea de comandos, y no se indica ninguno: no se carga ningún servidor MCP."
+                ],
+                [
+                  "--setting-sources \"\"",
+                  "No se cargan tus ajustes de usuario ni de proyecto de Claude."
+                ],
+                [
+                  "--disable-slash-commands",
+                  "Sin comandos con barra ni skills."
+                ],
+                [
+                  "--no-session-persistence",
+                  "No se escribe ningún fichero de sesión."
+                ],
+                [
+                  "--output-format stream-json --verbose --include-partial-messages",
+                  "Permite que el panel muestre la respuesta en streaming y lea las cifras de uso."
+                ]
+              ]
+            },
+            {
+              "t": "p",
+              "html": "La salida de una terminal es texto no fiable y puede contener instrucciones dirigidas al modelo. Sin herramientas disponibles, lo peor que puede hacer una línea hostil es volver engañosa la respuesta, así que léela con el mismo cuidado que cualquier otra. Quitar el peso de las herramientas, MCP y ajustes hace además que una pregunta cueste una fracción de lo que costaba antes."
+            },
+            {
+              "t": "note",
+              "kind": "info",
+              "html": "El uso se factura a tu propia cuenta de Claude, como cualquier otro uso de la CLI. El panel muestra el coste de cada pregunta para que puedas verlo."
+            }
+          ]
+        },
+        {
+          "id": "model",
+          "h": "Elegir el modelo",
+          "next": true,
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Define <code>model</code> en la sección <code>[claude]</code>, o elígelo en Preferences, Features. El valor se pasa a la CLI como <code>--model</code>, así que sirve cualquier nombre o alias que ella acepte. Vacío o sin definir deja la elección a la CLI."
+            },
+            {
+              "t": "code",
+              "id": "claude-model"
+            }
+          ]
+        },
+        {
+          "id": "usage",
+          "h": "La cabecera de uso",
+          "next": true,
+          "blocks": [
+            {
+              "t": "p",
+              "html": "La cabecera del panel muestra, según lo que informa la CLI al terminar la ejecución:"
+            },
+            {
+              "t": "ul",
+              "items": [
+                "el modelo que hizo la mayor parte del trabajo,",
+                "el tiempo transcurrido, que se congela al terminar,",
+                "los tokens de entrada (incluidos los de caché) y de salida,",
+                "el coste en USD,",
+                "el uso de la ventana de contexto."
+              ]
+            },
+            {
+              "t": "p",
+              "html": "Pon <code>show_usage = false</code> para ocultar esos detalles."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "cfg": {
+    "ui": {
+      "key": "Clave",
+      "type": "Tipo",
+      "default": "Por defecto",
+      "range": "Valores válidos",
+      "description": "Descripción",
+      "table": "Claves de {section}",
+      "unset": "sin definir",
+      "builtin": "paleta incorporada",
+      "listHex": "lista de 16 colores hex",
+      "strOrList": "cadena o lista",
+      "hex": "color hex"
+    },
+    "root": {
+      "font_family": {
+        "range": "Cualquier familia instalada",
+        "d": "Fuente de todos los panes. La de por defecto espera una Nerd Font para que se dibujen los iconos del prompt; install.sh avisa si no encuentra ninguna."
+      },
+      "font_size": {
+        "range": "4.0 a 200.0",
+        "d": "Tamaño base de la fuente. Los valores fuera de rango se ajustan al límite; un valor no finito vuelve a 13.0."
+      },
+      "active_profile": {
+        "range": "Un nombre de perfil",
+        "d": "El perfil activo en este momento. Preferencias lo escribe al activar o crear un perfil."
+      }
+    },
+    "colors": {
+      "background": {
+        "range": "#rrggbb",
+        "d": "Fondo de la terminal."
+      },
+      "foreground": {
+        "range": "#rrggbb",
+        "d": "Color de texto por defecto."
+      },
+      "background_opacity": {
+        "range": "0.0 a 1.0",
+        "d": "Opacidad del fondo de la ventana. Se ajusta al rango; un valor no finito vuelve a 1.0."
+      },
+      "selection_background": {
+        "range": "#rrggbb",
+        "d": "Fondo del texto seleccionado. Sin definir, se usa el color de selección incorporado."
+      },
+      "divider_color": {
+        "range": "#rrggbb",
+        "d": "Color de los divisores entre panes."
+      },
+      "focus_border_color": {
+        "range": "#rrggbb",
+        "d": "Borde del pane enfocado."
+      },
+      "palette": {
+        "range": "16 entradas, #rrggbb",
+        "d": "Los 16 colores ANSI: negro, rojo, verde, amarillo, azul, magenta, cian, blanco y luego sus versiones brillantes. Un hex erróneo restablece solo esa posición, las entradas que faltan conservan su valor por defecto y las sobrantes se ignoran. Los colores 16 a 255 son fijos. Preferences, Appearance ofrece los presets Default, Solarized Dark, Dracula, Gruvbox Dark y Tango."
+      },
+      "bold_is_bright": {
+        "range": "true o false",
+        "d": "El texto en negrita de los colores 0 a 7 se dibuja con los colores 8 a 15."
+      },
+      "allow_bold": {
+        "range": "true o false",
+        "d": "Con false, el texto en negrita se dibuja con el grosor normal."
+      },
+      "inactive_pane_dim": {
+        "range": "0.0 a 0.8",
+        "d": "Atenúa los panes sin foco. 0.0 lo desactiva. Los panes que reciben un broadcast nunca se atenúan."
+      },
+      "title_active_color": {
+        "range": "#rrggbb",
+        "d": "Barra de título del pane enfocado. Sin definir se mantiene el aspecto incorporado. El color del texto se adapta para dar contraste."
+      },
+      "title_inactive_color": {
+        "range": "#rrggbb",
+        "d": "Barra de título de los panes sin foco."
+      },
+      "title_broadcast_color": {
+        "range": "#rrggbb",
+        "d": "Barra de título de los panes que reciben un broadcast."
+      }
+    },
+    "cursor": {
+      "shape": {
+        "range": "block, underline, beam",
+        "d": "Forma del cursor. Los programas que la cambian con DECSCUSR conservan el control hasta que la restablecen; CSI 0 SP q vuelve a este valor."
+      },
+      "blink": {
+        "range": "true o false",
+        "d": "El parpadeo solo redibuja la fila del cursor, solo mientras la ventana tiene el foco, se queda fijo mientras escribes y no cuesta nada en reposo."
+      },
+      "blink_interval_ms": {
+        "range": "100 a 2000",
+        "d": "Periodo del parpadeo en milisegundos. Se ajusta al rango."
+      },
+      "color": {
+        "range": "#rrggbb",
+        "d": "Color del cursor. Sin definir, invierte los colores de la celda que cubre."
+      },
+      "unfocused": {
+        "range": "hollow, none, same",
+        "d": "Cursor en los panes sin foco: un contorno hueco, oculto, o igual que con foco."
+      }
+    },
+    "terminal": {
+      "shell": {
+        "range": "Un programa o una ruta",
+        "d": "Shell que se inicia. Vacío usa $SHELL y después /bin/sh. Si el shell no existe, se recurre a otro y se imprime un aviso en el pane."
+      },
+      "login_shell": {
+        "range": "true o false",
+        "d": "Inicia el shell como login shell: argv0 lleva un guion delante."
+      },
+      "command": {
+        "range": "Una línea de comandos",
+        "d": "Si se define, se ejecuta como shell -c \"command\", pasado como un único argumento y sin sustituciones. Vacío inicia un shell interactivo."
+      },
+      "working_directory": {
+        "range": "Una ruta; ~ se expande",
+        "d": "Carpeta de las pestañas y splits nuevos. Vacío hereda la carpeta del pane enfocado cuando el shell la comunica mediante OSC 7."
+      },
+      "scrollback_lines": {
+        "range": "0 a 100000",
+        "d": "Líneas de historial por pane. 0 no guarda ninguna. No se ofrece historial ilimitado."
+      },
+      "scroll_on_output": {
+        "range": "true o false",
+        "d": "Vuelve al final cuando llega salida nueva."
+      },
+      "scroll_on_keystroke": {
+        "range": "true o false",
+        "d": "Vuelve al final cuando escribes."
+      },
+      "exit_action": {
+        "range": "close, hold, restart",
+        "d": "Qué pasa cuando el shell termina. close cierra el pane. hold lo mantiene con «Process exited with code N, press Enter to close». restart vuelve a lanzar el shell; tres salidas de menos de 2 segundos seguidas lo detienen y mantienen el pane."
+      },
+      "bell": {
+        "range": "none, visual, audible, urgent",
+        "d": "Una cadena o una lista. visual hace un destello en el pane, audible reproduce el sonido de campana del sistema sin bloquear (como máximo uno cada 250 ms) y urgent marca la ventana solo mientras no tiene el foco. none lo desactiva todo. Si bell no está, features.bell_flash decide si visual está activo. Los nombres desconocidos se ignoran."
+      },
+      "copy_on_selection": {
+        "range": "true o false",
+        "d": "Al soltar una selección siempre se rellena la selección primaria y, con true, también el portapapeles. Pon false para usar solo la selección primaria, como hace Terminator."
+      },
+      "smart_copy": {
+        "range": "true o false",
+        "d": "Ctrl+C copia la selección cuando hay una; sin selección llega al programa como de costumbre."
+      },
+      "disable_mouse_paste": {
+        "range": "true o false",
+        "d": "El clic central no pega."
+      },
+      "word_chars": {
+        "range": "Cualquier carácter",
+        "d": "Signos que se mantienen dentro de una palabra al seleccionar con doble clic. Se eliminan los caracteres de control y el valor se limita a 4096 caracteres."
+      }
+    },
+    "features": {
+      "agent_status_indicator": {
+        "range": "true o false",
+        "d": "Punto de estado de los agentes de programación que corren en un pane, en los títulos de pane y, en la próxima versión, en las pestañas."
+      },
+      "external_input_flash": {
+        "range": "true o false",
+        "d": "Hace un destello en un pane cuando otro proceso escribe en él a través del control socket."
+      },
+      "bell_flash": {
+        "range": "true o false",
+        "d": "Interruptor antiguo de la campana visual. Equivale a bell = \"visual\" cuando bell no está; si está, manda bell y este valor lo sigue."
+      },
+      "agent_notifications": {
+        "range": "true o false",
+        "d": "Notificación de escritorio cuando cambia el estado de un agente."
+      },
+      "clickable_urls": {
+        "range": "true o false",
+        "d": "Ctrl+clic abre los enlaces."
+      },
+      "control_socket": {
+        "range": "true o false",
+        "d": "Socket Unix local que permite a otros procesos que corren como tú leer y escribir en los panes. Se aplica al reiniciar."
+      },
+      "pane_titlebar": {
+        "range": "true o false",
+        "d": "Barra de título en cada pane."
+      },
+      "pane_branch": {
+        "range": "true o false",
+        "d": "Muestra en el título la rama git de la carpeta del pane. La consulta es de solo lectura, se guarda en caché unos segundos y se hace fuera del hilo de dibujo."
+      },
+      "long_command_notifications": {
+        "range": "true o false",
+        "d": "Notificación de escritorio cuando termina un comando que duró más de long_command_seconds mientras la ventana no tiene el foco o el pane no es el enfocado. Requiere integración con el shell (OSC 133)."
+      },
+      "long_command_seconds": {
+        "range": "3 a 3600",
+        "d": "Umbral en segundos. Se ajusta al rango; un valor que no es un número vuelve a 15."
+      }
+    },
+    "claude": {
+      "model": {
+        "range": "Un nombre o alias de modelo",
+        "d": "Se pasa a la CLI claude como --model. Vacío o sin definir usa el valor por defecto de la propia CLI."
+      },
+      "show_usage": {
+        "range": "true o false",
+        "d": "Muestra modelo, tiempo, tokens, coste y uso de contexto en la cabecera del panel."
+      }
+    }
+  },
+  "keys": {
+    "ui": {
+      "filterLabel": "Filtrar atajos",
+      "placeholder": "Filtra por acción, tecla o nombre de configuración",
+      "count": "{n} atajos",
+      "countOf": "{n} de {total} atajos",
+      "none": "Ningún atajo coincide con «{q}».",
+      "action": "Acción",
+      "shortcut": "Atajo",
+      "change": "Cómo cambiarlo",
+      "rebind": "Reasignable en Preferencias o con {key}",
+      "fixed": "Fijo",
+      "fixedNote": "No se puede reasignar",
+      "or": "o",
+      "to": "a",
+      "tableLabel": "Atajos de teclado por defecto"
+    },
+    "labels": {
+      "split_vertical": "Dividir en panes lado a lado",
+      "split_horizontal": "Dividir en panes apilados",
+      "close_pane": "Cerrar pane",
+      "toggle_zoom": "Maximizar o restaurar el pane enfocado",
+      "new_tab": "Nueva pestaña",
+      "next_tab": "Pestaña siguiente",
+      "prev_tab": "Pestaña anterior",
+      "move_tab_left": "Mover pestaña a la izquierda",
+      "move_tab_right": "Mover pestaña a la derecha",
+      "rename_tab": "Renombrar pestaña",
+      "toggle_broadcast": "Recorrer broadcast: apagado, todos los panes, grupo",
+      "toggle_broadcast_group_member": "Añadir o quitar del grupo de broadcast",
+      "zoom_in": "Aumentar la fuente (pane enfocado)",
+      "zoom_out": "Reducir la fuente (pane enfocado)",
+      "zoom_reset": "Restablecer la fuente (pane enfocado)",
+      "copy_selection": "Copiar selección",
+      "paste_clipboard": "Pegar del portapapeles",
+      "select_all": "Seleccionar todo",
+      "clear_scrollback": "Limpiar scrollback",
+      "open_search": "Buscar en el scrollback",
+      "open_palette": "Paleta de comandos",
+      "open_preferences": "Abrir preferencias",
+      "ask_claude": "Preguntar a Claude por el último comando",
+      "show_changes": "Cambios de git",
+      "show_agents": "Resumen de agentes",
+      "prev_prompt": "Saltar al prompt anterior",
+      "next_prompt": "Saltar al prompt siguiente",
+      "copy_last_output": "Copiar la salida del último comando",
+      "select_last_output": "Seleccionar la salida del último comando",
+      "focus": "Mover el foco entre panes",
+      "resize": "Redimensionar el pane enfocado (o arrastrar un divisor)",
+      "swap": "Intercambiar pane con su vecino (o arrastrar un título)",
+      "tab_n": "Ir a la pestaña 1 a 9",
+      "scroll_page": "Desplazar el historial una página",
+      "scroll_ends": "Ir al principio o al final del historial",
+      "wheel_zoom": "Zoom de fuente en el pane bajo el puntero",
+      "open_url": "Abrir un enlace",
+      "plugin": "Atajo de una acción de plugin"
+    },
+    "how": {
+      "fixed": "Fijo",
+      "plugin": "Lo declara cada plugin; mira Plugins",
+      "open_url": "Se desactiva con features.clickable_urls"
+    },
+    "notes": {
+      "needsOsc": "Requiere OSC 133 del shell."
+    }
+  },
+  "changelog": {
+    "ui": {
+      "title": "Changelog | MonkeyShell",
+      "description": "Todas las versiones de MonkeyShell, de la más reciente a la más antigua: qué se añadió, cambió, corrigió y reforzó en seguridad, con notas por versión, descargas y un feed Atom.",
+      "eyebrow": "Changelog",
+      "h1": "Qué cambió, versión a versión.",
+      "lede": "Se genera a partir del CHANGELOG.md del proyecto, así que esta página y el repositorio siempre coinciden.",
+      "notesLang": "Las notas de cada versión están escritas en inglés.",
+      "latest": "Última",
+      "unreleased": "Próxima versión",
+      "unreleasedFlag": "Aún no publicada",
+      "unreleasedNote": "Estos cambios están en la rama main y no forman parte de ninguna versión publicada. Cuando salga la siguiente versión pasarán a estar bajo su número.",
+      "released": "Publicada el {date}",
+      "changes": "{n} cambios",
+      "change": "1 cambio",
+      "filterLabel": "Buscar en el changelog",
+      "placeholder": "Buscar cambios",
+      "categoryLabel": "Filtrar por categoría",
+      "all": "Todos",
+      "showing": "Mostrando {n} de {total} cambios",
+      "none": "Ningún cambio coincide con esa búsqueda.",
+      "feed": "Suscribirse (Atom)",
+      "feedTitle": "Versiones de MonkeyShell",
+      "openNotes": "Notas completas",
+      "githubRelease": "Release en GitHub",
+      "compare": "Comparar {a} y {b}",
+      "compareMain": "Comparar {a} y main",
+      "download": "Descargar",
+      "checksum": "Suma SHA-256",
+      "timeline": "Versiones",
+      "allReleases": "Todas las versiones",
+      "previous": "Anterior",
+      "newer": "Siguiente",
+      "summaryLabel": "Resumen",
+      "metaVersion": "Notas de la versión {v} de MonkeyShell | MonkeyShell",
+      "metaVersionDesc": "Qué cambió en MonkeyShell {v}, publicada el {date}: {n} cambios, con descargas y enlaces a la release de GitHub.",
+      "metaUnreleased": "Cambios sin publicar de MonkeyShell | MonkeyShell",
+      "metaUnreleasedDesc": "Cambios integrados en la rama main de MonkeyShell que aún no forman parte de ninguna versión publicada: {n} cambios.",
+      "unreleasedHeading": "Sin publicar",
+      "feedSubtitle": "Notas de versión de MonkeyShell, una terminal con GPU para Linux Wayland."
+    },
+    "categories": {
+      "added": "Añadido",
+      "changed": "Cambiado",
+      "fixed": "Corregido",
+      "security": "Seguridad",
+      "deps": "Dependencias y CI"
+    },
+    "summaries": {
+      "unreleased": "Ajustes de terminal y de apariencia, paleta y cursor configurables, un resumen de agentes, la rama git en los títulos de pane, navegación entre prompts, atajos de plugins y un Ask Claude más barato y con streaming. Además, actualizaciones de dependencias y de seguridad.",
+      "0.3.0": "Barras de título en los panes con arrastre para intercambiar, redimensionado por teclado o por divisor, y la paleta de comandos.",
+      "0.2.0": "El proyecto pasa a llamarse MonkeyShell: nuevos nombres de crates, binario y configuración, con migración para instalaciones existentes.",
+      "0.1.0": "La primera versión pública: pestañas, splits, entrada de ratón y táctil, portapapeles, enlaces, búsqueda en el scrollback, preferencias en vivo, el panel de Claude, plugins y el control socket."
+    }
+  }
+}

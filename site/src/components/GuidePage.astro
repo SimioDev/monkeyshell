@@ -1,0 +1,15 @@
+---
+import Docs from '../layouts/Docs.astro';
+import DocContent from './DocContent.astro';
+import { useDocs, type Lang } from '../i18n';
+import type { Guide } from '../lib/docs';
+
+const { lang, guide } = Astro.props as { lang: Lang; guide: Guide };
+const d = useDocs(lang);
+const g = `guides.${guide}`;
+const sections = d.pick<{ id: string; h: string; next?: boolean; blocks: any[] }[]>(`${g}.sections`);
+const headings = sections.map((s) => ({ id: s.id, text: s.h }));
+---
+<Docs lang={lang} slug={guide} title={d.t(`${g}.title`)} metaTitle={d.t(`${g}.meta`)} description={d.t(`${g}.description`)} lede={d.t(`${g}.lede`)} headings={headings}>
+  <DocContent lang={lang} sections={sections} />
+</Docs>

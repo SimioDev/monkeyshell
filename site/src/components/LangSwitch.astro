@@ -1,6 +1,6 @@
 ---
 import { localePath, type Lang } from '../i18n';
-const { lang, label } = Astro.props as { lang: Lang; label: string };
+const { lang, label, path = '' } = Astro.props as { lang: Lang; label: string; path?: string };
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const items = [
   { l: 'en' as Lang, name: 'English', flag: 'us.svg' },
@@ -11,7 +11,7 @@ const items = [
   {items.map((it) => (
     <a
       class="lang-a"
-      href={localePath(it.l, base)}
+      href={`${localePath(it.l, base)}${path}`}
       hreflang={it.l}
       lang={it.l}
       title={it.name}

@@ -1,0 +1,7 @@
+---
+import ChangelogVersionPage from '../../components/ChangelogVersionPage.astro';
+import { loadReleases } from '../../lib/changelog';
+export const getStaticPaths = () => loadReleases().map((r) => ({ params: { version: r.slug } }));
+const { version } = Astro.params;
+---
+<ChangelogVersionPage lang="en" slug={version!} />

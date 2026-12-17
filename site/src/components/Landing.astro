@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import LangSwitch from './LangSwitch.astro';
+import SiteFooter from './SiteFooter.astro';
 import TerminalDemo from './TerminalDemo';
 import CopyButton from './CopyButton';
 import AskDemo from './AskDemo';
@@ -9,10 +10,14 @@ import KeyFilter from './KeyFilter';
 import InstallTabs from './InstallTabs';
 import CrateMap from './CrateMap';
 import { KEYS } from '../lib/data';
-import { useT, localePath, type Lang } from '../i18n';
+import { useT, useDocs, localePath, type Lang } from '../i18n';
+import { latestRelease } from '../lib/changelog';
 
 const { lang } = Astro.props as { lang: Lang };
 const { t, raw } = useT(lang);
+const docs = useDocs(lang);
+const homePath = localePath(lang, import.meta.env.BASE_URL.replace(/\/$/, ''));
+const latest = latestRelease();
 const repo = 'https://github.com/SimioDev/monkeyshell';
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const site = 'https://simiodev.github.io';
@@ -37,8 +42,6 @@ const heroMeta = raw<{ k: string; v: string }[]>('hero.meta');
 const big = raw<{ n: string; l: string }[]>('perf.big');
 const req = raw<{ b: string; s: string }[]>('install.req');
 const road = raw<{ small: string; h: string; p: string }[]>('road.items');
-const footLinks = raw<string[]>('foot.links');
-const footHref = [repo, `${repo}/releases`, `${repo}/blob/main/CHANGELOG.md`, `${repo}/blob/main/docs/plugins.md`, `${repo}/blob/main/SECURITY.md`, `${repo}/blob/main/CONTRIBUTING.md`, `${repo}/blob/main/LICENSE-MIT`, `${repo}/blob/main/LICENSE-APACHE`, `${repo}/issues`];
 
 const jsonld = [
   {
@@ -86,6 +89,8 @@ const navItems: [string, string][] = [
       </a>
       <nav class="nav" id="nav-menu" aria-label={t('a11y.sections')}>
         {navItems.map(([id, label]) => <a href={`#${id}`}>{label}</a>)}
+        <a href={`${homePath}docs/`}>{docs.t('ui.docs')}</a>
+        <a href={`${homePath}changelog/`}>{docs.t('ui.changelog')}</a>
         <a class="nav-cta" href={repo}>{t('nav.github')}</a>
         <a class="nav-cta" href="#install">{t('nav.install')}</a>
       </nav>
@@ -116,6 +121,7 @@ const navItems: [string, string][] = [
               <CopyButton client:idle text="git clone https://github.com/SimioDev/monkeyshell.git && cd monkeyshell && ./install.sh" label={t('hero.copyLabel')} ui={copyUi} />
             </div>
             <p class="fine">{t('hero.build')} <a href="#install">{t('hero.binary')}</a></p>
+            <p class="fine whats-new"><a href={`${homePath}changelog/${latest.slug}/`}>{docs.t('ui.whatsNew', { v: latest.tag! })}</a></p>
           </div>
           <div class="stag mt-6 flex flex-wrap gap-3" style="--i:4">
             <a class="btn btn-solid" href={`${repo}/releases`}>{t('hero.download')}</a>
@@ -329,20 +335,7 @@ const navItems: [string, string][] = [
     </section>
   </main>
 
-  <footer class="foot">
-    <div class="wrap">
-      <div class="foot-top">
-        <div>
-          <a class="brand" href="#top" aria-label={t('a11y.home')}><img src={`${base}/assets/logo-96.png`} width="32" height="32" alt="" /><span>monkeyshell</span></a>
-          <p class="foot-p" set:html={t('foot.p')} />
-        </div>
-        <nav class="foot-nav" aria-label={t('a11y.projectLinks')}>
-          {footLinks.map((l, i) => <a href={footHref[i]}>{l}</a>)}
-        </nav>
-      </div>
-      <p class="foot-fine">{t('foot.fine')}</p>
-    </div>
-  </footer>
+  <SiteFooter lang={lang} />
 
   <script>
     import { startCells } from '../lib/cells';

@@ -1,0 +1,86 @@
+---
+import Base from '../layouts/Base.astro';
+import SiteHeader from './SiteHeader.astro';
+import SiteFooter from './SiteFooter.astro';
+import ReleaseCard from './ReleaseCard.astro';
+import { useT, useDocs, localePath, type Lang } from '../i18n';
+import { CATEGORIES, loadReleases, latestRelease } from '../lib/changelog';
+import '../styles/docs.css';
+
+const { lang } = Astro.props as { lang: Lang };
+const { t } = useT(lang);
+const d = useDocs(lang);
+const ui = d.pick<Record<string, string>>('changelog.ui');
+const cats = d.pick<Record<string, string>>('changelog.categories');
+const releases = loadReleases();
+const latest = latestRelease();
+const total = releases.reduce((n, r) => n + r.entries.length, 0);
+const used = CATEGORIES.filter((c) => releases.some((r) => r.entries.some((e) => e.category === c)));
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const site = 'https://simiodev.github.io';
+const home = localePath(lang, base);
+const path = 'changelog/';
+const url = `${site}${home}${path}`;
+const feedHref = `${base}${lang === 'es' ? '/es' : ''}/changelog/feed.xml`;
+const jsonld = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'TechArticle',
+    headline: ui.h1,
+    description: ui.description,
+    inLanguage: lang,
+    url,
+    mainEntityOfPage: url,
+    image: `${site}${base}/assets/og${lang === 'es' ? '-es' : ''}.png`,
+    author: { '@type': 'Person', name: 'Nestor F. Cabrera', url: 'https://github.com/SimioDev' },
+    isPartOf: { '@type': 'WebSite', name: 'MonkeyShell', url: `${site}${home}` },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: d.t('ui.home'), item: `${site}${home}` },
+      { '@type': 'ListItem', position: 2, name: d.t('ui.changelog'), item: url },
+    ],
+  },
+];
+---
+<Base lang={lang} title={ui.title} description={ui.description} ogTitle={ui.title} ogAlt={t('meta.ogAlt')} path={path} ogType="article" jsonld={jsonld} feed={{ href: feedHref, title: ui.feedTitle }}>
+  <SiteHeader lang={lang} path={path} current="changelog" />
+  <main id="main" class="docs-main cl-main">
+    <div class="wrap">
+      <nav class="crumbs" aria-label={d.t('ui.breadcrumbs')}>
+        <ol>
+          <li><a href={home}>{d.t('ui.home')}</a></li>
+          <li><span aria-current="page">{d.t('ui.changelog')}</span></li>
+        </ol>
+      </nav>
+      <header class="docs-head cl-head">
+        <p class="eyebrow"><span class="live" aria-hidden="true"></span>{ui.eyebrow}</p>
+        <h1>{ui.h1}</h1>
+        <p class="docs-lede">{ui.lede}</p>
+        <p class="fine">{lang === 'es' ? ui.notesLang : ''}</p>
+        <p class="cl-feed"><a class="btn btn-ghost btn-sm" href={feedHref}>{ui.feed}</a><a class="btn btn-ghost btn-sm" href={`${home}docs/`}>{d.t('ui.docs')}</a></p>
+      </header>
+      <div class="cl-bar" data-cl hidden>
+        <label class="kfilter">
+          <span class="vh">{ui.filterLabel}</span>
+          <input type="search" data-q placeholder={ui.placeholder} autocomplete="off" spellcheck="false" />
+        </label>
+        <div class="cl-chips" role="group" aria-label={ui.categoryLabel}>
+          <button type="button" class="chip" data-cat="all" aria-pressed="true">{ui.all}</button>
+          {used.map((c) => <button type="button" class="chip" data-cat={c} aria-pressed="false">{cats[c]}</button>)}
+        </div>
+        <p class="kcount" role="status" aria-live="polite" data-count data-tpl={ui.showing} data-total={String(total)}>{ui.showing.replace('{n}', String(total)).replace('{total}', String(total))}</p>
+      </div>
+      <p class="cl-none" data-none hidden>{ui.none}</p>
+      <div class="timeline" data-timeline>
+        {releases.map((r) => <ReleaseCard lang={lang} release={r} latest={r.version === latest.version} />)}
+      </div>
+    </div>
+  </main>
+  <SiteFooter lang={lang} />
+  <script>
+    import '../scripts/changelog';
+  </script>
+</Base>

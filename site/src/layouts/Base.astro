@@ -11,11 +11,14 @@ interface Props {
   lang: Lang;
   jsonld?: unknown[];
   alternates?: boolean;
+  path?: string;
+  ogType?: 'website' | 'article';
+  feed?: { href: string; title: string };
 }
-const { title, description, ogTitle, ogAlt, lang, jsonld = [], alternates = true } = Astro.props;
+const { title, description, ogTitle, ogAlt, lang, jsonld = [], alternates = true, path = '', ogType = 'website', feed } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const site = 'https://simiodev.github.io';
-const abs = (l: Lang) => `${site}${localePath(l, base)}`;
+const abs = (l: Lang) => `${site}${localePath(l, base)}${path}`;
 const og = `${site}${base}/assets/og${lang === 'es' ? '-es' : ''}.png`;
 ---
 <!doctype html>
@@ -34,8 +37,9 @@ const og = `${site}${base}/assets/og${lang === 'es' ? '-es' : ''}.png`;
     <link rel="icon" type="image/png" sizes="32x32" href={`${base}/assets/favicon-32.png`} />
     <link rel="icon" type="image/png" sizes="64x64" href={`${base}/assets/favicon-64.png`} />
     <link rel="apple-touch-icon" href={`${base}/assets/apple-touch-icon.png`} />
+    {feed && <link rel="alternate" type="application/atom+xml" title={feed.title} href={feed.href} />}
     <link rel="sitemap" href={`${base}/sitemap-index.xml`} />
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ogType} />
     <meta property="og:site_name" content="MonkeyShell" />
     <meta property="og:title" content={ogTitle ?? title} />
     <meta property="og:description" content={description} />
