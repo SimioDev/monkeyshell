@@ -2,6 +2,7 @@ mod agent_worktree;
 mod agents;
 mod agents_panel;
 mod app;
+mod bell;
 mod branch_cache;
 mod context_menu;
 mod control_socket;
@@ -2342,7 +2343,7 @@ mod control_socket_app_tests {
     #[test]
     fn a_real_bell_never_starts_the_bell_flash_when_the_feature_is_disabled() {
         let mut config = Config::default();
-        config.features.bell_flash = false;
+        config.terminal.bell = monkeyshell_config::BellSettings::NONE;
         let mut app = App::new(config, std::env::temp_dir().join("monkeyshell-control-test-config-no-bell.toml"));
         let pane_id = app.tabs[0].focused;
         app.control_send_input(pane_id.raw(), b"printf '\\a'\n");

@@ -141,6 +141,7 @@ pub(crate) struct App {
     pub(crate) chrome_cell_size: (f32, f32),
     pub(crate) chrome_font_size: f32,
     pub(crate) window_focused: bool,
+    pub(crate) bell_limiter: crate::bell::BellLimiter,
     pub(crate) resize_dirty: bool,
     pub(crate) scroll_dirty: bool,
     pub(crate) selection_dirty: bool,
@@ -265,6 +266,7 @@ impl App {
             chrome_cell_size: cell_size,
             chrome_font_size,
             window_focused: true,
+            bell_limiter: crate::bell::BellLimiter::default(),
             resize_dirty: false,
             scroll_dirty: false,
             selection_dirty: false,
@@ -1084,6 +1086,12 @@ impl App {
                                         "Keep open shows the exit code until you press Enter. Restart relaunches \
                                          the shell, and stops after 3 exits in under 2 s.",
                                     );
+                                    ui.add_space(8.0);
+                                    ui.separator();
+                                    ui.label(egui::RichText::new("Bell").strong());
+                                    ui.checkbox(&mut terminal.bell.visual, "Visual flash");
+                                    ui.checkbox(&mut terminal.bell.audible, "Play the system bell sound");
+                                    ui.checkbox(&mut terminal.bell.urgent, "Flag the window as urgent while unfocused");
                                     for issue in &terminal_issues {
                                         ui.colored_label(egui::Color32::from_rgb(230, 160, 60), issue);
                                     }
@@ -2973,6 +2981,7 @@ impl App {
     pub(crate) fn pump_pty(&mut self) -> bool {
         let mut dirty = false;
         let mut osc52_clipboard_copy: Option<String> = None;
+        let mut bell_rung = false;
         let focused_pane = self.tabs.get(self.active_tab).map(|tab| tab.focused);
         let mut long_command_notices: Vec<crate::long_command::LongCommandNotice> = Vec::new();
         for (pane_id, pane) in self.panes.iter_mut() {
@@ -2984,8 +2993,11 @@ impl App {
                     Ok(n) => {
                         pane.vt.feed(&buf[..n]);
                         crate::terminal_behavior::scroll_for_output(&mut pane.vt, &self.config.terminal);
-                        if pane.vt.bell_rung() && self.config.features.bell_flash {
-                            pane.bell_flash_started = Some(Instant::now());
+                        if pane.vt.bell_rung() {
+                            bell_rung = true;
+                            if self.config.terminal.bell.visual {
+                                pane.bell_flash_started = Some(Instant::now());
+                            }
                         }
                         let pending_writes = pane.vt.take_pending_writes();
                         if !pending_writes.is_empty() {
@@ -3032,6 +3044,17 @@ impl App {
                         duration,
                     ));
                 }
+            }
+        }
+        if bell_rung {
+            let actions = self.bell_limiter.decide(self.config.terminal.bell, self.window_focused, Instant::now());
+            if actions.audible {
+                crate::bell::play_system_bell();
+            }
+            if actions.urgent
+                && let Some(window) = self.window
+            {
+                window.request_user_attention(Some(winit::window::UserAttentionType::Informational));
             }
         }
         for notice in &long_command_notices {
