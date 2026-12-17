@@ -1,6 +1,6 @@
 # MonkeyShell — Agent Instructions
 
-Terminal emulator en Rust para Linux/GNOME/Wayland (único target soportado — nada de código condicional para Windows/macOS). Reemplaza Terminator como daily driver de Nestor, combinando lo mejor de Alacritty/Kitty/WezTerm/Ghostty/Warp. Spec completo: `docs/2026-11-20-monkeyshell-design.md`.
+Terminal emulator en Rust para Linux/GNOME/Wayland (único target soportado — nada de código condicional para Windows/macOS). Es el terminal de uso diario de Nestor y busca combinar lo mejor de Alacritty/Kitty/WezTerm/Ghostty/Warp. Spec completo: `docs/2026-11-20-monkeyshell-design.md`.
 
 ## Arquitectura
 
