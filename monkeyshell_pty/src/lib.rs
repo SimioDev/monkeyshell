@@ -19,6 +19,26 @@ pub struct Pty {
     exited: bool,
 }
 
+impl Drop for Pty {
+    fn drop(&mut self) {
+        if self.exited {
+            return;
+        }
+        let pid = self.child_pid;
+        let _ = kill(pid, Signal::SIGHUP);
+        let mut status: libc::c_int = 0;
+        let reaped = unsafe { libc::waitpid(pid.as_raw(), &mut status, libc::WNOHANG) };
+        if reaped == 0 {
+            std::thread::spawn(move || {
+                let mut status: libc::c_int = 0;
+                unsafe {
+                    libc::waitpid(pid.as_raw(), &mut status, 0);
+                }
+            });
+        }
+    }
+}
+
 pub const FALLBACK_SHELL: &str = "/bin/sh";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -202,6 +222,10 @@ impl Pty {
             libc::ioctl(self.master.as_raw_fd(), libc::TIOCSWINSZ, &winsize);
         }
         let _ = kill(self.child_pid, Signal::SIGWINCH);
+    }
+
+    pub fn pid(&self) -> u32 {
+        self.child_pid.as_raw() as u32
     }
 
     pub fn try_wait(&mut self) -> Option<ExitStatus> {
