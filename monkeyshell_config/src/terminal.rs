@@ -134,12 +134,12 @@ impl TerminalSettings {
 
 #[derive(Deserialize)]
 #[serde(untagged)]
-enum Lenient<T> {
+pub(crate) enum Lenient<T> {
     Value(T),
     Other(serde::de::IgnoredAny),
 }
 
-fn lenient<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+pub(crate) fn lenient<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
 where
     D: serde::Deserializer<'de>,
     T: Deserialize<'de>,
@@ -158,7 +158,7 @@ enum LenientInt {
     Other(serde::de::IgnoredAny),
 }
 
-fn lenient_int<'de, D>(deserializer: D) -> Result<Option<i64>, D::Error>
+pub(crate) fn lenient_int<'de, D>(deserializer: D) -> Result<Option<i64>, D::Error>
 where
     D: serde::Deserializer<'de>,
 {

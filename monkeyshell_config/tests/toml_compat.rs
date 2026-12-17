@@ -1,4 +1,8 @@
-use monkeyshell_config::{BellSettings, Config, ExitAction, KeyAction, KeyCombo, TerminalSettings};
+use monkeyshell_config::{
+    Appearance, BellSettings, Config, CursorSettings, CursorShapeSetting, ExitAction, KeyAction, KeyCombo,
+    PALETTE_PRESETS, TerminalSettings, UnfocusedCursor, load_profile, save_profile,
+};
+use monkeyshell_vt::{DEFAULT_PALETTE, Rgb};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const USER_FILE: &str = r##"# my terminal
@@ -255,4 +259,189 @@ fn a_malformed_terminal_section_never_discards_the_rest_of_the_file() {
     assert_eq!(config.terminal.word_chars, "-,./?%&#:_=+@~");
     assert!(config.terminal.smart_copy);
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
+}
+
+fn load_text(tag: &str, text: &str) -> Config {
+    let path = tmp_path(tag);
+    std::fs::write(&path, text).unwrap();
+    let (config, status) = Config::load_with_status(&path);
+    assert_eq!(status, None);
+    std::fs::remove_dir_all(path.parent().unwrap()).ok();
+    config
+}
+
+fn rgb(r: u8, g: u8, b: u8) -> Rgb {
+    Rgb { r, g, b }
+}
+
+#[test]
+fn an_old_file_without_appearance_keys_gets_the_current_look() {
+    let config = load_text("old_appearance", USER_FILE);
+    assert_eq!(config.appearance, Appearance::default());
+    assert_eq!(config.appearance.palette, DEFAULT_PALETTE);
+    assert!(!config.appearance.bold_is_bright);
+    assert!(config.appearance.allow_bold);
+    assert_eq!(config.appearance.inactive_pane_dim, 0.0);
+    assert_eq!(config.appearance.title_active_color, None);
+    assert_eq!(config.appearance.cursor.shape, CursorShapeSetting::Block);
+    assert!(!config.appearance.cursor.blink);
+    assert_eq!(config.appearance.cursor.blink_interval_ms, 530);
+    assert_eq!(config.appearance.cursor.color, None);
+    assert_eq!(config.appearance.cursor.unfocused, UnfocusedCursor::Hollow);
+}
+
+#[test]
+fn saving_a_default_appearance_writes_no_new_keys() {
+    let path = tmp_path("no_new_keys");
+    Config::default().save(&path).unwrap();
+    let written = std::fs::read_to_string(&path).unwrap();
+    for key in ["\npalette =", "bold_is_bright", "allow_bold", "inactive_pane_dim", "title_active_color", "title_inactive_color", "title_broadcast_color", "[cursor]"] {
+        assert!(!written.contains(key), "{key} leaked into {written}");
+    }
+    std::fs::remove_dir_all(path.parent().unwrap()).ok();
+}
+
+#[test]
+fn a_bad_palette_entry_falls_back_to_the_default_of_that_position_only() {
+    let config = load_text(
+        "palette_bad_entry",
+        "[colors]\npalette = [\"#010203\", \"nope\", \"#040506\", 7, \"#12345\", \"#0a0b0c\"]\n",
+    );
+    let palette = config.appearance.palette;
+    assert_eq!(palette[0], rgb(1, 2, 3));
+    assert_eq!(palette[1], DEFAULT_PALETTE[1]);
+    assert_eq!(palette[2], rgb(4, 5, 6));
+    assert_eq!(palette[3], DEFAULT_PALETTE[3]);
+    assert_eq!(palette[4], DEFAULT_PALETTE[4]);
+    assert_eq!(palette[5], rgb(10, 11, 12));
+    assert_eq!(&palette[6..], &DEFAULT_PALETTE[6..]);
+}
+
+#[test]
+fn a_short_palette_keeps_defaults_and_a_long_one_is_truncated() {
+    let short = load_text("palette_short", "[colors]\npalette = [\"#ffffff\"]\n");
+    assert_eq!(short.appearance.palette[0], rgb(255, 255, 255));
+    assert_eq!(&short.appearance.palette[1..], &DEFAULT_PALETTE[1..]);
+    let entries: Vec<String> = (0..40).map(|_| "\"#102030\"".to_string()).collect();
+    let long = load_text("palette_long", &format!("[colors]\npalette = [{}]\n", entries.join(",")));
+    assert!(long.appearance.palette.iter().all(|c| *c == rgb(16, 32, 48)));
+}
+
+#[test]
+fn a_palette_of_the_wrong_type_is_ignored_without_discarding_the_file() {
+    let config = load_text("palette_wrong_type", "font_size = 17\n[colors]\npalette = \"#ffffff\"\nbold_is_bright = true\n");
+    assert_eq!(config.font_size, 17.0);
+    assert_eq!(config.appearance.palette, DEFAULT_PALETTE);
+    assert!(config.appearance.bold_is_bright);
+}
+
+#[test]
+fn bold_and_dim_keys_are_lenient_and_clamped() {
+    let config = load_text(
+        "bold_dim",
+        "[colors]\nbold_is_bright = \"yes\"\nallow_bold = false\ninactive_pane_dim = 5\n",
+    );
+    assert!(!config.appearance.bold_is_bright);
+    assert!(!config.appearance.allow_bold);
+    assert_eq!(config.appearance.inactive_pane_dim, 0.8);
+    assert_eq!(load_text("dim_neg", "[colors]\ninactive_pane_dim = -1.5\n").appearance.inactive_pane_dim, 0.0);
+    assert_eq!(load_text("dim_mid", "[colors]\ninactive_pane_dim = 0.35\n").appearance.inactive_pane_dim, 0.35);
+    assert_eq!(load_text("dim_str", "[colors]\ninactive_pane_dim = \"x\"\n").appearance.inactive_pane_dim, 0.0);
+}
+
+#[test]
+fn the_cursor_section_is_tolerant_field_by_field() {
+    let config = load_text(
+        "cursor_tolerant",
+        "[cursor]\nshape = \"beam\"\nblink = \"often\"\nblink_interval_ms = 99999\ncolor = \"zzz\"\nunfocused = \"none\"\n",
+    );
+    let cursor = config.appearance.cursor;
+    assert_eq!(cursor.shape, CursorShapeSetting::Beam);
+    assert!(!cursor.blink);
+    assert_eq!(cursor.blink_interval_ms, 2000);
+    assert_eq!(cursor.color, None);
+    assert_eq!(cursor.unfocused, UnfocusedCursor::None);
+    let low = load_text("cursor_low", "[cursor]\nblink_interval_ms = 5\nshape = \"star\"\ncolor = \"#ff8800\"\n");
+    assert_eq!(low.appearance.cursor.blink_interval_ms, 100);
+    assert_eq!(low.appearance.cursor.shape, CursorShapeSetting::Block);
+    assert_eq!(low.appearance.cursor.color, Some(rgb(255, 136, 0)));
+    let broken = load_text("cursor_not_table", "font_size = 18\ncursor = 3\n");
+    assert_eq!(broken.font_size, 18.0);
+    assert_eq!(broken.appearance.cursor, CursorSettings::default());
+}
+
+#[test]
+fn title_colors_parse_and_invalid_ones_fall_back_to_the_built_in_look() {
+    let config = load_text(
+        "title_colors",
+        "[colors]\ntitle_active_color = \"#112233\"\ntitle_inactive_color = \"bad\"\ntitle_broadcast_color = \"#aabbcc\"\n",
+    );
+    assert_eq!(config.appearance.title_active_color, Some(rgb(0x11, 0x22, 0x33)));
+    assert_eq!(config.appearance.title_inactive_color, None);
+    assert_eq!(config.appearance.title_broadcast_color, Some(rgb(0xaa, 0xbb, 0xcc)));
+}
+
+fn customised() -> Config {
+    let mut palette = DEFAULT_PALETTE;
+    palette[1] = rgb(1, 2, 3);
+    palette[15] = rgb(250, 251, 252);
+    Config {
+        appearance: Appearance {
+            palette,
+            bold_is_bright: true,
+            allow_bold: false,
+            cursor: CursorSettings {
+                shape: CursorShapeSetting::Underline,
+                blink: true,
+                blink_interval_ms: 800,
+                color: Some(rgb(9, 8, 7)),
+                unfocused: UnfocusedCursor::Same,
+            },
+            inactive_pane_dim: 0.4,
+            title_active_color: Some(rgb(10, 20, 30)),
+            title_inactive_color: Some(rgb(40, 50, 60)),
+            title_broadcast_color: Some(rgb(70, 80, 90)),
+        },
+        ..Config::default()
+    }
+}
+
+#[test]
+fn a_fully_customised_appearance_round_trips_through_the_config_file() {
+    let path = tmp_path("appearance_round_trip");
+    let config = customised();
+    config.save(&path).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("[cursor]") && text.contains("palette"));
+    assert_eq!(Config::load_or_default(&path), config);
+    std::fs::remove_dir_all(path.parent().unwrap()).ok();
+}
+
+#[test]
+fn profiles_store_and_restore_the_whole_appearance_and_old_profiles_still_load() {
+    let path = tmp_path("appearance_profiles");
+    let dir = path.parent().unwrap().join("profiles");
+    let config = customised();
+    save_profile(&dir, "neon", &config).unwrap();
+    let loaded = load_profile(&dir, "neon").unwrap();
+    assert_eq!(loaded.appearance, config.appearance);
+    std::fs::write(dir.join("legacy.toml"), USER_FILE).unwrap();
+    let legacy = load_profile(&dir, "legacy").unwrap();
+    assert_eq!(legacy.appearance, Appearance::default());
+    assert_eq!(legacy.font_family, "Fira Code");
+    std::fs::remove_dir_all(path.parent().unwrap()).ok();
+}
+
+#[test]
+fn builtin_palette_presets_are_named_distinct_and_start_with_the_current_default() {
+    let names: Vec<&str> = PALETTE_PRESETS.iter().map(|preset| preset.name).collect();
+    assert_eq!(names, ["Default (current)", "Solarized Dark", "Dracula", "Gruvbox Dark", "Tango"]);
+    assert_eq!(PALETTE_PRESETS[0].colors, DEFAULT_PALETTE);
+    for preset in &PALETTE_PRESETS {
+        assert_ne!(preset.colors[1], preset.colors[2], "{}", preset.name);
+    }
+    assert_eq!(PALETTE_PRESETS[1].colors[4], rgb(0x26, 0x8b, 0xd2));
+    assert_eq!(PALETTE_PRESETS[2].colors[1], rgb(0xff, 0x55, 0x55));
+    assert_eq!(PALETTE_PRESETS[3].colors[3], rgb(0xd7, 0x99, 0x21));
+    assert_eq!(PALETTE_PRESETS[4].colors[2], rgb(0x4e, 0x9a, 0x06));
 }

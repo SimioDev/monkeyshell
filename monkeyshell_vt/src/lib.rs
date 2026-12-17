@@ -56,6 +56,52 @@ use vte::ansi::{ClearMode, Color, CursorShape as VteCursorShape, Handler, NamedC
 /// directly without a conversion layer.
 pub use vte::ansi::Rgb;
 
+pub const PALETTE_LEN: usize = 16;
+
+pub const DEFAULT_PALETTE: [Rgb; PALETTE_LEN] = [
+    Rgb { r: 0x1d, g: 0x1f, b: 0x21 },
+    Rgb { r: 0xcc, g: 0x66, b: 0x66 },
+    Rgb { r: 0xb5, g: 0xbd, b: 0x68 },
+    Rgb { r: 0xf0, g: 0xc6, b: 0x74 },
+    Rgb { r: 0x81, g: 0xa2, b: 0xbe },
+    Rgb { r: 0xb2, g: 0x94, b: 0xbb },
+    Rgb { r: 0x8a, g: 0xbe, b: 0xb7 },
+    Rgb { r: 0xc5, g: 0xc8, b: 0xc6 },
+    Rgb { r: 0x66, g: 0x66, b: 0x66 },
+    Rgb { r: 0xd5, g: 0x4e, b: 0x53 },
+    Rgb { r: 0xb9, g: 0xca, b: 0x4a },
+    Rgb { r: 0xe7, g: 0xc5, b: 0x47 },
+    Rgb { r: 0x7a, g: 0xa6, b: 0xda },
+    Rgb { r: 0xc3, g: 0x97, b: 0xd8 },
+    Rgb { r: 0x70, g: 0xc0, b: 0xb1 },
+    Rgb { r: 0xea, g: 0xea, b: 0xea },
+];
+
+pub fn effective_bold(bold: bool, allow_bold: bool) -> bool {
+    bold && allow_bold
+}
+
+fn brighten_for_bold(color: Color, bold: bool, bold_is_bright: bool) -> Color {
+    if !(bold && bold_is_bright) {
+        return color;
+    }
+    match color {
+        Color::Named(named) => match named {
+            NamedColor::Black => Color::Named(NamedColor::BrightBlack),
+            NamedColor::Red => Color::Named(NamedColor::BrightRed),
+            NamedColor::Green => Color::Named(NamedColor::BrightGreen),
+            NamedColor::Yellow => Color::Named(NamedColor::BrightYellow),
+            NamedColor::Blue => Color::Named(NamedColor::BrightBlue),
+            NamedColor::Magenta => Color::Named(NamedColor::BrightMagenta),
+            NamedColor::Cyan => Color::Named(NamedColor::BrightCyan),
+            NamedColor::White => Color::Named(NamedColor::BrightWhite),
+            other => Color::Named(other),
+        },
+        Color::Indexed(index @ 0..=7) => Color::Indexed(index + 8),
+        other => other,
+    }
+}
+
 /// A single resolved terminal grid cell: character plus concrete colors.
 ///
 /// Colors are always resolved to a concrete `Rgb` here (never left as a
@@ -120,11 +166,13 @@ impl Default for Cell {
                 Color::Named(NamedColor::Foreground),
                 FALLBACK_FOREGROUND,
                 FALLBACK_BACKGROUND,
+                &DEFAULT_PALETTE,
             ),
             bg: resolve_color(
                 Color::Named(NamedColor::Background),
                 FALLBACK_FOREGROUND,
                 FALLBACK_BACKGROUND,
+                &DEFAULT_PALETTE,
             ),
             inverse: false,
             wide_spacer: false,
@@ -1085,6 +1133,9 @@ pub struct Vt {
     parser: vte::ansi::Processor,
     default_fg: Rgb,
     default_bg: Rgb,
+    palette: [Rgb; PALETTE_LEN],
+    bold_is_bright: bool,
+    allow_bold: bool,
     selection_damaged: bool,
     events: TermEventSink,
     title: Option<String>,
@@ -1120,6 +1171,9 @@ impl Vt {
             parser: vte::ansi::Processor::new(),
             default_fg,
             default_bg,
+            palette: DEFAULT_PALETTE,
+            bold_is_bright: false,
+            allow_bold: true,
             selection_damaged: false,
             events,
             title: None,
@@ -1509,14 +1563,20 @@ impl Vt {
         let point = Point::new(Line(line), Column(col));
         let cell = &grid[point];
         let (search_match, search_active_match) = self.point_search_highlight(point);
+        let bold = cell.flags.contains(term::cell::Flags::BOLD);
         Cell {
             c: cell.c,
-            fg: resolve_color(cell.fg, self.default_fg, self.default_bg),
-            bg: resolve_color(cell.bg, self.default_fg, self.default_bg),
+            fg: resolve_color(
+                brighten_for_bold(cell.fg, bold, self.bold_is_bright),
+                self.default_fg,
+                self.default_bg,
+                &self.palette,
+            ),
+            bg: resolve_color(cell.bg, self.default_fg, self.default_bg, &self.palette),
             inverse: cell.flags.contains(term::cell::Flags::INVERSE),
             wide_spacer: cell.flags.contains(term::cell::Flags::WIDE_CHAR_SPACER),
             selected: self.point_selected(point),
-            bold: cell.flags.contains(term::cell::Flags::BOLD),
+            bold: effective_bold(bold, self.allow_bold),
             underline: cell.flags.intersects(term::cell::Flags::ALL_UNDERLINES),
             dim: cell.flags.contains(term::cell::Flags::DIM),
             hidden: cell.flags.contains(term::cell::Flags::HIDDEN),
@@ -1555,6 +1615,24 @@ impl Vt {
                 CursorShape::Block
             }
         }
+    }
+
+    pub fn cursor_blinking(&self) -> bool {
+        self.term.cursor_style().blinking
+    }
+
+    pub fn set_cursor_defaults(&mut self, shape: CursorShape, blinking: bool) {
+        let shape = match shape {
+            CursorShape::Underline => VteCursorShape::Underline,
+            CursorShape::Beam => VteCursorShape::Beam,
+            CursorShape::Block | CursorShape::HollowBlock => VteCursorShape::Block,
+        };
+        let style = vte::ansi::CursorStyle { shape, blinking };
+        if self.term_options.default_cursor_style == style {
+            return;
+        }
+        self.term_options.default_cursor_style = style;
+        self.term.set_options(self.term_options.clone());
     }
 
     pub fn alt_screen_active(&self) -> bool {
@@ -1766,6 +1844,27 @@ impl Vt {
     pub fn set_default_colors(&mut self, fg: Rgb, bg: Rgb) {
         self.default_fg = fg;
         self.default_bg = bg;
+    }
+
+    pub fn set_palette(&mut self, palette: [Rgb; PALETTE_LEN]) {
+        if self.palette == palette {
+            return;
+        }
+        self.palette = palette;
+        self.selection_damaged = true;
+    }
+
+    pub fn palette(&self) -> &[Rgb; PALETTE_LEN] {
+        &self.palette
+    }
+
+    pub fn set_bold_style(&mut self, bold_is_bright: bool, allow_bold: bool) {
+        if self.bold_is_bright == bold_is_bright && self.allow_bold == allow_bold {
+            return;
+        }
+        self.bold_is_bright = bold_is_bright;
+        self.allow_bold = allow_bold;
+        self.selection_damaged = true;
     }
 
     pub fn bell_rung(&mut self) -> bool {
@@ -2036,15 +2135,15 @@ fn find_matches(text: &str, pattern: &str) -> Vec<(usize, usize)> {
     matches
 }
 
-fn resolve_color(color: Color, default_fg: Rgb, default_bg: Rgb) -> Rgb {
+fn resolve_color(color: Color, default_fg: Rgb, default_bg: Rgb, palette: &[Rgb; PALETTE_LEN]) -> Rgb {
     match color {
         Color::Spec(rgb) => rgb,
         Color::Named(NamedColor::Foreground) | Color::Named(NamedColor::BrightForeground) => {
             default_fg
         }
         Color::Named(NamedColor::Background) => default_bg,
-        Color::Named(named) => named_color(named),
-        Color::Indexed(index) => indexed_color(index),
+        Color::Named(named) => named_color(named, palette),
+        Color::Indexed(index) => indexed_color(index, palette),
     }
 }
 
@@ -2053,25 +2152,25 @@ fn resolve_color(color: Color, default_fg: Rgb, default_bg: Rgb) -> Rgb {
 /// 2026-11-21), not the Tango/GNOME-Terminal palette Terminator ships with
 /// and not the harsh saturated-primary palette (pure 255/0/0 red, 0/255/0
 /// green, 0/0/255 blue) that early terminals used.
-fn named_color(named: NamedColor) -> Rgb {
+fn named_color(named: NamedColor, palette: &[Rgb; PALETTE_LEN]) -> Rgb {
     let rgb = |r: u8, g: u8, b: u8| Rgb { r, g, b };
     match named {
-        NamedColor::Black => rgb(0x1d, 0x1f, 0x21),
-        NamedColor::Red => rgb(0xcc, 0x66, 0x66),
-        NamedColor::Green => rgb(0xb5, 0xbd, 0x68),
-        NamedColor::Yellow => rgb(0xf0, 0xc6, 0x74),
-        NamedColor::Blue => rgb(0x81, 0xa2, 0xbe),
-        NamedColor::Magenta => rgb(0xb2, 0x94, 0xbb),
-        NamedColor::Cyan => rgb(0x8a, 0xbe, 0xb7),
-        NamedColor::White => rgb(0xc5, 0xc8, 0xc6),
-        NamedColor::BrightBlack => rgb(0x66, 0x66, 0x66),
-        NamedColor::BrightRed => rgb(0xd5, 0x4e, 0x53),
-        NamedColor::BrightGreen => rgb(0xb9, 0xca, 0x4a),
-        NamedColor::BrightYellow => rgb(0xe7, 0xc5, 0x47),
-        NamedColor::BrightBlue => rgb(0x7a, 0xa6, 0xda),
-        NamedColor::BrightMagenta => rgb(0xc3, 0x97, 0xd8),
-        NamedColor::BrightCyan => rgb(0x70, 0xc0, 0xb1),
-        NamedColor::BrightWhite => rgb(0xea, 0xea, 0xea),
+        NamedColor::Black
+        | NamedColor::Red
+        | NamedColor::Green
+        | NamedColor::Yellow
+        | NamedColor::Blue
+        | NamedColor::Magenta
+        | NamedColor::Cyan
+        | NamedColor::White
+        | NamedColor::BrightBlack
+        | NamedColor::BrightRed
+        | NamedColor::BrightGreen
+        | NamedColor::BrightYellow
+        | NamedColor::BrightBlue
+        | NamedColor::BrightMagenta
+        | NamedColor::BrightCyan
+        | NamedColor::BrightWhite => palette[palette_slot(named).unwrap_or_default()],
         NamedColor::Foreground | NamedColor::BrightForeground => rgb(0xd3, 0xd7, 0xcf),
         NamedColor::Background => rgb(0x00, 0x00, 0x00),
         NamedColor::Cursor => rgb(0xd3, 0xd7, 0xcf),
@@ -2089,9 +2188,9 @@ fn named_color(named: NamedColor) -> Rgb {
 
 /// Standard xterm 256-color cube/grayscale resolution for indices 16..=255;
 /// indices 0..16 fall back to the same table as the named ANSI colors.
-fn indexed_color(index: u8) -> Rgb {
+fn indexed_color(index: u8, palette: &[Rgb; PALETTE_LEN]) -> Rgb {
     match index {
-        0..=15 => named_color(named_color_for_index(index)),
+        0..=15 => palette[index as usize],
         16..=231 => {
             let i = index - 16;
             let r = i / 36;
@@ -2115,25 +2214,26 @@ fn indexed_color(index: u8) -> Rgb {
     }
 }
 
-fn named_color_for_index(index: u8) -> NamedColor {
-    match index {
-        0 => NamedColor::Black,
-        1 => NamedColor::Red,
-        2 => NamedColor::Green,
-        3 => NamedColor::Yellow,
-        4 => NamedColor::Blue,
-        5 => NamedColor::Magenta,
-        6 => NamedColor::Cyan,
-        7 => NamedColor::White,
-        8 => NamedColor::BrightBlack,
-        9 => NamedColor::BrightRed,
-        10 => NamedColor::BrightGreen,
-        11 => NamedColor::BrightYellow,
-        12 => NamedColor::BrightBlue,
-        13 => NamedColor::BrightMagenta,
-        14 => NamedColor::BrightCyan,
-        _ => NamedColor::BrightWhite,
-    }
+fn palette_slot(named: NamedColor) -> Option<usize> {
+    Some(match named {
+        NamedColor::Black => 0,
+        NamedColor::Red => 1,
+        NamedColor::Green => 2,
+        NamedColor::Yellow => 3,
+        NamedColor::Blue => 4,
+        NamedColor::Magenta => 5,
+        NamedColor::Cyan => 6,
+        NamedColor::White => 7,
+        NamedColor::BrightBlack => 8,
+        NamedColor::BrightRed => 9,
+        NamedColor::BrightGreen => 10,
+        NamedColor::BrightYellow => 11,
+        NamedColor::BrightBlue => 12,
+        NamedColor::BrightMagenta => 13,
+        NamedColor::BrightCyan => 14,
+        NamedColor::BrightWhite => 15,
+        _ => return None,
+    })
 }
 
 #[cfg(test)]
@@ -2595,5 +2695,167 @@ mod find_matches_tests {
     fn never_panics_on_unicode_input() {
         let _ = find_matches("😀😀😀 hello 🎉", "😀");
         let _ = find_matches(&"a".repeat(10_000), "aaaa");
+    }
+}
+
+#[cfg(test)]
+mod appearance_tests {
+    use super::*;
+
+    const WHITE: Rgb = Rgb { r: 255, g: 255, b: 255 };
+    const BLACK: Rgb = Rgb { r: 0, g: 0, b: 0 };
+
+    fn vt() -> Vt {
+        Vt::new(3, 20, WHITE, BLACK)
+    }
+
+    fn custom_palette() -> [Rgb; PALETTE_LEN] {
+        let mut palette = [BLACK; PALETTE_LEN];
+        for (i, slot) in palette.iter_mut().enumerate() {
+            *slot = Rgb { r: i as u8 + 1, g: 100, b: 200 };
+        }
+        palette
+    }
+
+    #[test]
+    fn default_palette_keeps_the_colors_the_renderer_always_used() {
+        let mut vt = vt();
+        vt.feed(b"\x1b[31mA\x1b[94mB\x1b[38;5;2mC");
+        assert_eq!(vt.cell(0, 0).fg, Rgb { r: 0xcc, g: 0x66, b: 0x66 });
+        assert_eq!(vt.cell(0, 1).fg, Rgb { r: 0x7a, g: 0xa6, b: 0xda });
+        assert_eq!(vt.cell(0, 2).fg, Rgb { r: 0xb5, g: 0xbd, b: 0x68 });
+        assert_eq!(vt.palette(), &DEFAULT_PALETTE);
+    }
+
+    #[test]
+    fn set_palette_recolors_named_bright_and_indexed_colors() {
+        let mut vt = vt();
+        let palette = custom_palette();
+        vt.set_palette(palette);
+        vt.feed(b"\x1b[31mA\x1b[91mB\x1b[38;5;3mC\x1b[48;5;15mD\x1b[30mE");
+        assert_eq!(vt.cell(0, 0).fg, palette[1]);
+        assert_eq!(vt.cell(0, 1).fg, palette[9]);
+        assert_eq!(vt.cell(0, 2).fg, palette[3]);
+        assert_eq!(vt.cell(0, 3).bg, palette[15]);
+        assert_eq!(vt.cell(0, 4).fg, palette[0]);
+    }
+
+    #[test]
+    fn set_palette_leaves_the_cube_the_grays_and_true_color_alone() {
+        let mut vt = vt();
+        vt.set_palette(custom_palette());
+        vt.feed(b"\x1b[38;5;16mA\x1b[38;5;196mB\x1b[38;5;232mC\x1b[38;2;1;2;3mD");
+        assert_eq!(vt.cell(0, 0).fg, Rgb { r: 0, g: 0, b: 0 });
+        assert_eq!(vt.cell(0, 1).fg, Rgb { r: 255, g: 0, b: 0 });
+        assert_eq!(vt.cell(0, 2).fg, Rgb { r: 8, g: 8, b: 8 });
+        assert_eq!(vt.cell(0, 3).fg, Rgb { r: 1, g: 2, b: 3 });
+    }
+
+    #[test]
+    fn set_palette_does_not_touch_default_foreground_and_background() {
+        let mut vt = vt();
+        vt.set_palette(custom_palette());
+        vt.feed(b"A");
+        assert_eq!(vt.cell(0, 0).fg, WHITE);
+        assert_eq!(vt.cell(0, 0).bg, BLACK);
+    }
+
+    #[test]
+    fn changing_the_palette_forces_a_full_redraw_and_an_identical_one_does_not() {
+        let mut vt = vt();
+        vt.reset_damage();
+        vt.set_palette(DEFAULT_PALETTE);
+        assert_ne!(vt.damaged_lines(), Damage::Full);
+        vt.reset_damage();
+        vt.set_palette(custom_palette());
+        assert_eq!(vt.damaged_lines(), Damage::Full);
+    }
+
+    #[test]
+    fn bold_is_bright_promotes_only_the_eight_base_colors() {
+        let mut vt = vt();
+        vt.set_bold_style(true, true);
+        vt.feed(b"\x1b[1;31mA\x1b[1;38;5;2mB\x1b[1;91mC\x1b[1;38;2;204;102;102mD\x1b[0;1mE\x1b[0;31mF");
+        assert_eq!(vt.cell(0, 0).fg, DEFAULT_PALETTE[9]);
+        assert_eq!(vt.cell(0, 1).fg, DEFAULT_PALETTE[10]);
+        assert_eq!(vt.cell(0, 2).fg, DEFAULT_PALETTE[9]);
+        assert_eq!(vt.cell(0, 3).fg, Rgb { r: 204, g: 102, b: 102 });
+        assert_eq!(vt.cell(0, 4).fg, WHITE);
+        assert_eq!(vt.cell(0, 5).fg, DEFAULT_PALETTE[1]);
+    }
+
+    #[test]
+    fn bold_is_bright_off_keeps_the_plain_color() {
+        let mut vt = vt();
+        vt.feed(b"\x1b[1;31mA");
+        assert_eq!(vt.cell(0, 0).fg, DEFAULT_PALETTE[1]);
+        assert!(vt.cell(0, 0).bold);
+    }
+
+    #[test]
+    fn bold_is_bright_follows_the_custom_palette() {
+        let mut vt = vt();
+        let palette = custom_palette();
+        vt.set_palette(palette);
+        vt.set_bold_style(true, true);
+        vt.feed(b"\x1b[1;34mA");
+        assert_eq!(vt.cell(0, 0).fg, palette[12]);
+    }
+
+    #[test]
+    fn brighten_for_bold_is_a_pure_decision() {
+        assert_eq!(brighten_for_bold(Color::Indexed(7), true, true), Color::Indexed(15));
+        assert_eq!(brighten_for_bold(Color::Indexed(8), true, true), Color::Indexed(8));
+        assert_eq!(brighten_for_bold(Color::Indexed(3), false, true), Color::Indexed(3));
+        assert_eq!(brighten_for_bold(Color::Indexed(3), true, false), Color::Indexed(3));
+        assert_eq!(
+            brighten_for_bold(Color::Named(NamedColor::Cyan), true, true),
+            Color::Named(NamedColor::BrightCyan)
+        );
+        assert_eq!(
+            brighten_for_bold(Color::Named(NamedColor::Foreground), true, true),
+            Color::Named(NamedColor::Foreground)
+        );
+    }
+
+    #[test]
+    fn allow_bold_false_reports_normal_weight() {
+        let mut vt = vt();
+        vt.set_bold_style(false, false);
+        vt.feed(b"\x1b[1mA");
+        assert!(!vt.cell(0, 0).bold);
+        vt.set_bold_style(false, true);
+        assert!(vt.cell(0, 0).bold);
+        assert!(effective_bold(true, true));
+        assert!(!effective_bold(true, false));
+        assert!(!effective_bold(false, true));
+    }
+
+    #[test]
+    fn decscusr_overrides_the_configured_cursor_and_reset_returns_to_it() {
+        let mut vt = vt();
+        assert_eq!(vt.cursor_shape(), CursorShape::Block);
+        assert!(!vt.cursor_blinking());
+        vt.set_cursor_defaults(CursorShape::Beam, true);
+        assert_eq!(vt.cursor_shape(), CursorShape::Beam);
+        assert!(vt.cursor_blinking());
+        vt.feed(b"\x1b[2 q");
+        assert_eq!(vt.cursor_shape(), CursorShape::Block);
+        assert!(!vt.cursor_blinking());
+        vt.feed(b"\x1b[0 q");
+        assert_eq!(vt.cursor_shape(), CursorShape::Beam);
+        assert!(vt.cursor_blinking());
+        vt.feed(b"\x1b[4 q");
+        assert_eq!(vt.cursor_shape(), CursorShape::Underline);
+        assert!(!vt.cursor_blinking());
+    }
+
+    #[test]
+    fn changing_configured_cursor_defaults_keeps_an_active_application_override() {
+        let mut vt = vt();
+        vt.feed(b"\x1b[6 q");
+        vt.set_cursor_defaults(CursorShape::Underline, true);
+        assert_eq!(vt.cursor_shape(), CursorShape::Beam);
+        assert!(!vt.cursor_blinking());
     }
 }

@@ -6,7 +6,14 @@ use std::path::{Path, PathBuf};
 use monkeyshell_vt::Rgb;
 use serde::{Deserialize, Serialize};
 
+mod appearance;
 mod terminal;
+pub use appearance::{
+    Appearance, CursorSettings, CursorShapeSetting, DEFAULT_BLINK_INTERVAL_MS, MAX_BLINK_INTERVAL_MS,
+    MAX_INACTIVE_PANE_DIM, MIN_BLINK_INTERVAL_MS, PALETTE_PRESETS, PalettePreset, UnfocusedCursor,
+    clamp_blink_interval_ms, clamp_inactive_pane_dim, resolve_palette,
+};
+use appearance::{RawAppearanceColors, RawCursor};
 pub use terminal::{
     BellSettings, DEFAULT_SCROLLBACK_LINES, DEFAULT_WORD_CHARS, ExitAction, MAX_SCROLLBACK_LINES, TerminalSettings,
     clamp_scrollback_lines,
@@ -429,6 +436,7 @@ pub struct Config {
     pub features: Features,
     pub claude: ClaudeSettings,
     pub terminal: TerminalSettings,
+    pub appearance: Appearance,
 }
 
 impl Default for Config {
@@ -442,6 +450,7 @@ impl Default for Config {
             features: Features::default(),
             claude: ClaudeSettings::default(),
             terminal: TerminalSettings::default(),
+            appearance: Appearance::default(),
         }
     }
 }
@@ -467,6 +476,8 @@ struct RawConfig {
     claude: ClaudeSettings,
     #[serde(default)]
     terminal: RawTerminal,
+    #[serde(default, deserialize_with = "terminal::lenient", skip_serializing_if = "Option::is_none")]
+    cursor: Option<RawCursor>,
 }
 
 fn default_font_family() -> String {
@@ -491,6 +502,8 @@ struct RawTheme {
     divider_color: String,
     #[serde(default = "default_focus_border_color")]
     focus_border_color: String,
+    #[serde(flatten)]
+    appearance: RawAppearanceColors,
 }
 
 fn default_background() -> String {
@@ -541,6 +554,7 @@ impl Default for RawTheme {
             selection_background: None,
             divider_color: default_divider_color(),
             focus_border_color: default_focus_border_color(),
+            appearance: RawAppearanceColors::default(),
         }
     }
 }
@@ -548,7 +562,7 @@ impl Default for RawTheme {
 #[derive(Debug)]
 struct HexColorError;
 
-fn parse_hex_color(s: &str) -> Result<Rgb, HexColorError> {
+pub(crate) fn parse_hex_color(s: &str) -> Result<Rgb, HexColorError> {
     let hex = s.strip_prefix('#').ok_or(HexColorError)?;
     // `.is_ascii()` must be checked before byte-slicing below: a non-ASCII
     // string can have `.len() == 6` in bytes while containing fewer than 6
@@ -578,6 +592,7 @@ impl TryFrom<RawConfig> for Config {
         }
 
         let terminal = raw.terminal.resolve(raw.features.bell_flash);
+        let appearance = Appearance::resolve(raw.colors.appearance, raw.cursor);
         Ok(Config {
             font_family: raw.font_family,
             font_size: clamp_font_size(raw.font_size),
@@ -603,11 +618,12 @@ impl TryFrom<RawConfig> for Config {
             },
             claude: raw.claude,
             terminal,
+            appearance,
         })
     }
 }
 
-fn rgb_to_hex(rgb: Rgb) -> String {
+pub(crate) fn rgb_to_hex(rgb: Rgb) -> String {
     format!("#{:02x}{:02x}{:02x}", rgb.r, rgb.g, rgb.b)
 }
 
@@ -650,6 +666,7 @@ impl Config {
     }
 
     fn to_raw(&self) -> RawConfig {
+        let (appearance_colors, cursor) = self.appearance.raw_form();
         RawConfig {
             font_family: self.font_family.clone(),
             font_size: self.font_size,
@@ -660,6 +677,7 @@ impl Config {
                 selection_background: self.colors.selection_background.map(rgb_to_hex),
                 divider_color: rgb_to_hex(self.colors.divider_color),
                 focus_border_color: rgb_to_hex(self.colors.focus_border_color),
+                appearance: appearance_colors,
             },
             active_profile: self.active_profile.clone(),
             keybindings: self
@@ -670,6 +688,7 @@ impl Config {
             features: Features { bell_flash: self.terminal.bell.visual, ..self.features },
             claude: self.claude.clone(),
             terminal: RawTerminal::from_settings(&self.terminal),
+            cursor,
         }
     }
 
