@@ -1,6 +1,8 @@
+mod common;
+
 #[test]
 fn write_reports_a_partial_count_instead_of_blocking_or_erroring_under_backpressure() {
-    let mut pty = monkeyshell_pty::Pty::spawn(24, 80).unwrap();
+    let mut pty = common::sh_pty(24, 80);
 
     let chunk = vec![b'a'; 1024 * 1024];
     let mut total_requested = 0usize;

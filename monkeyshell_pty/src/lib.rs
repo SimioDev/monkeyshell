@@ -218,7 +218,11 @@ impl Pty {
     /// Any failure to find out reports false so callers never block a close
     /// on a question the OS could not answer.
     pub fn has_foreground_job(&self) -> bool {
-        tcgetpgrp(&self.master).is_ok_and(|group| group != self.child_pid)
+        self.foreground_pgid().is_some_and(|group| group != self.child_pid.as_raw())
+    }
+
+    pub fn foreground_pgid(&self) -> Option<i32> {
+        tcgetpgrp(&self.master).ok().map(|group| group.as_raw())
     }
 
     pub fn resize(&mut self, rows: u16, cols: u16) {
