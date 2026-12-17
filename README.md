@@ -8,7 +8,7 @@ GPU-accelerated terminal emulator for Linux/GNOME/Wayland, built in Rust on top 
 
 ## Features
 
-- Tabs and a tree of split panes, each with a Terminator-style title bar (title with agent status dot, close button, double-click to rename, drag to move), draggable dividers, with per-pane zoom, pane zoom toggle and input broadcast groups.
+- Tabs and a tree of split panes, each with its own title bar (title with agent status dot, close button, double-click to rename, drag to move), draggable dividers, with per-pane zoom, pane zoom toggle and input broadcast groups.
 - Each tab shows a dot with the most urgent agent status among its panes (blocked, error, working, done; idle shows nothing), controlled by `agent_status_indicator`.
 - Agents overview (`show_agents`): one list with every pane of every tab, ordered blocked, error, working, done, idle, with state dot and text label, folder and git branch. Arrow keys and Enter or click jump to the pane (un-zooming another pane if needed); it refreshes live while open.
 - Mouse selection, PRIMARY and CLIPBOARD paste, large-paste safe, clickable links with a right-click menu.

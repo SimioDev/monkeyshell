@@ -3189,6 +3189,9 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         let first_tab_x = (bar.new_tab_button_width + 1.0) as f64;
 
         app.close_tab_at_with_width(first_tab_x, 1.0, 800.0);
+        if app.pending_close.is_some() {
+            app.confirm_pending_close();
+        }
 
         assert_eq!(app.tabs.len(), 1);
         assert_eq!(app.tabs[0].name, "second");
