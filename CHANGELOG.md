@@ -4,6 +4,7 @@ All notable changes to MonkeyShell are listed here. The project follows semantic
 
 ## Unreleased
 
+- Agents overview (`Ctrl+Shift+D`, `show_agents`, also in the command palette and Preferences, Keybindings): every pane of every tab with its state (dot plus text), folder and git branch, ordered blocked, error, working, done, idle. Up/Down and Enter or click jump to the pane, Esc closes. It updates live while open.
 - Tabs show a colored dot with the most urgent agent status of their panes (blocked, error, working, done) and reserve room for it. Respects `features.agent_status_indicator`.
 - Pane titles show the git branch of the pane's folder (`features.pane_branch`, default on, checkbox in Preferences, Features). Detached HEAD shows the short hash and agent worktrees are marked. The lookup is read-only, hardened, cached for a few seconds and runs off the render thread. A long title is shortened before the branch is.
 - Jump to the previous or next prompt (`Ctrl+Shift+Z` / `Ctrl+Shift+N`) and copy or select the output of the last finished command (`Ctrl+Shift+L` / `Ctrl+Shift+S`). They need OSC 133 from the shell and do nothing without it.

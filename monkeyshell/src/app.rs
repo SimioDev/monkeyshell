@@ -186,6 +186,10 @@ pub(crate) struct App {
     pub(crate) claude_status: Option<ClaudeStatus>,
     pub(crate) claude_open: bool,
     pub(crate) branch_cache: crate::branch_cache::BranchCache,
+    pub(crate) agents_open: bool,
+    pub(crate) agents_dirty: bool,
+    pub(crate) agents_selected: Option<PaneId>,
+    pub(crate) agents_last_refresh: Option<Instant>,
     pub(crate) changes_open: bool,
     pub(crate) changes_dirty: bool,
     pub(crate) changes: crate::git_changes::ChangesState,
@@ -310,6 +314,10 @@ impl App {
             claude_status: None,
             claude_open: false,
             branch_cache: crate::branch_cache::BranchCache::default(),
+            agents_open: false,
+            agents_dirty: false,
+            agents_selected: None,
+            agents_last_refresh: None,
             changes_open: false,
             changes_dirty: false,
             changes: crate::git_changes::ChangesState::default(),
@@ -2241,6 +2249,7 @@ impl App {
             KeyAction::NextPrompt => self.jump_to_prompt(monkeyshell_vt::PromptDirection::Next),
             KeyAction::CopyLastOutput => self.copy_last_output(),
             KeyAction::SelectLastOutput => self.select_last_output(),
+            KeyAction::ShowAgents => self.open_agents(),
         }
     }
 
@@ -3227,6 +3236,8 @@ impl App {
             self.update_search_panel()
         } else if self.changes_open {
             self.update_changes_panel()
+        } else if self.agents_open {
+            self.update_agents_panel()
         } else if self.palette_open {
             self.update_palette_panel()
         } else if self.tab_rename_open {

@@ -10,6 +10,7 @@ GPU-accelerated terminal emulator for Linux/GNOME/Wayland, built in Rust on top 
 
 - Tabs and a tree of split panes, each with a Terminator-style title bar (title with agent status dot, close button, double-click to rename, drag to move), draggable dividers, with per-pane zoom, pane zoom toggle and input broadcast groups.
 - Each tab shows a dot with the most urgent agent status among its panes (blocked, error, working, done; idle shows nothing), controlled by `agent_status_indicator`.
+- Agents overview (`show_agents`): one list with every pane of every tab, ordered blocked, error, working, done, idle, with state dot and text label, folder and git branch. Arrow keys and Enter or click jump to the pane (un-zooming another pane if needed); it refreshes live while open.
 - Mouse selection, PRIMARY and CLIPBOARD paste, large-paste safe, clickable links with a right-click menu.
 - Mouse reporting (X10, 1000/1002/1003, SGR), bracketed paste, focus events, synchronized updates, OSC 52, OSC 8, OSC 133 and the kitty keyboard protocol.
 - Touch input: tap, drag, long-press as right click, two-finger scroll, pinch to zoom.
@@ -95,6 +96,7 @@ Plugins add actions to the right-click menu and the command palette, optionally 
 | Search | `Ctrl+Shift+F` |
 | Ask Claude | `Ctrl+Shift+Y` |
 | Git changes (branch, changed files and their diffs) | `Ctrl+Shift+J` |
+| Agents overview (every pane of every tab by state) | `Ctrl+Shift+D` |
 | Previous / next prompt (needs shell integration) | `Ctrl+Shift+Z` / `Ctrl+Shift+N` |
 | Copy / select last command output | `Ctrl+Shift+L` / `Ctrl+Shift+S` |
 | Command palette | `Ctrl+Shift+Space` |

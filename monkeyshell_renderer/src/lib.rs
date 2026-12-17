@@ -51,7 +51,7 @@ const AGENT_STATUS_ERROR_COLOR: monkeyshell_vt::Rgb = monkeyshell_vt::Rgb {
 };
 const AGENT_STATUS_INDICATOR_SIZE_PX: f32 = 8.0;
 const AGENT_STATUS_INDICATOR_MARGIN_PX: f32 = 4.0;
-fn agent_status_color(status: monkeyshell_vt::AgentStatus) -> monkeyshell_vt::Rgb {
+pub fn agent_status_color(status: monkeyshell_vt::AgentStatus) -> monkeyshell_vt::Rgb {
     match status {
         monkeyshell_vt::AgentStatus::Idle => AGENT_STATUS_IDLE_COLOR,
         monkeyshell_vt::AgentStatus::Working => AGENT_STATUS_WORKING_COLOR,

@@ -1,5 +1,6 @@
 mod agent_worktree;
 mod agents;
+mod agents_panel;
 mod app;
 mod branch_cache;
 mod context_menu;

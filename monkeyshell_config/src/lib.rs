@@ -36,10 +36,11 @@ pub enum KeyAction {
     NextPrompt,
     CopyLastOutput,
     SelectLastOutput,
+    ShowAgents,
 }
 
 impl KeyAction {
-    pub const ALL: [KeyAction; 28] = [
+    pub const ALL: [KeyAction; 29] = [
         KeyAction::CopySelection,
         KeyAction::PasteClipboard,
         KeyAction::ClosePane,
@@ -68,6 +69,7 @@ impl KeyAction {
         KeyAction::NextPrompt,
         KeyAction::CopyLastOutput,
         KeyAction::SelectLastOutput,
+        KeyAction::ShowAgents,
     ];
 
     pub fn label(self) -> &'static str {
@@ -100,6 +102,7 @@ impl KeyAction {
             KeyAction::NextPrompt => "Jump to next prompt",
             KeyAction::CopyLastOutput => "Copy last command output",
             KeyAction::SelectLastOutput => "Select last command output",
+            KeyAction::ShowAgents => "Agents overview",
         }
     }
 
@@ -133,6 +136,7 @@ impl KeyAction {
             KeyAction::NextPrompt => "next_prompt",
             KeyAction::CopyLastOutput => "copy_last_output",
             KeyAction::SelectLastOutput => "select_last_output",
+            KeyAction::ShowAgents => "show_agents",
         }
     }
 
@@ -267,6 +271,7 @@ impl Default for Keybindings {
                 (KeyAction::NextPrompt, KeyCombo::new(true, true, "n")),
                 (KeyAction::CopyLastOutput, KeyCombo::new(true, true, "l")),
                 (KeyAction::SelectLastOutput, KeyCombo::new(true, true, "s")),
+                (KeyAction::ShowAgents, KeyCombo::new(true, true, "d")),
             ],
         }
     }
@@ -1062,6 +1067,30 @@ mod keybindings_tests {
         assert_eq!(defaults.action_for(combo), Some(KeyAction::OpenPalette));
         assert_eq!(KeyCombo::parse("ctrl+shift+space").as_ref(), Some(combo));
         assert_eq!(KeyAction::from_config_key("open_palette"), Some(KeyAction::OpenPalette));
+    }
+
+    #[test]
+    fn show_agents_defaults_to_ctrl_shift_d_and_does_not_collide_with_any_other_default() {
+        let defaults = Keybindings::default();
+        let combo = defaults.get(KeyAction::ShowAgents);
+        assert!(combo.ctrl && combo.shift);
+        assert_eq!(combo.key, "d");
+        assert_eq!(defaults.action_for(combo), Some(KeyAction::ShowAgents));
+        assert_eq!(KeyCombo::parse("ctrl+shift+d").as_ref(), Some(combo));
+        assert_eq!(KeyAction::from_config_key("show_agents"), Some(KeyAction::ShowAgents));
+        assert_eq!(KeyAction::ShowAgents.label(), "Agents overview");
+        assert!(KeyAction::ALL.contains(&KeyAction::ShowAgents));
+        assert_eq!(defaults.iter().filter(|(_, other)| *other == combo).count(), 1);
+    }
+
+    #[test]
+    fn every_default_shortcut_is_unique() {
+        let defaults = Keybindings::default();
+        let combos: Vec<_> = defaults.iter().map(|(_, combo)| combo.clone()).collect();
+        for (i, a) in combos.iter().enumerate() {
+            assert!(!combos[i + 1..].contains(a), "duplicate default {}", a.format());
+        }
+        assert_eq!(combos.len(), KeyAction::ALL.len());
     }
 
     #[test]

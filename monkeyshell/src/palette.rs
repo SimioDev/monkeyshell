@@ -102,6 +102,7 @@ impl App {
             || self.pending_close.is_some()
             || self.claude_open
             || self.changes_open
+            || self.agents_open
     }
 
     pub(crate) fn open_palette(&mut self) {

@@ -118,6 +118,23 @@ impl ApplicationHandler for App {
                 _ => return,
             }
         }
+        if self.agents_open {
+            if let Some(window) = self.window
+                && let Some(renderer) = self.renderer.as_mut()
+            {
+                renderer.egui_on_window_event(window, &event);
+            }
+            self.agents_dirty = true;
+            match event {
+                WindowEvent::CloseRequested
+                | WindowEvent::Resized(_)
+                | WindowEvent::RedrawRequested
+                | WindowEvent::ScaleFactorChanged { .. }
+                | WindowEvent::ModifiersChanged(_)
+                | WindowEvent::Focused(_) => {}
+                _ => return,
+            }
+        }
         if self.palette_open {
             if let Some(window) = self.window
                 && let Some(renderer) = self.renderer.as_mut()
@@ -778,6 +795,8 @@ impl ApplicationHandler for App {
         let changes_polled = self.poll_changes();
         let changes_dirty = std::mem::take(&mut self.changes_dirty) || changes_polled;
         let branch_polled = self.branch_cache.poll(Instant::now());
+        let agents_ticked = self.tick_agents(Instant::now());
+        let agents_dirty = std::mem::take(&mut self.agents_dirty) || agents_ticked;
         let claude_polled = self.poll_claude();
         let claude_dirty = std::mem::take(&mut self.claude_dirty) || claude_polled;
         let layout_dirty = std::mem::take(&mut self.layout_dirty);
@@ -797,6 +816,7 @@ impl ApplicationHandler for App {
             || pending_close_dirty
             || claude_dirty
             || changes_dirty
+            || agents_dirty
             || branch_polled
             || layout_dirty
             || bell_flash_pending)
