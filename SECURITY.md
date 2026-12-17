@@ -15,3 +15,10 @@ You can expect an acknowledgement within a few days. Fixes are released as a new
 ## Supported versions
 
 Only the latest release receives fixes.
+
+## Known advisories
+
+The weekly `cargo audit` run ignores two advisories that have no fix available to us. The ignore list lives in `.cargo/audit.toml` and in `.github/workflows/audit.yml`. Every other advisory fails the run.
+
+- RUSTSEC-2026-0253, `lru` 0.16.4: `LruCache::pop()` is not panic safe and can cause a use-after-free. The crate comes only from `glyphon` 0.12.0, the latest release, which pins `lru` 0.16. Its glyph atlas calls `peek_lru` and `pop_lru`, never `pop`, and MonkeyShell code does not use `lru` directly, so the affected function is not reached. Fixed in `lru` 0.18.2. We will drop the ignore when `glyphon` moves to a patched `lru`.
+- RUSTSEC-2026-0192, `ttf-parser` 0.25.1: the crate is unmaintained. It is a maintenance notice, not a known vulnerability. It comes from `fontdb`, `cosmic-text`, `glyphon` and `owned_ttf_parser`, and the renderer also uses it to parse the fonts installed on the system. There is no fixed release. We will replace it when `cosmic-text` and `glyphon` move to a maintained parser such as `skrifa`.
