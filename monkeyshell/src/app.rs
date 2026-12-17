@@ -3693,6 +3693,11 @@ impl App {
         }
     }
 
+    pub(crate) fn handle_resized_event(&mut self, event_size: winit::dpi::PhysicalSize<u32>) {
+        let size = effective_resize(self.window.as_ref().map(|window| window.inner_size()), event_size);
+        self.handle_resize(size.width, size.height);
+    }
+
     pub(crate) fn handle_resize(&mut self, width: u32, height: u32) {
         // Must happen on every resize regardless of whether the row/col
         // count changed below — the GPU surface tracks pixels, not cells,
@@ -3729,5 +3734,38 @@ impl App {
         } else {
             pane.queue_write(&bytes);
         }
+    }
+}
+
+fn effective_resize(
+    window_size: Option<winit::dpi::PhysicalSize<u32>>,
+    event_size: winit::dpi::PhysicalSize<u32>,
+) -> winit::dpi::PhysicalSize<u32> {
+    window_size.unwrap_or(event_size)
+}
+
+#[cfg(test)]
+mod resize_tests {
+    use super::*;
+    use winit::dpi::PhysicalSize;
+
+    #[test]
+    fn the_live_window_size_wins_over_a_stale_resized_event() {
+        let stale = PhysicalSize::new(800, 600);
+        let live = PhysicalSize::new(1280, 720);
+        assert_eq!(effective_resize(Some(live), stale), live);
+    }
+
+    #[test]
+    fn without_a_window_the_event_size_is_used() {
+        let event = PhysicalSize::new(800, 600);
+        assert_eq!(effective_resize(None, event), event);
+    }
+
+    #[test]
+    fn a_resized_event_relays_out_with_the_event_size_when_there_is_no_window() {
+        let mut app = crate::test_support::test_app("resize");
+        app.handle_resized_event(PhysicalSize::new(900, 500));
+        assert!(app.resize_dirty);
     }
 }

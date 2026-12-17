@@ -307,7 +307,7 @@ impl App {
         match event {
             WindowEvent::CloseRequested => self.request_quit(),
             WindowEvent::DroppedFile(path) => self.import_plugin(&path),
-            WindowEvent::Resized(size) => self.handle_resize(size.width, size.height),
+            WindowEvent::Resized(size) => self.handle_resized_event(size),
             WindowEvent::RedrawRequested => {
                 self.redraw();
                 if let Some(action) = self.palette_pending_action.take() {
