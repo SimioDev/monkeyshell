@@ -48,6 +48,56 @@ pub(crate) fn compose_title(text: &str, branch: Option<&str>, marker: char, max_
     format!("{}{}{}", fit_title(text, title_budget), BRANCH_SEPARATOR, fit_title(&tag, tag_budget))
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TitleColors {
+    pub active: Option<monkeyshell_vt::Rgb>,
+    pub inactive: Option<monkeyshell_vt::Rgb>,
+    pub broadcast: Option<monkeyshell_vt::Rgb>,
+}
+
+impl TitleColors {
+    pub fn from_appearance(appearance: &monkeyshell_config::Appearance) -> TitleColors {
+        TitleColors {
+            active: appearance.title_active_color,
+            inactive: appearance.title_inactive_color,
+            broadcast: appearance.title_broadcast_color,
+        }
+    }
+}
+
+pub fn pane_title_colors(
+    focused: bool,
+    broadcast: bool,
+    default_bg: monkeyshell_vt::Rgb,
+    default_fg: monkeyshell_vt::Rgb,
+    accent: monkeyshell_vt::Rgb,
+    colors: &TitleColors,
+) -> (monkeyshell_vt::Rgb, monkeyshell_vt::Rgb) {
+    let idle_background = Renderer::shade_rgb(default_bg, -8);
+    let custom = if broadcast && colors.broadcast.is_some() {
+        colors.broadcast
+    } else if focused {
+        colors.active
+    } else {
+        colors.inactive
+    };
+    let background = match custom {
+        Some(color) => color,
+        None if focused => Renderer::blend_rgb(idle_background, accent, 0.35),
+        None => idle_background,
+    };
+    let readable = match custom {
+        Some(color) => cursor_text_color(color, default_fg),
+        None => default_fg,
+    };
+    let foreground = if focused || (broadcast && colors.broadcast.is_some()) {
+        readable
+    } else {
+        Renderer::blend_rgb(readable, background, 0.45)
+    };
+    (background, foreground)
+}
+
 impl<'window> Renderer<'window> {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn build_pane_titles_render(
@@ -66,6 +116,7 @@ impl<'window> Renderer<'window> {
         default_fg: monkeyshell_vt::Rgb,
         accent: monkeyshell_vt::Rgb,
         divider: monkeyshell_vt::Rgb,
+        title_colors: &TitleColors,
         titles: &[PaneTitleView<'_>],
     ) -> (Vec<QuadInstance>, Vec<glyphon::CustomGlyph>) {
         let mut bg = Vec::new();
@@ -94,17 +145,8 @@ impl<'window> Renderer<'window> {
             if title.width <= 0.0 || title.height <= 0.0 {
                 continue;
             }
-            let idle_background = Self::shade_rgb(default_bg, -8);
-            let background = if title.focused {
-                Self::blend_rgb(idle_background, accent, 0.35)
-            } else {
-                idle_background
-            };
-            let foreground = if title.focused {
-                default_fg
-            } else {
-                Self::blend_rgb(default_fg, background, 0.45)
-            };
+            let (background, foreground) =
+                pane_title_colors(title.focused, title.broadcast, default_bg, default_fg, accent, title_colors);
 
             let (offset, size) =
                 Self::pixel_rect_to_ndc(title.x, title.y, title.width, title.height, surface_width, surface_height);
@@ -214,12 +256,13 @@ mod tests {
             monkeyshell_vt::Rgb { r: 255, g: 255, b: 255 },
             monkeyshell_vt::Rgb { r: 128, g: 128, b: 128 },
             monkeyshell_vt::Rgb { r: 60, g: 60, b: 60 },
+            &TitleColors::default(),
             titles,
         )
     }
 
     fn title(text: &str, focused: bool, width: f32) -> PaneTitleView<'_> {
-        PaneTitleView { x: 0.0, y: 40.0, width, height: 26.0, text, branch: None, focused, status: None }
+        PaneTitleView { x: 0.0, y: 40.0, width, height: 26.0, text, branch: None, focused, broadcast: false, status: None }
     }
 
     #[test]
@@ -381,5 +424,62 @@ mod tests {
     fn an_empty_or_zero_size_title_bar_draws_nothing() {
         let (bg, glyphs) = render(&[title("x", true, 0.0)]);
         assert!(bg.is_empty() && glyphs.is_empty());
+    }
+
+    const T_BG: monkeyshell_vt::Rgb = monkeyshell_vt::Rgb { r: 0, g: 0, b: 0 };
+    const T_FG: monkeyshell_vt::Rgb = monkeyshell_vt::Rgb { r: 255, g: 255, b: 255 };
+    const T_ACCENT: monkeyshell_vt::Rgb = monkeyshell_vt::Rgb { r: 128, g: 128, b: 128 };
+
+    fn rgb(r: u8, g: u8, b: u8) -> monkeyshell_vt::Rgb {
+        monkeyshell_vt::Rgb { r, g, b }
+    }
+
+    #[test]
+    fn default_title_colors_match_the_built_in_look() {
+        let none = TitleColors::default();
+        let idle = Renderer::shade_rgb(T_BG, -8);
+        let (bg, fg) = pane_title_colors(true, false, T_BG, T_FG, T_ACCENT, &none);
+        assert_eq!(bg, Renderer::blend_rgb(idle, T_ACCENT, 0.35));
+        assert_eq!(fg, T_FG);
+        let (bg, fg) = pane_title_colors(false, false, T_BG, T_FG, T_ACCENT, &none);
+        assert_eq!(bg, idle);
+        assert_eq!(fg, Renderer::blend_rgb(T_FG, idle, 0.45));
+        assert_eq!(pane_title_colors(false, true, T_BG, T_FG, T_ACCENT, &none), (bg, fg));
+    }
+
+    #[test]
+    fn custom_active_and_inactive_colors_replace_the_background() {
+        let colors = TitleColors { active: Some(rgb(200, 30, 30)), inactive: Some(rgb(20, 20, 90)), broadcast: None };
+        let (active_bg, active_fg) = pane_title_colors(true, false, T_BG, T_FG, T_ACCENT, &colors);
+        assert_eq!(active_bg, rgb(200, 30, 30));
+        assert_eq!(active_fg, T_FG);
+        let (inactive_bg, inactive_fg) = pane_title_colors(false, false, T_BG, T_FG, T_ACCENT, &colors);
+        assert_eq!(inactive_bg, rgb(20, 20, 90));
+        assert_eq!(inactive_fg, Renderer::blend_rgb(T_FG, inactive_bg, 0.45));
+    }
+
+    #[test]
+    fn a_light_custom_background_gets_dark_text() {
+        let colors = TitleColors { active: Some(rgb(250, 250, 240)), ..TitleColors::default() };
+        let (_, fg) = pane_title_colors(true, false, T_BG, T_FG, T_ACCENT, &colors);
+        assert_eq!(fg, rgb(0, 0, 0));
+    }
+
+    #[test]
+    fn the_broadcast_color_wins_over_active_and_inactive_only_while_broadcasting() {
+        let colors = TitleColors { active: Some(rgb(1, 1, 1)), inactive: Some(rgb(2, 2, 2)), broadcast: Some(rgb(200, 100, 0)) };
+        for focused in [true, false] {
+            let (bg, _) = pane_title_colors(focused, true, T_BG, T_FG, T_ACCENT, &colors);
+            assert_eq!(bg, rgb(200, 100, 0));
+        }
+        let (bg, _) = pane_title_colors(true, false, T_BG, T_FG, T_ACCENT, &colors);
+        assert_eq!(bg, rgb(1, 1, 1));
+    }
+
+    #[test]
+    fn title_bars_are_drawn_with_the_computed_background() {
+        let (bg, _) = render(&[title("zsh", true, 300.0)]);
+        let expected = pane_title_colors(true, false, T_BG, T_FG, T_ACCENT, &TitleColors::default()).0;
+        assert_eq!(bg[0].color, Renderer::rgb_to_color(expected, 1.0, false));
     }
 }

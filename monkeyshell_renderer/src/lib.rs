@@ -77,9 +77,12 @@ pub struct PanelView<'a> {
     pub focused: bool,
     pub agent_status: Option<monkeyshell_vt::AgentStatus>,
     pub font_size: f32,
+    pub cursor_color: Option<monkeyshell_vt::Rgb>,
+    pub dim: f32,
 }
 
-pub use draw_pane_titles::{pane_title_bar_height, pane_title_close_width};
+pub use draw_panels::{RowStyle, cursor_text_color, dim_toward};
+pub use draw_pane_titles::{TitleColors, pane_title_bar_height, pane_title_close_width, pane_title_colors};
 pub use draw_tab_bar::{tab_status_dot_extent, tab_status_dot_size};
 
 pub struct PaneTitleView<'a> {
@@ -90,6 +93,7 @@ pub struct PaneTitleView<'a> {
     pub text: &'a str,
     pub branch: Option<&'a str>,
     pub focused: bool,
+    pub broadcast: bool,
     pub status: Option<monkeyshell_vt::AgentStatus>,
 }
 
@@ -159,6 +163,7 @@ struct PanelCache {
     grid_size: (u16, u16),
     rect: (f32, f32, f32, f32),
     prev_cursor: Option<(u16, u16, monkeyshell_vt::CursorShape)>,
+    prev_style: RowStyle,
 }
 
 const QUAD_SHADER_SRC: &str = r#"
@@ -320,6 +325,7 @@ pub struct Renderer<'window> {
     surface_size: (u32, u32),
     divider_color: monkeyshell_vt::Rgb,
     focus_border_color: monkeyshell_vt::Rgb,
+    title_colors: TitleColors,
     alpha_modes: Vec<wgpu::CompositeAlphaMode>,
     alpha_mode_basis_opaque: bool,
     egui_ctx: egui::Context,
@@ -562,6 +568,7 @@ impl<'window> Renderer<'window> {
             surface_size: (0, 0),
             divider_color: config.colors.divider_color,
             focus_border_color: config.colors.focus_border_color,
+            title_colors: TitleColors::from_appearance(&config.appearance),
             alpha_modes,
             alpha_mode_basis_opaque,
             egui_ctx,
@@ -684,6 +691,10 @@ impl<'window> Renderer<'window> {
         let value = (metrics, cell_width, cell_height, baseline);
         cache.insert(key, value);
         value
+    }
+
+    pub fn set_title_colors(&mut self, colors: TitleColors) {
+        self.title_colors = colors;
     }
 
     pub fn set_colors(
@@ -931,6 +942,7 @@ impl<'window> Renderer<'window> {
                         .unwrap_or(monkeyshell_vt::CursorShape::Block),
                     panel.x,
                     panel.y,
+                    &cache.prev_style,
                 );
             }
         }
@@ -1079,6 +1091,7 @@ impl<'window> Renderer<'window> {
                 self.default_fg,
                 self.focus_border_color,
                 self.divider_color,
+                &self.title_colors,
                 pane_titles,
             );
             bg_instances.extend(titles_bg);
@@ -1258,6 +1271,7 @@ impl<'window> Renderer<'window> {
         cursor_shape: monkeyshell_vt::CursorShape,
         origin_x: f32,
         origin_y: f32,
+        style: &RowStyle,
     ) {
         for (row, dirty) in dirty_rows.iter().enumerate() {
             if !dirty {
@@ -1265,7 +1279,7 @@ impl<'window> Renderer<'window> {
             }
             let cursor_col = cursor
                 .and_then(|(r, c)| (r as usize == row).then_some((c as usize, cursor_shape)));
-            row_cache[row] = Self::build_row(
+            row_cache[row] = Self::build_row_styled(
                 glyph_cache,
                 font_system,
                 swash_cache,
@@ -1285,6 +1299,7 @@ impl<'window> Renderer<'window> {
                 cursor_col,
                 origin_x,
                 origin_y,
+                style,
             );
         }
     }
@@ -4171,6 +4186,8 @@ mod tests {
             focused: true,
             agent_status: None,
             font_size: 16.0,
+            cursor_color: None,
+            dim: 0.0,
         };
         Renderer::render_panel_into_cache(
             &panel_a,

@@ -1,5 +1,31 @@
 use super::*;
 
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct RowStyle {
+    pub cursor_color: Option<monkeyshell_vt::Rgb>,
+    pub dim: f32,
+}
+
+pub fn dim_toward(color: monkeyshell_vt::Rgb, background: monkeyshell_vt::Rgb, amount: f32) -> monkeyshell_vt::Rgb {
+    let amount = if amount.is_finite() { amount.clamp(0.0, 1.0) } else { 0.0 };
+    let mix = |c: u8, b: u8| (c as f32 + (b as f32 - c as f32) * amount).round().clamp(0.0, 255.0) as u8;
+    monkeyshell_vt::Rgb { r: mix(color.r, background.r), g: mix(color.g, background.g), b: mix(color.b, background.b) }
+}
+
+fn luminance(rgb: monkeyshell_vt::Rgb) -> f32 {
+    (0.2126 * rgb.r as f32 + 0.7152 * rgb.g as f32 + 0.0722 * rgb.b as f32) / 255.0
+}
+
+pub fn cursor_text_color(cursor: monkeyshell_vt::Rgb, under: monkeyshell_vt::Rgb) -> monkeyshell_vt::Rgb {
+    if (luminance(cursor) - luminance(under)).abs() >= 0.35 {
+        under
+    } else if luminance(cursor) > 0.5 {
+        monkeyshell_vt::Rgb { r: 0, g: 0, b: 0 }
+    } else {
+        monkeyshell_vt::Rgb { r: 255, g: 255, b: 255 }
+    }
+}
+
 impl<'window> Renderer<'window> {
     pub(crate) fn box_drawing_alpha(c: char) -> f32 {
         match c {
@@ -321,6 +347,53 @@ impl<'window> Renderer<'window> {
         origin_x: f32,
         origin_y: f32,
     ) -> RowRender {
+        Self::build_row_styled(
+            glyph_cache,
+            font_system,
+            swash_cache,
+            metrics,
+            attrs,
+            cells,
+            row,
+            cols,
+            cell_width,
+            cell_height,
+            baseline,
+            default_bg,
+            background_opacity,
+            premultiplied_alpha,
+            surface_width,
+            surface_height,
+            cursor,
+            origin_x,
+            origin_y,
+            &RowStyle::default(),
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn build_row_styled(
+        glyph_cache: &mut GlyphCache,
+        font_system: &mut glyphon::FontSystem,
+        swash_cache: &mut glyphon::SwashCache,
+        metrics: glyphon::Metrics,
+        attrs: &glyphon::Attrs,
+        cells: &[monkeyshell_vt::Cell],
+        row: usize,
+        cols: usize,
+        cell_width: f32,
+        cell_height: f32,
+        baseline: f32,
+        default_bg: monkeyshell_vt::Rgb,
+        background_opacity: f32,
+        premultiplied_alpha: bool,
+        surface_width: f32,
+        surface_height: f32,
+        cursor: Option<(usize, monkeyshell_vt::CursorShape)>,
+        origin_x: f32,
+        origin_y: f32,
+        style: &RowStyle,
+    ) -> RowRender {
         let mut row_render = RowRender::default();
 
         for col in 0..cols {
@@ -329,16 +402,29 @@ impl<'window> Renderer<'window> {
             let cursor_shape_here = cursor.and_then(|(c, shape)| (c == col).then_some(shape));
             let is_block_cursor = cursor_shape_here == Some(monkeyshell_vt::CursorShape::Block);
             let source_fg = if cell.dim { Self::dim_color(cell.fg) } else { cell.fg };
-            let (fg, bg) = if cell.inverse != is_block_cursor {
-                (cell.bg, cell.fg)
-            } else {
-                (cell.fg, cell.bg)
+            let (fg, bg) = match style.cursor_color.filter(|_| is_block_cursor) {
+                Some(cursor_color) => {
+                    let under = if cell.inverse { cell.fg } else { cell.bg };
+                    (cursor_text_color(cursor_color, under), cursor_color)
+                }
+                None if cell.inverse != is_block_cursor => (cell.bg, cell.fg),
+                None => (cell.fg, cell.bg),
             };
             let fg = if cell.dim { Self::dim_color(fg) } else { fg };
             let (fg, bg) = if cell.selected && !is_block_cursor {
                 (bg, fg)
             } else {
                 (fg, bg)
+            };
+            let cursor_quad_color = style.cursor_color.unwrap_or(source_fg);
+            let (fg, bg, cursor_quad_color) = if style.dim > 0.0 {
+                (
+                    dim_toward(fg, default_bg, style.dim),
+                    dim_toward(bg, default_bg, style.dim),
+                    dim_toward(cursor_quad_color, default_bg, style.dim),
+                )
+            } else {
+                (fg, bg, cursor_quad_color)
             };
 
             let x = origin_x + col as f32 * cell_width;
@@ -410,7 +496,7 @@ impl<'window> Renderer<'window> {
                     row_render.bg.push(QuadInstance {
                         ndc_offset,
                         ndc_size,
-                        color: Self::rgb_to_color(source_fg, 1.0, premultiplied_alpha),
+                        color: Self::rgb_to_color(cursor_quad_color, 1.0, premultiplied_alpha),
                     });
                 }
                 Some(monkeyshell_vt::CursorShape::Underline) => {
@@ -427,7 +513,7 @@ impl<'window> Renderer<'window> {
                     row_render.bg.push(QuadInstance {
                         ndc_offset,
                         ndc_size,
-                        color: Self::rgb_to_color(source_fg, 1.0, premultiplied_alpha),
+                        color: Self::rgb_to_color(cursor_quad_color, 1.0, premultiplied_alpha),
                     });
                 }
                 Some(monkeyshell_vt::CursorShape::HollowBlock) => {
@@ -445,7 +531,7 @@ impl<'window> Renderer<'window> {
                         row_render.bg.push(QuadInstance {
                             ndc_offset,
                             ndc_size,
-                            color: Self::rgb_to_color(source_fg, 1.0, premultiplied_alpha),
+                            color: Self::rgb_to_color(cursor_quad_color, 1.0, premultiplied_alpha),
                         });
                     }
                 }
@@ -552,7 +638,12 @@ impl<'window> Renderer<'window> {
             .filter(|&(r, c, _)| (r as usize) < rows_usize && (c as usize) < cols_usize);
         let rect = (panel.x, panel.y, panel.width, panel.height);
 
+        let style = RowStyle { cursor_color: panel.cursor_color, dim: panel.dim };
+        let style_changed = cache.prev_style != style;
+        cache.prev_style = style;
+
         let panel_resized = surface_resized
+            || style_changed
             || cache.grid_size != (panel.rows, panel.cols)
             || cache.rect != rect
             || cache.pane_id != Some(panel.pane_id);
@@ -621,6 +712,188 @@ impl<'window> Renderer<'window> {
             cursor_shape,
             panel.x + CONTENT_PADDING_PX,
             panel.y + CONTENT_PADDING_PX,
+            &style,
         );
+    }
+}
+
+#[cfg(test)]
+mod style_tests {
+    use super::*;
+    use monkeyshell_vt::{Cell, CursorShape, Rgb};
+
+    const BG: Rgb = Rgb { r: 0, g: 0, b: 0 };
+    const FG: Rgb = Rgb { r: 200, g: 100, b: 50 };
+
+    fn rgb(r: u8, g: u8, b: u8) -> Rgb {
+        Rgb { r, g, b }
+    }
+
+    fn build(cell: Cell, cursor: Option<(usize, CursorShape)>, style: &RowStyle) -> RowRender {
+        let mut font_system = glyphon::FontSystem::new();
+        let metrics = glyphon::Metrics::new(16.0, 20.0);
+        let attrs = glyphon::Attrs::new().family(Renderer::resolve_family("monospace"));
+        let mut swash_cache = glyphon::SwashCache::new();
+        let mut glyph_cache = GlyphCache::default();
+        Renderer::build_row_styled(
+            &mut glyph_cache,
+            &mut font_system,
+            &mut swash_cache,
+            metrics,
+            &attrs,
+            &[cell],
+            0,
+            1,
+            10.0,
+            20.0,
+            16.0,
+            BG,
+            1.0,
+            false,
+            800.0,
+            400.0,
+            cursor,
+            0.0,
+            0.0,
+            style,
+        )
+    }
+
+    fn cell(c: char, fg: Rgb, bg: Rgb) -> Cell {
+        Cell { c, fg, bg, ..Cell::default() }
+    }
+
+    #[test]
+    fn dim_toward_mixes_linearly_and_clamps_its_amount() {
+        assert_eq!(dim_toward(FG, BG, 0.0), FG);
+        assert_eq!(dim_toward(FG, BG, 1.0), BG);
+        assert_eq!(dim_toward(rgb(200, 100, 50), BG, 0.5), rgb(100, 50, 25));
+        assert_eq!(dim_toward(FG, BG, 7.0), BG);
+        assert_eq!(dim_toward(FG, BG, -3.0), FG);
+        assert_eq!(dim_toward(FG, BG, f32::NAN), FG);
+        assert_eq!(dim_toward(BG, rgb(255, 255, 255), 0.5), rgb(128, 128, 128));
+    }
+
+    #[test]
+    fn cursor_text_color_keeps_the_cell_background_when_it_contrasts_and_flips_otherwise() {
+        assert_eq!(cursor_text_color(rgb(255, 255, 255), rgb(0, 0, 0)), rgb(0, 0, 0));
+        assert_eq!(cursor_text_color(rgb(250, 250, 250), rgb(240, 240, 240)), rgb(0, 0, 0));
+        assert_eq!(cursor_text_color(rgb(10, 10, 10), rgb(20, 20, 20)), rgb(255, 255, 255));
+    }
+
+    #[test]
+    fn a_zero_dim_row_is_identical_to_an_unstyled_row() {
+        let c = cell('A', FG, rgb(10, 20, 30));
+        let plain = build(c, None, &RowStyle::default());
+        let zero = build(c, None, &RowStyle { cursor_color: None, dim: 0.0 });
+        assert_eq!(plain.bg.len(), zero.bg.len());
+        assert_eq!(plain.bg[0].color, zero.bg[0].color);
+        assert_eq!(plain.glyphs[0].color, zero.glyphs[0].color);
+    }
+
+    #[test]
+    fn dim_pulls_text_and_cell_backgrounds_toward_the_default_background() {
+        let c = cell('A', FG, rgb(100, 100, 100));
+        let row = build(c, None, &RowStyle { cursor_color: None, dim: 0.5 });
+        assert_eq!(row.bg[0].color, Renderer::rgb_to_color(rgb(50, 50, 50), 1.0, false));
+        assert_eq!(row.glyphs[0].color, Some(glyphon::Color::rgb(100, 50, 25)));
+    }
+
+    #[test]
+    fn dim_at_the_ceiling_leaves_text_readable() {
+        let row = build(cell('A', FG, BG), None, &RowStyle { cursor_color: None, dim: 0.8 });
+        assert_eq!(row.glyphs[0].color, Some(glyphon::Color::rgb(40, 20, 10)));
+    }
+
+    #[test]
+    fn an_explicit_cursor_color_paints_the_block_and_picks_a_readable_glyph() {
+        let c = cell('A', FG, BG);
+        let style = RowStyle { cursor_color: Some(rgb(255, 255, 255)), dim: 0.0 };
+        let row = build(c, Some((0, CursorShape::Block)), &style);
+        assert_eq!(row.bg[0].color, Renderer::rgb_to_color(rgb(255, 255, 255), 1.0, false));
+        assert_eq!(row.glyphs[0].color, Some(glyphon::Color::rgb(0, 0, 0)));
+    }
+
+    #[test]
+    fn an_explicit_cursor_color_is_used_by_beam_underline_and_hollow_cursors() {
+        let c = cell('A', FG, BG);
+        let style = RowStyle { cursor_color: Some(rgb(1, 2, 3)), dim: 0.0 };
+        for shape in [CursorShape::Beam, CursorShape::Underline, CursorShape::HollowBlock] {
+            let row = build(c, Some((0, shape)), &style);
+            assert!(!row.bg.is_empty());
+            assert!(row.bg.iter().all(|quad| quad.color == Renderer::rgb_to_color(rgb(1, 2, 3), 1.0, false)));
+            assert_eq!(row.glyphs[0].color, Some(glyphon::Color::rgb(FG.r, FG.g, FG.b)));
+        }
+    }
+
+    #[test]
+    fn without_a_cursor_color_the_cursor_keeps_the_inverted_look() {
+        let c = cell('A', FG, rgb(9, 9, 9));
+        let row = build(c, Some((0, CursorShape::Block)), &RowStyle::default());
+        assert_eq!(row.bg[0].color, Renderer::rgb_to_color(FG, 1.0, false));
+        assert_eq!(row.glyphs[0].color, Some(glyphon::Color::rgb(9, 9, 9)));
+    }
+
+    fn panel<'a>(cells: &'a [Cell], dim: f32, damage: monkeyshell_vt::Damage) -> PanelView<'a> {
+        PanelView {
+            pane_id: 1,
+            x: 0.0,
+            y: 0.0,
+            width: 100.0,
+            height: 100.0,
+            cells,
+            rows: 1,
+            cols: 1,
+            cursor: None,
+            damage,
+            bell_flash: false,
+            external_input_flash: false,
+            focused: true,
+            agent_status: None,
+            font_size: 16.0,
+            cursor_color: None,
+            dim,
+        }
+    }
+
+    fn render_into(panel: &PanelView<'_>, cache: &mut PanelCache) {
+        let mut font_system = glyphon::FontSystem::new();
+        let metrics = glyphon::Metrics::new(16.0, 20.0);
+        let attrs = glyphon::Attrs::new().family(Renderer::resolve_family("monospace"));
+        let mut swash_cache = glyphon::SwashCache::new();
+        let mut glyph_cache = GlyphCache::default();
+        Renderer::render_panel_into_cache(
+            panel,
+            cache,
+            false,
+            &mut glyph_cache,
+            &mut font_system,
+            &mut swash_cache,
+            metrics,
+            &attrs,
+            10.0,
+            20.0,
+            16.0,
+            BG,
+            1.0,
+            false,
+            800.0,
+            400.0,
+        );
+    }
+
+    #[test]
+    fn changing_only_the_dim_redraws_that_panel_but_an_unchanged_style_does_not() {
+        let cells = [cell('A', FG, BG)];
+        let mut cache = PanelCache::default();
+        render_into(&panel(&cells, 0.0, monkeyshell_vt::Damage::Full), &mut cache);
+        let bright = cache.rows[0].glyphs[0].color;
+        cache.rows[0].glyphs.clear();
+        render_into(&panel(&cells, 0.0, monkeyshell_vt::Damage::Partial(Vec::new())), &mut cache);
+        assert!(cache.rows[0].glyphs.is_empty(), "unchanged style must not rebuild clean rows");
+        render_into(&panel(&cells, 0.5, monkeyshell_vt::Damage::Partial(Vec::new())), &mut cache);
+        assert_eq!(cache.rows[0].glyphs.len(), 1);
+        assert_ne!(cache.rows[0].glyphs[0].color, bright);
+        assert_eq!(cache.prev_style.dim, 0.5);
     }
 }
