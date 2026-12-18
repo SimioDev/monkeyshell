@@ -27,8 +27,10 @@ impl App {
                     tab_name: tab_name.clone(),
                     pane: *id,
                     title: pane.custom_title.clone().unwrap_or_else(|| crate::pane_titles::pane_automatic_title(pane)),
-                    status: pane.vt.agent_status(),
+                    status: pane.agent_status(),
                     cwd: pane.vt.cwd().map(str::to_string),
+                    agent_label: pane.agent().map(|agent| agent.label.clone()),
+                    agent_color: pane.agent().and_then(|agent| agent.color),
                 });
             }
         }
@@ -232,11 +234,13 @@ fn draw_row(ui: &mut egui::Ui, row: &AgentRow, selected: bool) -> egui::Response
     let body = egui::FontId::proportional(14.0);
     let mono = egui::FontId::monospace(13.0);
     let status_w = 150.0_f32.min(width * 0.25);
+    let agent_w = 110.0_f32.min(width * 0.15);
     let tab_w = 130.0_f32.min(width * 0.2);
-    let rest = (width - 24.0 - status_w - tab_w).max(60.0);
+    let rest = (width - 24.0 - status_w - agent_w - tab_w).max(60.0);
     let title_w = rest * 0.4;
     let folder_w = rest * 0.35;
-    let branch_w = (rect.right() - (rect.left() + 24.0 + status_w + tab_w + title_w + folder_w)).max(20.0);
+    let branch_w =
+        (rect.right() - (rect.left() + 24.0 + status_w + agent_w + tab_w + title_w + folder_w)).max(20.0);
     let mut x = rect.left() + 24.0;
     let mut cell = |text: &str, w: f32, font: &egui::FontId, color: egui::Color32| {
         let clip = egui::Rect::from_min_size(egui::pos2(x, rect.top()), egui::vec2(w - 6.0, rect.height()));
@@ -250,6 +254,8 @@ fn draw_row(ui: &mut egui::Ui, row: &AgentRow, selected: bool) -> egui::Response
         x += w;
     };
     cell(status_label(row.status), status_w, &body, color);
+    let agent_color = row.agent_color.map_or(weak, |rgb| egui::Color32::from_rgb(rgb.r, rgb.g, rgb.b));
+    cell(row.agent_label.as_deref().unwrap_or(""), agent_w, &body, agent_color);
     cell(&row.tab_name, tab_w, &body, weak);
     cell(&row.title, title_w, &body, text_color);
     cell(row.folder.as_deref().unwrap_or(""), folder_w, &mono, weak);

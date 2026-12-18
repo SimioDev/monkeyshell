@@ -1,3 +1,4 @@
+mod agent_detect;
 mod agent_worktree;
 mod appearance;
 mod appearance_prefs;

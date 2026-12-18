@@ -2,11 +2,12 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use monkeyshell_config::{Config, TerminalSettings};
+use monkeyshell_config::{AgentsSettings, Config, TerminalSettings};
 use monkeyshell_pty::{Pty, SpawnSpec, expand_working_directory, resolve_shell, shell_spec};
 use monkeyshell_renderer::Renderer;
 use monkeyshell_vt::{AgentStatus, Vt};
 
+use crate::agent_detect::{AgentStatusSource, AgentTracker, DetectedAgent, effective_agent_status};
 use crate::layout::{PaneId, SplitNode};
 use crate::terminal_behavior::{
     ExitDecision, RestartTracker, TERMINAL_STATE_RESET, hold_message, restart_loop_message, restart_message,
@@ -38,6 +39,7 @@ pub struct Pane {
     pub last_click: Option<(Instant, f64, f64, u8)>,
     pub bell_flash_started: Option<Instant>,
     pub last_notified_agent_status: AgentStatus,
+    pub agent_tracker: AgentTracker,
     pub external_input_flash_started: Option<Instant>,
     pub pending_write: Vec<u8>,
     pub spawned_at: Instant,
@@ -93,6 +95,7 @@ impl Pane {
             last_click: None,
             bell_flash_started: None,
             last_notified_agent_status: AgentStatus::default(),
+            agent_tracker: AgentTracker::default(),
             external_input_flash_started: None,
             pending_write: Vec::new(),
             spawned_at: Instant::now(),
@@ -108,6 +111,29 @@ impl Pane {
     /// `flush_pending_write` (called every tick from `pump_pty`) drains it
     /// as the child catches up. Bounded so a child that never drains at all
     /// can't grow this without limit.
+    pub fn refresh_agent(&mut self, settings: &AgentsSettings, now: Instant) {
+        if !self.agent_tracker.poll_due(now) {
+            return;
+        }
+        self.agent_tracker.mark_polled(now);
+        let job = if self.pty.has_foreground_job() { self.pty.foreground_pgid() } else { None };
+        if self.agent_tracker.poll(job, settings, Path::new("/proc")) {
+            self.vt.drop_transient_agent_status();
+        }
+    }
+
+    pub fn agent(&self) -> Option<&DetectedAgent> {
+        self.agent_tracker.agent()
+    }
+
+    pub fn agent_status(&self) -> AgentStatus {
+        effective_agent_status(&self.vt).0
+    }
+
+    pub fn agent_status_source(&self) -> Option<AgentStatusSource> {
+        effective_agent_status(&self.vt).1
+    }
+
     pub fn is_held(&self) -> bool {
         self.exit_code.is_some()
     }

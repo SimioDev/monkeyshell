@@ -33,7 +33,7 @@ fn tab_width_with_status(cell_width: f32, cell_height: f32, label: &str, status:
 
 pub(crate) fn tab_agent_status(tab: &Tab, panes: &HashMap<PaneId, Pane>) -> Option<AgentStatus> {
     crate::agents::aggregate_status(
-        tab.panes.iter().filter_map(|id| panes.get(id)).map(|pane| pane.vt.agent_status()),
+        tab.panes.iter().filter_map(|id| panes.get(id)).map(|pane| pane.agent_status()),
     )
 }
 

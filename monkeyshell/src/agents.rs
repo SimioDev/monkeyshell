@@ -1,7 +1,7 @@
 use std::cmp::Reverse;
 use std::time::{Duration, Instant};
 
-use monkeyshell_vt::AgentStatus;
+use monkeyshell_vt::{AgentStatus, Rgb};
 
 use crate::layout::PaneId;
 
@@ -15,6 +15,8 @@ pub(crate) struct PaneSnapshot {
     pub(crate) title: String,
     pub(crate) status: AgentStatus,
     pub(crate) cwd: Option<String>,
+    pub(crate) agent_label: Option<String>,
+    pub(crate) agent_color: Option<Rgb>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,6 +28,8 @@ pub(crate) struct AgentRow {
     pub(crate) status: AgentStatus,
     pub(crate) folder: Option<String>,
     pub(crate) branch: Option<String>,
+    pub(crate) agent_label: Option<String>,
+    pub(crate) agent_color: Option<Rgb>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -77,6 +81,8 @@ pub(crate) fn build_agent_rows(
                 status: snapshot.status,
                 folder: cwd.map(|cwd| abbreviate_home(cwd, home)),
                 branch: cwd.and_then(&mut branch_of),
+                agent_label: snapshot.agent_label.clone(),
+                agent_color: snapshot.agent_color,
             }
         })
         .collect();
@@ -175,6 +181,8 @@ mod tests {
             title: format!("pane{pane}"),
             status,
             cwd: cwd.map(str::to_string),
+            agent_label: None,
+            agent_color: None,
         }
     }
 
@@ -287,5 +295,17 @@ mod tests {
         assert!(!refresh_due(Some(now), now + Duration::from_millis(100)));
         assert!(refresh_due(Some(now), now + AGENTS_REFRESH));
         assert!(!refresh_due(Some(now + Duration::from_secs(1)), now));
+    }
+
+    #[test]
+    fn rows_carry_the_detected_agent_label_and_color() {
+        let mut with_agent = snap(0, 1, AgentStatus::Working, None);
+        with_agent.agent_label = Some("Codex".to_string());
+        with_agent.agent_color = Some(Rgb { r: 1, g: 2, b: 3 });
+        let built = rows(&[with_agent, snap(0, 2, AgentStatus::Idle, None)]);
+        assert_eq!(built[0].agent_label.as_deref(), Some("Codex"));
+        assert_eq!(built[0].agent_color, Some(Rgb { r: 1, g: 2, b: 3 }));
+        assert_eq!(built[1].agent_label, None);
+        assert_eq!(built[1].agent_color, None);
     }
 }

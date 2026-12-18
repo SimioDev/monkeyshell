@@ -3072,7 +3072,9 @@ impl App {
         let mut bell_rung = false;
         let focused_pane = self.tabs.get(self.active_tab).map(|tab| tab.focused);
         let mut long_command_notices: Vec<crate::long_command::LongCommandNotice> = Vec::new();
+        let detect_now = Instant::now();
         for (pane_id, pane) in self.panes.iter_mut() {
+            pane.refresh_agent(&self.config.agents, detect_now);
             pane.flush_pending_write();
             let mut buf = [0u8; PTY_READ_CHUNK_SIZE];
             for _ in 0..MAX_PTY_READS_PER_TICK {
@@ -3106,7 +3108,7 @@ impl App {
                 dirty = true;
             }
             pane.sync_update_was_held = held_now;
-            let status = pane.vt.agent_status();
+            let status = pane.agent_status();
             if should_fire_agent_status_notification(
                 self.config.features.agent_notifications,
                 pane.last_notified_agent_status,
@@ -3252,7 +3254,9 @@ impl App {
                 json!({
                     "pane_id": pane_id.raw(),
                     "title": pane.vt.title(),
-                    "agent_status": agent_status_label(pane.vt.agent_status()),
+                    "agent_status": agent_status_label(pane.agent_status()),
+                    "agent": pane.agent().map(|agent| agent.id.as_str()),
+                    "agent_status_source": pane.agent_status_source().map(|source| source.label()),
                 })
             })
             .collect();
@@ -3326,7 +3330,7 @@ impl App {
             return json!({ "ok": false, "error": "pane not found" });
         };
         let last_finished_block_count = finished_block_count(pane.vt.blocks());
-        let last_status = pane.vt.agent_status();
+        let last_status = pane.agent_status();
         self.control_subscriptions.push(ControlSubscription {
             pane_id: PaneId::new(pane_id),
             events,
@@ -3390,7 +3394,7 @@ impl App {
                 }));
                 return false;
             };
-            let status = pane.vt.agent_status();
+            let status = pane.agent_status();
             if status != subscription.last_status {
                 subscription.last_status = status;
                 let sent = subscription.events.send(json!({
@@ -3589,7 +3593,7 @@ impl App {
                 pane.broadcast_group_member,
             );
             let agent_status =
-                agent_status_for_panel(self.config.features.agent_status_indicator, pane.vt.agent_status());
+                agent_status_for_panel(self.config.features.agent_status_indicator, pane.agent_status());
             if title_height > 0.0 {
                 title_data.push((
                     PixelRect { x: rect.x, y: rect.y, width: rect.width, height: title_height.min(rect.height) },
