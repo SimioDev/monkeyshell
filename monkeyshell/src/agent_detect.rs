@@ -571,7 +571,10 @@ mod tests {
         assert_eq!(listed["result"]["panes"][0]["agent_status_source"], "osc7501");
         let snapshots = app.agent_snapshots();
         assert_eq!(snapshots[0].agent_label.as_deref(), Some("Claude Code"));
-        app.panes.get_mut(&pane_id).unwrap().queue_write(b"\x03");
+        let pgid = app.panes[&pane_id].pty.foreground_pgid().expect("a foreground group");
+        unsafe {
+            nix::libc::kill(-pgid, nix::libc::SIGKILL);
+        }
         let cleared = wait_until(test_timeout(), || {
             tick += 1;
             let pane = app.panes.get_mut(&pane_id).unwrap();
