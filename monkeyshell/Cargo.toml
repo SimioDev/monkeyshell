@@ -11,6 +11,7 @@ monkeyshell_config = { path = "../monkeyshell_config" }
 monkeyshell_renderer = { path = "../monkeyshell_renderer" }
 monkeyshell_panel = { path = "../monkeyshell_panel" }
 monkeyshell_plugin = { path = "../monkeyshell_plugin" }
+monkeyshell_ui = { path = "../monkeyshell_ui" }
 winit = "0.30.13"
 arboard = { version = "3.7.0", default-features = false, features = ["wayland-data-control"] }
 egui = { version = "0.37.0", features = ["default_fonts"] }

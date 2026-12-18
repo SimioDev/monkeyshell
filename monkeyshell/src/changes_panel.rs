@@ -3,42 +3,44 @@ use std::path::PathBuf;
 use crate::app::App;
 use crate::git_changes::{ChangeKind, ChangesLoad, DiffLineKind, FileChange, classify_diff_line};
 
-fn kind_color(kind: Option<ChangeKind>, staged: bool) -> egui::Color32 {
+fn kind_color(kind: Option<ChangeKind>, staged: bool, tokens: &monkeyshell_ui::UiTokens) -> egui::Color32 {
+    let color = monkeyshell_ui::theme::color;
     match kind {
-        None => egui::Color32::GRAY,
-        Some(ChangeKind::Added) => egui::Color32::from_rgb(110, 200, 120),
-        Some(ChangeKind::Deleted) => egui::Color32::from_rgb(230, 110, 90),
-        Some(ChangeKind::Renamed) | Some(ChangeKind::Copied) => egui::Color32::from_rgb(130, 170, 255),
-        Some(_) if staged => egui::Color32::from_rgb(110, 200, 120),
-        Some(_) => egui::Color32::from_rgb(230, 190, 90),
+        None => color(tokens.text3),
+        Some(ChangeKind::Added) => color(tokens.success),
+        Some(ChangeKind::Deleted) => color(tokens.danger),
+        Some(ChangeKind::Renamed) | Some(ChangeKind::Copied) => color(tokens.info),
+        Some(_) if staged => color(tokens.success),
+        Some(_) => color(tokens.warning),
     }
 }
 
-fn status_text(change: &FileChange) -> egui::text::LayoutJob {
+fn status_text(change: &FileChange, tokens: &monkeyshell_ui::UiTokens) -> egui::text::LayoutJob {
     let mut job = egui::text::LayoutJob::default();
     let font = egui::FontId::monospace(13.0);
     let mut push = |text: String, color: egui::Color32| {
         job.append(&text, 0.0, egui::TextFormat { font_id: font.clone(), color, ..Default::default() });
     };
     if change.untracked {
-        push("??".to_string(), egui::Color32::from_rgb(160, 160, 170));
+        push("??".to_string(), monkeyshell_ui::theme::color(tokens.text3));
     } else if change.conflicted {
-        push("UU".to_string(), egui::Color32::from_rgb(240, 90, 90));
+        push("UU".to_string(), monkeyshell_ui::theme::color(tokens.danger));
     } else {
         let letter = |kind: Option<ChangeKind>| kind.map_or(' ', ChangeKind::letter).to_string();
-        push(letter(change.index), kind_color(change.index, true));
-        push(letter(change.worktree), kind_color(change.worktree, false));
+        push(letter(change.index), kind_color(change.index, true, tokens));
+        push(letter(change.worktree), kind_color(change.worktree, false, tokens));
     }
     job
 }
 
-fn diff_color(kind: DiffLineKind) -> egui::Color32 {
+fn diff_color(kind: DiffLineKind, tokens: &monkeyshell_ui::UiTokens) -> egui::Color32 {
+    let color = monkeyshell_ui::theme::color;
     match kind {
-        DiffLineKind::Added => egui::Color32::from_rgb(110, 200, 120),
-        DiffLineKind::Removed => egui::Color32::from_rgb(230, 110, 90),
-        DiffLineKind::Hunk => egui::Color32::from_rgb(110, 160, 255),
-        DiffLineKind::Meta => egui::Color32::from_rgb(170, 170, 180),
-        DiffLineKind::Context => egui::Color32::from_rgb(210, 210, 215),
+        DiffLineKind::Added => color(tokens.success),
+        DiffLineKind::Removed => color(tokens.danger),
+        DiffLineKind::Hunk => color(tokens.accent_text),
+        DiffLineKind::Meta => color(tokens.text3),
+        DiffLineKind::Context => color(tokens.text1),
     }
 }
 
@@ -102,6 +104,7 @@ impl App {
         let mut step: isize = 0;
 
         let full_output = ctx.run_pass(raw_input, |ctx| {
+            let tokens = monkeyshell_ui::theme::tokens(ctx);
             egui::Window::new("monkeyshell-changes")
                 .title_bar(false)
                 .collapsible(false)
@@ -116,7 +119,7 @@ impl App {
                                 ui.monospace(snapshot.branch.summary());
                                 ui.label(format!("{} files", snapshot.files.len()));
                                 if snapshot.files_truncated {
-                                    ui.colored_label(egui::Color32::from_rgb(230, 190, 90), "(list truncated)");
+                                    ui.colored_label(ui.visuals().warn_fg_color, "(list truncated)");
                                 }
                             }
                             ChangesLoad::Loading | ChangesLoad::Idle => {
@@ -140,7 +143,7 @@ impl App {
                             ui.label("Loading...");
                         }
                         ChangesLoad::Failed(error) => {
-                            ui.colored_label(egui::Color32::from_rgb(230, 110, 90), error.to_string());
+                            ui.colored_label(ui.visuals().error_fg_color, error.to_string());
                         }
                         ChangesLoad::Ready(snapshot) if snapshot.files.is_empty() => {
                             ui.label("Working tree clean. Nothing to show.");
@@ -160,7 +163,7 @@ impl App {
                                                     let selected = index == state.selected;
                                                     let response = ui
                                                         .horizontal(|ui| {
-                                                            ui.label(status_text(change));
+                                                            ui.label(status_text(change, &tokens));
                                                             ui.selectable_label(
                                                                 selected,
                                                                 egui::RichText::new(change.path.as_str()).monospace(),
@@ -188,7 +191,7 @@ impl App {
                                             ui.label("Loading...");
                                         }
                                         Some(Err(error)) => {
-                                            ui.colored_label(egui::Color32::from_rgb(230, 110, 90), error.to_string());
+                                            ui.colored_label(ui.visuals().error_fg_color, error.to_string());
                                         }
                                         Some(Ok(diff)) => {
                                             let row_height = ui.text_style_height(&egui::TextStyle::Monospace);
@@ -198,7 +201,7 @@ impl App {
                                                 .auto_shrink([false, false])
                                                 .show_rows(ui, row_height, diff.lines.len(), |ui, range| {
                                                     for line in &diff.lines[range] {
-                                                        let color = diff_color(classify_diff_line(line));
+                                                        let color = diff_color(classify_diff_line(line), &tokens);
                                                         ui.add(
                                                             egui::Label::new(
                                                                 egui::RichText::new(line.as_str()).monospace().color(color),
@@ -209,7 +212,7 @@ impl App {
                                                 });
                                             if diff.truncated {
                                                 ui.colored_label(
-                                                    egui::Color32::from_rgb(230, 190, 90),
+                                                    ui.visuals().warn_fg_color,
                                                     "Output truncated.",
                                                 );
                                             }

@@ -2,6 +2,13 @@
 
 All notable changes to MonkeyShell are listed here. The project follows semantic versioning while it is below 1.0: minor versions may change behavior.
 
+## Unreleased
+
+- Changed: dialogs, Ask Claude, search, the command palette and Preferences share one visual theme. Surfaces, the three text levels, the accent and the status colors are derived from the terminal theme with WCAG AA contrast enforced, text is no longer painted pure white everywhere, controls have visible edges, and windows get a border, a shadow and consistent radii. The UI font is Ubuntu Sans (Regular, Medium and SemiBold, embedded, +1.4 MB in the binary; Ubuntu Font Licence 1.0, see THIRD_PARTY.md). The theme is reapplied when you change colors or the palette.
+- Added: optional `[ui]` table with `accent` (hex; unset = automatic, falling back to ANSI blue when the focus border color is a saturated red too close to the danger color) and `show_toolbar_icons` (reserved for the tab bar icon buttons of a later release). Nothing is written to the file while both are at their defaults.
+- Fixed: the Agents view no longer shows a missing-glyph box for the status dots and the git branch; Changes, the Agents view and notices take their colors from the theme, so they stay readable on light themes.
+- Fixed: About shows the repository instead of "not published yet".
+
 ## 0.5.1 - 2026-12-18
 
 - Fixed: moving between panes with Alt+arrows (and Alt+Shift+arrows to swap) now goes to the pane that is really adjacent on that side, instead of the one whose center was closest. With one pane on top and two below, Alt+Left from the bottom right pane now reaches the bottom left pane in one press.

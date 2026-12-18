@@ -32,7 +32,7 @@ jobs:
           mkdir -p "dist/$NAME/assets"
           cp target/release/monkeyshell "dist/$NAME/monkeyshell"
           cp -r assets/icons "dist/$NAME/assets/icons"
-          cp assets/monkeyshell.desktop install.sh LICENSE-MIT LICENSE-APACHE README.md "dist/$NAME/"
+          cp assets/monkeyshell.desktop install.sh LICENSE-MIT LICENSE-APACHE README.md THIRD_PARTY.md assets/fonts/UbuntuFontLicence-1.0.txt "dist/$NAME/"
           tar -C dist -czf "$NAME.tar.gz" "$NAME"
           sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256"
       - name: Publish

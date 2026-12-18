@@ -163,6 +163,20 @@
           ]
         },
         {
+          "id": "interface",
+          "h": "[ui]",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Look of MonkeyShell's own menus and dialogs. The colors are derived from your terminal theme; nothing here is needed for a normal setup."
+            },
+            {
+              "t": "cfg",
+              "section": "interface"
+            }
+          ]
+        },
+        {
           "id": "keybindings",
           "h": "[keybindings]",
           "blocks": [
@@ -1026,6 +1040,16 @@
       "confirm_before_send": {
         "range": "true or false",
         "d": "Opens a compose box before sending, with an optional question and a read-only preview of what will be sent. Enter sends, Esc cancels. false sends immediately."
+      }
+    },
+    "interface": {
+      "accent": {
+        "range": "A hex color or unset",
+        "d": "Accent color of dialogs, focus rings and selected rows. Unset means automatic: the focus border color, or ANSI blue when that color is a saturated red too close to the danger color. A bad value is ignored."
+      },
+      "show_toolbar_icons": {
+        "range": "true or false",
+        "d": "Reserved for the icon buttons for Agents, Changes, Ask Claude and Preferences at the right of the tab bar, which arrive in a later release. The key is already read and saved; false will hide those buttons. The shortcuts and the menu entries are not affected."
       }
     }
   },

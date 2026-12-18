@@ -91,6 +91,14 @@ export const CONFIG: CfgSection[] = [
       { k: 'confirm_before_send', type: 'bool', def: 'true' },
     ],
   },
+  {
+    id: 'interface',
+    head: '[ui]',
+    rows: [
+      { k: 'accent', type: 'hex', def: 'unset' },
+      { k: 'show_toolbar_icons', type: 'bool', def: 'true' },
+    ],
+  },
 ];
 
 export type KeyRow = { id: string; configKey?: string; combos: string[][]; next?: boolean };

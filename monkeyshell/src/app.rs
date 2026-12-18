@@ -1035,7 +1035,7 @@ close_dont_ask_again: false,
                                 ui.heading("Global");
                                 if let Some(notice) = config_notice.as_ref() {
                                     ui.colored_label(
-                                        egui::Color32::from_rgb(230, 160, 60),
+                                        ui.visuals().warn_fg_color,
                                         format!("Config problem: {notice}. A copy of the broken file was kept next to it as .broken."),
                                     );
                                     ui.add_space(4.0);
@@ -1182,7 +1182,7 @@ close_dont_ask_again: false,
                                         }
                                     });
                                     for issue in &terminal_issues {
-                                        ui.colored_label(egui::Color32::from_rgb(230, 160, 60), issue);
+                                        ui.colored_label(ui.visuals().warn_fg_color, issue);
                                     }
                                 });
                             }
@@ -1535,7 +1535,7 @@ close_dont_ask_again: false,
                                             }
                                             ui.strong(format!("{} {}", plugin.manifest.name, plugin.manifest.version));
                                             if !plugin.confirmed {
-                                                ui.colored_label(egui::Color32::from_rgb(230, 170, 70), "needs review");
+                                                ui.colored_label(ui.visuals().warn_fg_color, "needs review");
                                             }
                                         });
                                         if !plugin.manifest.description.is_empty() {
@@ -1563,10 +1563,7 @@ close_dont_ask_again: false,
                                     ui.image((about_icon_id, about_icon_size));
                                     ui.vertical(|ui| {
                                         ui.heading("MonkeyShell");
-                                        ui.label(format!(
-                                            "Version {}",
-                                            env!("CARGO_PKG_VERSION")
-                                        ));
+                                        ui.label(about_version_label());
                                     });
                                 });
                                 ui.separator();
@@ -1576,7 +1573,7 @@ close_dont_ask_again: false,
                                      glyphon.",
                                 );
                                 ui.add_space(8.0);
-                                ui.label("Repository: local project, not published yet.");
+                                ui.label(format!("Repository: {ABOUT_REPOSITORY}"));
                             }
                         }
                         ui.separator();
@@ -1921,6 +1918,7 @@ close_dont_ask_again: false,
         }
         if let Some(renderer) = self.renderer.as_mut() {
             renderer.set_title_colors(monkeyshell_renderer::TitleColors::from_appearance(&self.config.appearance));
+            renderer.set_ui_theme(&self.config);
         }
         self.cursor_blink.reset(Instant::now());
         self.preferences_dirty = true;
@@ -1939,6 +1937,7 @@ close_dont_ask_again: false,
                 self.config.colors.divider_color,
                 self.config.colors.focus_border_color,
             );
+            renderer.set_ui_theme(&self.config);
         }
     }
 
@@ -2898,7 +2897,7 @@ close_dont_ask_again: false,
                     });
                     egui::ScrollArea::vertical().max_height(280.0).stick_to_bottom(true).show(ui, |ui| {
                         if let Some(ClaudeStatus::Failed(message)) = &status {
-                            ui.colored_label(egui::Color32::from_rgb(230, 110, 90), message);
+                            ui.colored_label(ui.visuals().error_fg_color, message);
                         }
                         ui.label(&text);
                     });
@@ -3992,5 +3991,31 @@ mod resize_tests {
         let mut app = crate::test_support::test_app("resize");
         app.handle_resized_event(PhysicalSize::new(900, 500));
         assert!(app.resize_dirty);
+    }
+}
+
+
+pub(crate) const ABOUT_REPOSITORY: &str = "github.com/SimioDev/monkeyshell";
+
+pub(crate) fn about_version_label() -> String {
+    format!("Version {}", env!("CARGO_PKG_VERSION"))
+}
+
+#[cfg(test)]
+mod about_tests {
+    use super::*;
+
+    #[test]
+    fn about_shows_the_version_this_binary_was_built_from() {
+        let label = about_version_label();
+        assert_eq!(label, format!("Version {}", env!("CARGO_PKG_VERSION")));
+        let manifest = include_str!("../Cargo.toml");
+        assert!(manifest.contains(&format!("version = \"{}\"", env!("CARGO_PKG_VERSION"))));
+        assert!(label.chars().any(|c| c.is_ascii_digit()));
+    }
+
+    #[test]
+    fn about_points_to_the_published_repository() {
+        assert!(ABOUT_REPOSITORY.contains("SimioDev/monkeyshell"));
     }
 }

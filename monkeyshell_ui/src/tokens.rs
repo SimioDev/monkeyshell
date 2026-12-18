@@ -23,17 +23,29 @@ fn triple(c: Rgb) -> Triple {
 }
 
 fn quantize(c: Triple) -> Triple {
-    [c[0].round().clamp(0.0, 255.0), c[1].round().clamp(0.0, 255.0), c[2].round().clamp(0.0, 255.0)]
+    [
+        c[0].round().clamp(0.0, 255.0),
+        c[1].round().clamp(0.0, 255.0),
+        c[2].round().clamp(0.0, 255.0),
+    ]
 }
 
 fn to_rgb(c: Triple) -> Rgb {
     let q = quantize(c);
-    Rgb { r: q[0] as u8, g: q[1] as u8, b: q[2] as u8 }
+    Rgb {
+        r: q[0] as u8,
+        g: q[1] as u8,
+        b: q[2] as u8,
+    }
 }
 
 fn linear(v: f64) -> f64 {
     let v = v / 255.0;
-    if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+    if v <= 0.04045 {
+        v / 12.92
+    } else {
+        ((v + 0.055) / 1.055).powf(2.4)
+    }
 }
 
 fn luminance(c: Triple) -> f64 {
@@ -51,7 +63,25 @@ pub fn contrast_ratio(a: Rgb, b: Rgb) -> f64 {
 }
 
 fn mix(a: Triple, b: Triple, t: f64) -> Triple {
-    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+    [
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t,
+    ]
+}
+
+pub fn blend(a: Rgb, b: Rgb, t: f32) -> Rgb {
+    to_rgb(mix(triple(a), triple(b), f64::from(t.clamp(0.0, 1.0))))
+}
+
+pub fn tinted_fill(base: Rgb, tint: Rgb, amount: f32, text: Rgb) -> Rgb {
+    let mut amount = amount.clamp(0.0, 1.0);
+    let mut fill = blend(base, tint, amount);
+    while contrast_ratio(text, fill) < MIN_TEXT_RATIO && amount > 0.0 {
+        amount = (amount - 0.02).max(0.0);
+        fill = blend(base, tint, amount);
+    }
+    fill
 }
 
 fn ensure(c: Triple, against: Triple, min: f64, toward: Triple) -> Triple {
@@ -69,9 +99,17 @@ fn ensure_either_way(c: Triple, against: Triple, min: f64, toward: Triple) -> Tr
     if ratio(first, against) >= min {
         return first;
     }
-    let opposite = if ratio(WHITE, against) >= ratio(BLACK, against) { WHITE } else { BLACK };
+    let opposite = if ratio(WHITE, against) >= ratio(BLACK, against) {
+        WHITE
+    } else {
+        BLACK
+    };
     let second = ensure(c, against, min, opposite);
-    if ratio(second, against) >= ratio(first, against) { second } else { first }
+    if ratio(second, against) >= ratio(first, against) {
+        second
+    } else {
+        first
+    }
 }
 
 fn hue_saturation(c: Triple) -> (f64, f64) {
@@ -83,7 +121,11 @@ fn hue_saturation(c: Triple) -> (f64, f64) {
         return (0.0, 0.0);
     }
     let d = max - min;
-    let s = if l > 0.5 { d / (2.0 - max - min) } else { d / (max + min) };
+    let s = if l > 0.5 {
+        d / (2.0 - max - min)
+    } else {
+        d / (max + min)
+    };
     let h = if (max - r).abs() < f64::EPSILON {
         ((g - b) / d).rem_euclid(6.0)
     } else if (max - g).abs() < f64::EPSILON {
@@ -148,6 +190,7 @@ pub struct UiTokens {
     pub accent: Rgb,
     pub accent_text: Rgb,
     pub accent_soft: Rgb,
+    pub selection: Rgb,
     pub on_accent: Rgb,
     pub danger: Rgb,
     pub danger_fill: Rgb,
@@ -169,16 +212,40 @@ impl UiTokens {
         let dark = luminance(b) < DARK_LUMINANCE_LIMIT;
 
         let (s1, s2, s3, s4, line, line2) = if dark {
-            (mix(b, f, 0.035), mix(b, f, 0.065), mix(b, f, 0.10), mix(b, f, 0.15), mix(b, f, 0.10), mix(b, f, 0.19))
+            (
+                mix(b, f, 0.035),
+                mix(b, f, 0.065),
+                mix(b, f, 0.10),
+                mix(b, f, 0.15),
+                mix(b, f, 0.10),
+                mix(b, f, 0.19),
+            )
         } else {
-            (mix(b, f, 0.04), mix(b, WHITE, 0.70), mix(b, f, 0.07), mix(b, f, 0.11), mix(b, f, 0.13), mix(b, f, 0.26))
+            (
+                mix(b, f, 0.04),
+                mix(b, WHITE, 0.70),
+                mix(b, f, 0.07),
+                mix(b, f, 0.11),
+                mix(b, f, 0.13),
+                mix(b, f, 0.26),
+            )
         };
-        let (s1, s2, s3, s4, line, line2) =
-            (quantize(s1), quantize(s2), quantize(s3), quantize(s4), quantize(line), quantize(line2));
+        let (s1, s2, s3, s4, line, line2) = (
+            quantize(s1),
+            quantize(s2),
+            quantize(s3),
+            quantize(s4),
+            quantize(line),
+            quantize(line2),
+        );
 
         let toward = if dark { WHITE } else { BLACK };
 
-        let text1 = if ratio(f, s2) >= MIN_TEXT_RATIO { f } else { ensure_either_way(f, s2, MIN_TEXT2_RATIO, toward) };
+        let text1 = if ratio(f, s2) >= MIN_TEXT_RATIO {
+            f
+        } else {
+            ensure_either_way(f, s2, MIN_TEXT2_RATIO, toward)
+        };
         let text2 = ensure_either_way(mix(text1, b, 0.30), s2, MIN_TEXT2_RATIO, text1);
         let text3 = ensure_either_way(mix(text1, b, 0.50), s2, MIN_TEXT_RATIO, text1);
         let line3 = ensure_either_way(line2, s2, MIN_UI_RATIO, f);
@@ -200,12 +267,25 @@ impl UiTokens {
             soft_amount = (soft_amount - 0.02_f64).max(0.0);
             accent_soft = quantize(mix(s2, base, soft_amount));
         }
-        let on_accent = if ratio(BLACK, accent) > ratio(WHITE, accent) { BLACK } else { WHITE };
+        let mut selection_amount = 0.34_f64;
+        let mut selection = quantize(mix(s2, base, selection_amount));
+        while ratio(text1, selection) < MIN_TEXT_RATIO && selection_amount > 0.0 {
+            selection_amount = (selection_amount - 0.02).max(0.0);
+            selection = quantize(mix(s2, base, selection_amount));
+        }
+        let on_accent = if ratio(BLACK, accent) > ratio(WHITE, accent) {
+            BLACK
+        } else {
+            WHITE
+        };
 
         let status = |c: Rgb| ensure_either_way(triple(c), s2, MIN_TEXT_RATIO, toward);
         let mut danger_fill = quantize(red);
         let mut guard = 0;
-        while ratio(WHITE, danger_fill) < MIN_TEXT_RATIO && luminance(danger_fill) > 0.02 && guard < 40 {
+        while ratio(WHITE, danger_fill) < MIN_TEXT_RATIO
+            && luminance(danger_fill) > 0.02
+            && guard < 40
+        {
             guard += 1;
             danger_fill = quantize(mix(danger_fill, BLACK, 0.04));
         }
@@ -227,6 +307,7 @@ impl UiTokens {
             accent: to_rgb(accent),
             accent_text: to_rgb(accent_text),
             accent_soft: to_rgb(accent_soft),
+            selection: to_rgb(selection),
             on_accent: to_rgb(on_accent),
             danger: to_rgb(status(inputs.red)),
             danger_fill: to_rgb(danger_fill),
@@ -244,7 +325,11 @@ mod tests {
     use super::*;
 
     const fn rgb(v: u32) -> Rgb {
-        Rgb { r: (v >> 16) as u8, g: (v >> 8) as u8, b: v as u8 }
+        Rgb {
+            r: (v >> 16) as u8,
+            g: (v >> 8) as u8,
+            b: v as u8,
+        }
     }
 
     fn inputs(bg: u32, fg: u32, focus: u32) -> ThemeInputs {
@@ -276,18 +361,70 @@ mod tests {
 
     fn assert_invariants(name: &str, t: &UiTokens) {
         let r = |a: Rgb, b: Rgb| contrast_ratio(a, b);
-        assert!(r(t.text1, t.s2) >= MIN_TEXT_RATIO, "{name} text1 {}", r(t.text1, t.s2));
-        assert!(r(t.text2, t.s2) >= MIN_TEXT_RATIO, "{name} text2 {}", r(t.text2, t.s2));
-        assert!(r(t.text3, t.s2) >= MIN_TEXT_RATIO, "{name} text3 {}", r(t.text3, t.s2));
-        assert!(r(t.accent, t.s2) >= MIN_UI_RATIO, "{name} accent {}", r(t.accent, t.s2));
-        assert!(r(t.accent_text, t.s2) >= MIN_TEXT_RATIO, "{name} accent_text {}", r(t.accent_text, t.s2));
-        assert!(r(t.line3, t.s2) >= MIN_UI_RATIO, "{name} line3 {}", r(t.line3, t.s2));
-        assert!(r(t.danger, t.s2) >= MIN_TEXT_RATIO, "{name} danger {}", r(t.danger, t.s2));
-        assert!(r(t.success, t.s2) >= MIN_TEXT_RATIO, "{name} success {}", r(t.success, t.s2));
-        assert!(r(t.warning, t.s2) >= MIN_TEXT_RATIO, "{name} warning {}", r(t.warning, t.s2));
-        assert!(r(t.info, t.s2) >= MIN_TEXT_RATIO, "{name} info {}", r(t.info, t.s2));
-        assert!(r(t.on_accent, t.accent) >= MIN_TEXT_RATIO, "{name} on_accent {}", r(t.on_accent, t.accent));
-        assert!(r(t.text1, t.accent_soft) >= MIN_TEXT_RATIO, "{name} text1 on soft {}", r(t.text1, t.accent_soft));
+        assert!(
+            r(t.text1, t.s2) >= MIN_TEXT_RATIO,
+            "{name} text1 {}",
+            r(t.text1, t.s2)
+        );
+        assert!(
+            r(t.text2, t.s2) >= MIN_TEXT_RATIO,
+            "{name} text2 {}",
+            r(t.text2, t.s2)
+        );
+        assert!(
+            r(t.text3, t.s2) >= MIN_TEXT_RATIO,
+            "{name} text3 {}",
+            r(t.text3, t.s2)
+        );
+        assert!(
+            r(t.accent, t.s2) >= MIN_UI_RATIO,
+            "{name} accent {}",
+            r(t.accent, t.s2)
+        );
+        assert!(
+            r(t.accent_text, t.s2) >= MIN_TEXT_RATIO,
+            "{name} accent_text {}",
+            r(t.accent_text, t.s2)
+        );
+        assert!(
+            r(t.line3, t.s2) >= MIN_UI_RATIO,
+            "{name} line3 {}",
+            r(t.line3, t.s2)
+        );
+        assert!(
+            r(t.danger, t.s2) >= MIN_TEXT_RATIO,
+            "{name} danger {}",
+            r(t.danger, t.s2)
+        );
+        assert!(
+            r(t.success, t.s2) >= MIN_TEXT_RATIO,
+            "{name} success {}",
+            r(t.success, t.s2)
+        );
+        assert!(
+            r(t.warning, t.s2) >= MIN_TEXT_RATIO,
+            "{name} warning {}",
+            r(t.warning, t.s2)
+        );
+        assert!(
+            r(t.info, t.s2) >= MIN_TEXT_RATIO,
+            "{name} info {}",
+            r(t.info, t.s2)
+        );
+        assert!(
+            r(t.on_accent, t.accent) >= MIN_TEXT_RATIO,
+            "{name} on_accent {}",
+            r(t.on_accent, t.accent)
+        );
+        assert!(
+            r(t.text1, t.selection) >= MIN_TEXT_RATIO,
+            "{name} text1 on selection"
+        );
+        assert!(
+            r(t.text1, t.accent_soft) >= MIN_TEXT_RATIO,
+            "{name} text1 on soft {}",
+            r(t.text1, t.accent_soft)
+        );
     }
 
     #[test]
@@ -374,11 +511,20 @@ mod tests {
             (0xeeeeee, 0x222222),
             (0xe8e8e8, 0x1a1a1a),
         ];
-        let contrast_bgs: [(u32, u32); 4] =
-            [(0x000000, 0xffffff), (0xffffff, 0x000000), (0x000000, 0xffff00), (0x0000aa, 0xffffff)];
+        let contrast_bgs: [(u32, u32); 4] = [
+            (0x000000, 0xffffff),
+            (0xffffff, 0x000000),
+            (0x000000, 0xffff00),
+            (0x0000aa, 0xffffff),
+        ];
         let focuses = [0x5e9eff, 0xcc0000, 0x00aa66, 0xffaa00];
         let mut count = 0;
-        for (i, (bg, fg)) in dark_bgs.iter().chain(light_bgs.iter()).chain(contrast_bgs.iter()).enumerate() {
+        for (i, (bg, fg)) in dark_bgs
+            .iter()
+            .chain(light_bgs.iter())
+            .chain(contrast_bgs.iter())
+            .enumerate()
+        {
             let t = UiTokens::derive_from(&inputs(*bg, *fg, focuses[i % focuses.len()]));
             assert_invariants(&format!("theme {i}"), &t);
             count += 1;
@@ -397,9 +543,17 @@ mod tests {
 
     #[test]
     fn degenerate_themes_never_panic_and_keep_text_readable() {
-        for (bg, fg) in [(0x808080, 0x808080), (0x000000, 0x000000), (0xffffff, 0xffffff), (0x777777, 0x888888)] {
+        for (bg, fg) in [
+            (0x808080, 0x808080),
+            (0x000000, 0x000000),
+            (0xffffff, 0xffffff),
+            (0x777777, 0x888888),
+        ] {
             let t = UiTokens::derive_from(&inputs(bg, fg, 0x808080));
-            assert!(contrast_ratio(t.text1, t.s2) >= MIN_TEXT_RATIO, "{bg:06x} {fg:06x}");
+            assert!(
+                contrast_ratio(t.text1, t.s2) >= MIN_TEXT_RATIO,
+                "{bg:06x} {fg:06x}"
+            );
             assert!(contrast_ratio(t.text3, t.s2) >= 3.0);
         }
     }
@@ -413,7 +567,11 @@ mod tests {
                     let c = Rgb { r, g, b };
                     let t = UiTokens::derive_from(&ThemeInputs {
                         background: c,
-                        foreground: Rgb { r: 255 - r, g: 255 - g, b: 255 - b },
+                        foreground: Rgb {
+                            r: 255 - r,
+                            g: 255 - g,
+                            b: 255 - b,
+                        },
                         focus: c,
                         red: c,
                         green: c,

@@ -99,6 +99,14 @@ word_chars = "-,./?%&#:_=+@~"  # kept inside a word on double-click
 confirm_close_running = true # ask before closing a pane or tab with a running command
 ```
 
+The look of MonkeyShell's own menus and dialogs follows your terminal theme (surfaces, three text levels and an accent derived with WCAG contrast checks) and uses the embedded Ubuntu Sans font. The optional `[ui]` table fine-tunes it; nothing is written until you change it:
+
+```toml
+[ui]
+accent = "#81a2be"          # dialogs, focus rings and selected rows; unset = automatic (the focus border color, or ANSI blue when it is a red too close to the danger color)
+show_toolbar_icons = true   # reserved for the tab bar icon buttons of a later release
+```
+
 Appearance lives in `[colors]` and `[cursor]` and has its own Preferences page, Appearance. Nothing is written to the file until you change it away from the defaults, and a bad value only resets that one key (a bad hex in the palette resets only that position; extra palette entries are ignored):
 
 ```toml
@@ -187,3 +195,5 @@ Licensed under either of
 at your option.
 
 `monkeyshell_vt/src/vendored/` contains `alacritty_terminal` 0.25.1, distributed under Apache-2.0 — see `monkeyshell_vt/vendor/LICENSE` and `NOTICE`.
+
+The Ubuntu Sans font (Regular, Medium and SemiBold, copyright Canonical Ltd) is embedded unmodified under the Ubuntu Font Licence 1.0 — see `assets/fonts/UbuntuFontLicence-1.0.txt` and [THIRD_PARTY.md](THIRD_PARTY.md).

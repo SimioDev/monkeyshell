@@ -163,6 +163,20 @@
           ]
         },
         {
+          "id": "interface",
+          "h": "[ui]",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Aspecto de los menús y diálogos propios de MonkeyShell. Los colores salen del tema de la terminal; no hace falta tocar nada para un uso normal."
+            },
+            {
+              "t": "cfg",
+              "section": "interface"
+            }
+          ]
+        },
+        {
           "id": "keybindings",
           "h": "[keybindings]",
           "blocks": [
@@ -1026,6 +1040,16 @@
       "confirm_before_send": {
         "range": "true o false",
         "d": "Abre un cuadro antes de enviar, con una pregunta opcional y una vista previa de solo lectura de lo que se enviará. Enter envía, Esc cancela. false envía de inmediato."
+      }
+    },
+    "interface": {
+      "accent": {
+        "range": "Un color hex o sin definir",
+        "d": "Color de acento de los diálogos, los anillos de foco y las filas seleccionadas. Sin definir es automático: el color del borde de foco, o el azul ANSI cuando ese color es un rojo saturado demasiado cercano al color de peligro. Un valor incorrecto se ignora."
+      },
+      "show_toolbar_icons": {
+        "range": "true o false",
+        "d": "Reservada para los botones de icono de Agentes, Cambios, Ask Claude y Preferencias a la derecha de la barra de pestañas, que llegan en una versión posterior. La clave ya se lee y se guarda; false ocultará esos botones. Los atajos y las entradas del menú no se ven afectados."
       }
     }
   },
