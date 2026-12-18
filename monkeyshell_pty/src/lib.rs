@@ -320,6 +320,7 @@ fn build_child_envp(extra: &[(OsString, OsString)]) -> Vec<CString> {
     }
     env.insert(OsString::from("TERM"), OsString::from("xterm-256color"));
     env.insert(OsString::from("COLORTERM"), OsString::from("truecolor"));
+    env.insert(OsString::from("MONKEYSHELL"), OsString::from("1"));
     env.into_iter()
         .filter_map(|(key, value)| env_pair_to_cstring(&key, &value))
         .collect()
@@ -375,6 +376,14 @@ mod tests {
                 OsString::from("TERMINATOR_DBUS_NAME"),
             ]
         );
+    }
+
+    #[test]
+    fn the_child_environment_marks_the_terminal_with_monkeyshell_1() {
+        let envp = build_child_envp(&[(OsString::from("MONKEYSHELL"), OsString::from("0"))]);
+        let marks: Vec<_> = envp.iter().filter(|pair| pair.as_bytes().starts_with(b"MONKEYSHELL=")).collect();
+        assert_eq!(marks.len(), 1);
+        assert_eq!(marks[0].as_bytes(), b"MONKEYSHELL=1");
     }
 
     #[test]

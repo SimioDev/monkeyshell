@@ -1,4 +1,5 @@
 mod agent_detect;
+mod agent_status_cmd;
 mod agent_worktree;
 mod appearance;
 mod appearance_prefs;
@@ -730,7 +731,7 @@ fn cli_informational_output(args: &[String]) -> Option<String> {
             }
             "--help" | "-h" => {
                 return Some(format!(
-                    "monkeyshell {}\nGPU-accelerated terminal emulator for Linux Wayland\n\nUsage: monkeyshell [OPTIONS]\n\nOptions:\n  -h, --help     Print this help\n  -V, --version  Print the version\n\nConfiguration: ~/.config/monkeyshell/monkeyshell.toml",
+                    "monkeyshell {}\nGPU-accelerated terminal emulator for Linux Wayland\n\nUsage: monkeyshell [OPTIONS]\n       monkeyshell agent-status <idle|working|done|blocked|error|clear> [--kind permission|question|auth] [--app ID] [--msg TEXT] [--json-ok] [--tty PATH]\n\nOptions:\n  -h, --help     Print this help\n  -V, --version  Print the version\n\nConfiguration: ~/.config/monkeyshell/monkeyshell.toml",
                     env!("CARGO_PKG_VERSION")
                 ));
             }
@@ -742,6 +743,10 @@ fn cli_informational_output(args: &[String]) -> Option<String> {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("agent-status") {
+        agent_status_cmd::run(&args[1..]);
+        return;
+    }
     if let Some(output) = cli_informational_output(&args) {
         println!("{output}");
         return;
@@ -1360,6 +1365,7 @@ mod cli_informational_tests {
             let output = cli_informational_output(&args(&[flag])).unwrap();
             assert!(output.contains("Usage: monkeyshell"));
             assert!(output.contains("--version"));
+            assert!(output.contains("agent-status"));
         }
     }
 
