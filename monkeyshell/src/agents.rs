@@ -14,6 +14,7 @@ pub(crate) struct PaneSnapshot {
     pub(crate) pane: PaneId,
     pub(crate) title: String,
     pub(crate) status: AgentStatus,
+    pub(crate) status_heuristic: bool,
     pub(crate) cwd: Option<String>,
     pub(crate) agent_label: Option<String>,
     pub(crate) agent_color: Option<Rgb>,
@@ -26,6 +27,7 @@ pub(crate) struct AgentRow {
     pub(crate) pane: PaneId,
     pub(crate) title: String,
     pub(crate) status: AgentStatus,
+    pub(crate) status_heuristic: bool,
     pub(crate) folder: Option<String>,
     pub(crate) branch: Option<String>,
     pub(crate) agent_label: Option<String>,
@@ -48,6 +50,14 @@ pub(crate) fn status_label(status: AgentStatus) -> &'static str {
         AgentStatus::Working => "Working",
         AgentStatus::Done => "Done",
         AgentStatus::Idle => "Idle",
+    }
+}
+
+pub(crate) fn status_label_for(status: AgentStatus, heuristic: bool) -> &'static str {
+    if heuristic && status == AgentStatus::Done {
+        "Done or waiting"
+    } else {
+        status_label(status)
     }
 }
 
@@ -79,6 +89,7 @@ pub(crate) fn build_agent_rows(
                 pane: snapshot.pane,
                 title: snapshot.title.clone(),
                 status: snapshot.status,
+                status_heuristic: snapshot.status_heuristic,
                 folder: cwd.map(|cwd| abbreviate_home(cwd, home)),
                 branch: cwd.and_then(&mut branch_of),
                 agent_label: snapshot.agent_label.clone(),
@@ -180,6 +191,7 @@ mod tests {
             pane: PaneId::new(pane),
             title: format!("pane{pane}"),
             status,
+            status_heuristic: false,
             cwd: cwd.map(str::to_string),
             agent_label: None,
             agent_color: None,
@@ -274,6 +286,9 @@ mod tests {
             assert!(!labels[i + 1..].contains(a));
         }
         assert!(status_label(Blocked).contains("needs you"));
+        assert_eq!(status_label_for(Done, true), "Done or waiting");
+        assert_eq!(status_label_for(Done, false), "Done");
+        assert_eq!(status_label_for(Working, true), "Working");
     }
 
     #[test]

@@ -3,7 +3,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use monkeyshell_config::{AgentProfile, AgentsSettings};
-use monkeyshell_vt::{AgentStatus, Rgb, Vt};
+use monkeyshell_vt::{AgentStatus, HeuristicProfile, Rgb, Vt};
 
 const CMDLINE_MAX_BYTES: usize = 4096;
 const CMDLINE_MAX_ARGS: usize = 16;
@@ -32,12 +32,14 @@ pub(crate) struct DetectedAgent {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum AgentStatusSource {
     Osc7501,
+    Heuristic,
 }
 
 impl AgentStatusSource {
     pub(crate) fn label(self) -> &'static str {
         match self {
             AgentStatusSource::Osc7501 => "osc7501",
+            AgentStatusSource::Heuristic => "heuristic",
         }
     }
 }
@@ -185,9 +187,32 @@ impl AgentTracker {
     }
 }
 
+pub(crate) fn heuristic_profile_for(settings: &AgentsSettings, agent: Option<&DetectedAgent>) -> Option<HeuristicProfile> {
+    if !settings.heuristics {
+        return None;
+    }
+    let agent = agent?;
+    let profile = settings.known.iter().find(|profile| profile.enabled && profile.id == agent.id)?;
+    Some(HeuristicProfile {
+        title_working: profile.title_working.clone(),
+        title_idle: profile.title_idle.clone(),
+        title_blocked: profile.title_blocked.clone(),
+        output: settings.heuristics_output,
+    })
+}
+
+pub(crate) fn effective_agent_status_at(vt: &Vt, now: Instant) -> (AgentStatus, Option<AgentStatusSource>) {
+    if vt.agent_report_received() {
+        return (vt.agent_status(), Some(AgentStatusSource::Osc7501));
+    }
+    match vt.heuristic_status_at(now) {
+        Some(status) if status != AgentStatus::Idle => (status, Some(AgentStatusSource::Heuristic)),
+        _ => (AgentStatus::Idle, None),
+    }
+}
+
 pub(crate) fn effective_agent_status(vt: &Vt) -> (AgentStatus, Option<AgentStatusSource>) {
-    let source = vt.agent_report_received().then_some(AgentStatusSource::Osc7501);
-    (vt.agent_status(), source)
+    effective_agent_status_at(vt, Instant::now())
 }
 
 #[cfg(test)]
@@ -451,6 +476,67 @@ mod tests {
         vt.feed(b"\x1b]7501;state=working\x07");
         assert_eq!(effective_agent_status(&vt), (AgentStatus::Working, Some(AgentStatusSource::Osc7501)));
         assert_eq!(AgentStatusSource::Osc7501.label(), "osc7501");
+    }
+
+    fn agents_settings_with_titles() -> AgentsSettings {
+        let mut settings = AgentsSettings::default();
+        let profile = settings.known.iter_mut().find(|profile| profile.id == "claude").unwrap();
+        profile.title_working = "W".to_string();
+        settings
+    }
+
+    fn detected(id: &str) -> DetectedAgent {
+        DetectedAgent { id: id.to_string(), label: id.to_string(), color: None, pgid: 1 }
+    }
+
+    #[test]
+    fn the_heuristic_profile_needs_a_detected_enabled_agent_and_the_setting() {
+        let settings = agents_settings_with_titles();
+        assert_eq!(heuristic_profile_for(&settings, None), None);
+        assert_eq!(heuristic_profile_for(&settings, Some(&detected("nope"))), None);
+        let profile = heuristic_profile_for(&settings, Some(&detected("claude"))).unwrap();
+        assert_eq!(profile.title_working, "W");
+        assert!(profile.output);
+        let mut off = settings.clone();
+        off.heuristics = false;
+        assert_eq!(heuristic_profile_for(&off, Some(&detected("claude"))), None);
+        let mut no_output = settings.clone();
+        no_output.heuristics_output = false;
+        assert!(!heuristic_profile_for(&no_output, Some(&detected("claude"))).unwrap().output);
+        let mut disabled = settings;
+        disabled.known.iter_mut().find(|profile| profile.id == "claude").unwrap().enabled = false;
+        assert_eq!(heuristic_profile_for(&disabled, Some(&detected("claude"))), None);
+    }
+
+    #[test]
+    fn default_profiles_ship_no_title_glyphs_until_they_are_captured() {
+        for profile in &AgentsSettings::default().known {
+            assert!(profile.title_working.is_empty() && profile.title_idle.is_empty() && profile.title_blocked.is_empty());
+        }
+    }
+
+    #[test]
+    fn heuristics_are_the_fallback_and_osc_7501_overrides_them() {
+        let origin = Instant::now();
+        let settings = agents_settings_with_titles();
+        let mut vt = Vt::new(5, 10, Rgb { r: 0, g: 0, b: 0 }, Rgb { r: 0, g: 0, b: 0 });
+        vt.feed_at(b"\x1b]9;4;1\x07", origin);
+        assert_eq!(effective_agent_status_at(&vt, origin), (AgentStatus::Idle, None));
+        vt.set_heuristic_profile(heuristic_profile_for(&settings, Some(&detected("claude"))));
+        vt.feed_at(b"\x1b]9;4;1\x07", origin);
+        assert_eq!(effective_agent_status_at(&vt, origin), (AgentStatus::Working, Some(AgentStatusSource::Heuristic)));
+        vt.feed_at(b"\x1b]7501;state=blocked\x07", origin);
+        assert_eq!(effective_agent_status_at(&vt, origin), (AgentStatus::Blocked, Some(AgentStatusSource::Osc7501)));
+        assert_eq!(AgentStatusSource::Heuristic.label(), "heuristic");
+    }
+
+    #[test]
+    fn a_heuristic_without_a_detected_agent_stays_idle() {
+        let origin = Instant::now();
+        let mut vt = Vt::new(5, 10, Rgb { r: 0, g: 0, b: 0 }, Rgb { r: 0, g: 0, b: 0 });
+        vt.set_heuristic_profile(heuristic_profile_for(&AgentsSettings::default(), None));
+        vt.feed_at(&[b'x'; 2000], origin);
+        assert_eq!(effective_agent_status_at(&vt, origin), (AgentStatus::Idle, None));
     }
 
     #[test]

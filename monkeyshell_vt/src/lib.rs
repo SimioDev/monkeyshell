@@ -41,6 +41,10 @@ use std::rc::Rc;
 use std::str;
 use std::time::{Duration, Instant};
 
+mod heuristics;
+pub use heuristics::{HeuristicProfile, HeuristicTracker};
+use heuristics::{AgentSignal, AttentionScanner};
+
 use event::{Event, EventListener};
 use grid::Dimensions;
 use grid::Scroll as VendoredScroll;
@@ -1238,6 +1242,8 @@ pub struct Vt {
     agent_root: Option<AgentReport>,
     agent_children: Vec<(String, AgentReport)>,
     agent_status_scanner: AgentStatusScanner,
+    attention_scanner: AttentionScanner,
+    heuristics: HeuristicTracker,
     block_mark_scanner: BlockMarkScanner,
     blocks: Vec<Block>,
     finished_blocks: Vec<Block>,
@@ -1277,6 +1283,8 @@ impl Vt {
             agent_root: None,
             agent_children: Vec::new(),
             agent_status_scanner: AgentStatusScanner::default(),
+            attention_scanner: AttentionScanner::default(),
+            heuristics: HeuristicTracker::default(),
             block_mark_scanner: BlockMarkScanner::default(),
             blocks: Vec::new(),
             finished_blocks: Vec::new(),
@@ -1299,8 +1307,16 @@ impl Vt {
     /// sequences split across calls; the underlying parser carries decoder
     /// state between calls.
     pub fn feed(&mut self, bytes: &[u8]) {
+        self.feed_at(bytes, Instant::now());
+    }
+
+    pub fn feed_at(&mut self, bytes: &[u8], now: Instant) {
         let mut cursor = 0usize;
+        let mut signals: Vec<AgentSignal> = Vec::new();
         for (idx, &byte) in bytes.iter().enumerate() {
+            if let Some(signal) = self.attention_scanner.feed_byte(byte) {
+                signals.push(signal);
+            }
             let block_mark = self.block_mark_scanner.feed_byte(byte);
             let kitty_event = self.kitty_scanner.feed_byte(byte);
             let agent_event = self.agent_status_scanner.feed_byte(byte);
@@ -1320,7 +1336,16 @@ impl Vt {
             }
         }
         self.parser.advance(&mut self.term, &bytes[cursor..]);
-        self.title = self.events.title.borrow().clone();
+        let new_title = self.events.title.borrow().clone();
+        let title_changed = new_title != self.title;
+        self.title = new_title;
+        for signal in signals {
+            self.heuristics.on_signal(signal);
+        }
+        if title_changed && let Some(title) = self.title.as_deref() {
+            self.heuristics.on_title(title);
+        }
+        self.heuristics.on_output(bytes.len(), now);
         if let Some(text) = self.events.clipboard_store.borrow_mut().take() {
             self.osc52_clipboard_copy = Some(text);
         }
@@ -1386,7 +1411,34 @@ impl Vt {
         self.agent_root.is_some() || !self.agent_children.is_empty()
     }
 
+    pub fn set_heuristic_profile(&mut self, profile: Option<HeuristicProfile>) {
+        if self.heuristics.profile() == profile.as_ref() {
+            return;
+        }
+        self.heuristics.set_profile(profile);
+        if let Some(title) = self.title.as_deref() {
+            self.heuristics.on_title(title);
+        }
+    }
+
+    pub fn note_user_input_at(&mut self, now: Instant) {
+        self.heuristics.on_user_input(now);
+    }
+
+    pub fn note_user_input(&mut self) {
+        self.note_user_input_at(Instant::now());
+    }
+
+    pub fn heuristic_status_at(&self, now: Instant) -> Option<AgentStatus> {
+        self.heuristics.status_at(now)
+    }
+
+    pub fn heuristic_status(&self) -> Option<AgentStatus> {
+        self.heuristic_status_at(Instant::now())
+    }
+
     pub fn drop_transient_agent_status(&mut self) {
+        self.heuristics.drop_transient(Instant::now());
         let reset = |report: &mut AgentReport| {
             if matches!(report.status, AgentStatus::Working | AgentStatus::Blocked) {
                 report.status = AgentStatus::Idle;
@@ -1779,6 +1831,7 @@ impl Vt {
 
     /// Resize the terminal grid in place.
     pub fn resize(&mut self, rows: u16, cols: u16) {
+        self.heuristics.on_resize(Instant::now());
         let size = TermSize::new(usable_cols(cols) as usize, rows as usize);
         self.term.resize(size);
         self.selection_damaged = true;

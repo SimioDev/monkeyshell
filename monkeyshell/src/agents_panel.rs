@@ -3,7 +3,7 @@ use std::time::Instant;
 use monkeyshell_vt::AgentStatus;
 
 use crate::agents::{
-    AgentRow, PaneSnapshot, build_agent_rows, count_by_status, refresh_due, selected_index, status_label, step_selection,
+    AgentRow, PaneSnapshot, build_agent_rows, count_by_status, refresh_due, selected_index, status_label_for, step_selection,
 };
 use crate::app::App;
 use crate::layout::PaneId;
@@ -28,6 +28,7 @@ impl App {
                     pane: *id,
                     title: pane.custom_title.clone().unwrap_or_else(|| crate::pane_titles::pane_automatic_title(pane)),
                     status: pane.agent_status(),
+                    status_heuristic: pane.agent_status_source() == Some(crate::agent_detect::AgentStatusSource::Heuristic),
                     cwd: pane.vt.cwd().map(str::to_string),
                     agent_label: pane.agent().map(|agent| agent.label.clone()),
                     agent_color: pane.agent().and_then(|agent| agent.color),
@@ -253,7 +254,7 @@ fn draw_row(ui: &mut egui::Ui, row: &AgentRow, selected: bool) -> egui::Response
         );
         x += w;
     };
-    cell(status_label(row.status), status_w, &body, color);
+    cell(status_label_for(row.status, row.status_heuristic), status_w, &body, color);
     let agent_color = row.agent_color.map_or(weak, |rgb| egui::Color32::from_rgb(rgb.r, rgb.g, rgb.b));
     cell(row.agent_label.as_deref().unwrap_or(""), agent_w, &body, agent_color);
     cell(&row.tab_name, tab_w, &body, weak);

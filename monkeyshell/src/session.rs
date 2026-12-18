@@ -7,7 +7,7 @@ use monkeyshell_pty::{Pty, SpawnSpec, expand_working_directory, resolve_shell, s
 use monkeyshell_renderer::Renderer;
 use monkeyshell_vt::{AgentStatus, Vt};
 
-use crate::agent_detect::{AgentStatusSource, AgentTracker, DetectedAgent, effective_agent_status};
+use crate::agent_detect::{AgentStatusSource, AgentTracker, DetectedAgent, effective_agent_status, heuristic_profile_for};
 use crate::layout::{PaneId, SplitNode};
 use crate::terminal_behavior::{
     ExitDecision, RestartTracker, TERMINAL_STATE_RESET, hold_message, restart_loop_message, restart_message,
@@ -120,6 +120,7 @@ impl Pane {
         if self.agent_tracker.poll(job, settings, Path::new("/proc")) {
             self.vt.drop_transient_agent_status();
         }
+        self.vt.set_heuristic_profile(heuristic_profile_for(settings, self.agent_tracker.agent()));
     }
 
     pub fn agent(&self) -> Option<&DetectedAgent> {
@@ -195,6 +196,7 @@ impl Pane {
         if bytes.is_empty() {
             return;
         }
+        self.vt.note_user_input();
         if self.pending_write.is_empty() {
             match self.pty.write(bytes) {
                 Ok(n) if n < bytes.len() => self.queue_remainder(&bytes[n..]),
