@@ -96,6 +96,7 @@ copy_on_selection = true    # also fill the clipboard, not only the primary sele
 smart_copy = false          # Ctrl+C copies the selection when there is one
 disable_mouse_paste = false # middle-click does not paste
 word_chars = "-,./?%&#:_=+@~"  # kept inside a word on double-click
+confirm_close_running = true # ask before closing a pane or tab with a running command
 ```
 
 Appearance lives in `[colors]` and `[cursor]` and has its own Preferences page, Appearance. Nothing is written to the file until you change it away from the defaults, and a bad value only resets that one key (a bad hex in the palette resets only that position; extra palette entries are ignored):
@@ -126,6 +127,8 @@ Colors 16 to 255 (the 6x6x6 cube and the gray ramp) are fixed. Applications that
 ## Plugins
 
 Plugins add actions to the right-click menu and the command palette, optionally with their own keyboard shortcut (the app's own shortcuts always win), and are managed from Preferences, Plugins: import, enable, disable, remove and export, so they can be shared as a single `.mcplugin` file. Importing never runs anything until you review and trust it. See [docs/plugins.md](docs/plugins.md) and `examples/plugins/`.
+
+Coding agents (Claude Code, Codex, Gemini CLI, Antigravity, OpenCode, Aider and others) are recognized by their foreground process, report their state through OSC 7501, hooks that call `monkeyshell agent-status`, or approximate heuristics. See [docs/agents.md](docs/agents.md) for the capability matrix and the hook snippets.
 
 ## Default keybindings
 

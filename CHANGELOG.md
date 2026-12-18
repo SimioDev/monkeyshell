@@ -4,6 +4,7 @@ All notable changes to MonkeyShell are listed here. The project follows semantic
 
 ## Unreleased
 
+- Added: `[terminal] confirm_close_running` (default `true`, also in Preferences > Terminal). With `false`, closing a pane, tab, the other tabs or the window with a command running no longer asks. The confirmation dialog has a "Don't ask again" checkbox that sets it to `false` when you confirm Close.
 - Changed: Ask Claude opens a compose box first, with an optional question of your own and a read-only preview of exactly what will be sent (command, output, exit code, character count). Enter sends, Esc cancels, and an empty question sends the automatic explanation as before. Typing in the box never reaches the shell. New `[claude] confirm_before_send` (default `true`, also in Preferences); `false` keeps the immediate send.
 - Fixed: a block with no command and no output (just the prompt) is no longer sent to Claude; the panel shows "Nothing to explain yet: run a command first." and nothing is launched.
 - With an empty `reply_language` and a question, the prompt asks for the reply in the language of the question.
@@ -11,6 +12,9 @@ All notable changes to MonkeyShell are listed here. The project follows semantic
 - OSC 7501 reports now support `id=` child records (up to 64 per pane), `kind` and `app`, and `clear` with or without an id. Reports that break the protocol limits are discarded whole. Working and blocked fall back to idle at the next prompt (OSC 133 A) and when the foreground job ends.
 - New `[agents]` config table: `detect`, `heuristics`, `heuristics_output`, `launcher` and `[[agents.known]]` profiles merged by `id` over the built-in ones (Claude Code, Codex, Gemini CLI, Antigravity `agy`, OpenCode including `opencode-native`, Amp, Aider, Goose and Cursor CLI). `enabled = false` hides a built-in profile.
 - The foreground process of each pane is recognized as an agent by process name or command line. The agents view shows the agent name in its own color, and `list_panes` reports `agent` and `agent_status_source`.
+- Added: agent status heuristics for panes with a recognized agent, from window titles, OSC 9;4 progress, OSC 9 and OSC 777 notifications and output activity. An OSC 7501 report always wins, `[agents] heuristics = false` turns them all off and `heuristics_output = false` turns off only the output guess. A heuristic done is shown as "Done or waiting" and `list_panes` reports `agent_status_source: "heuristic"`. The built-in profiles ship no title glyphs because none were captured from a real session; fill `title_working`, `title_idle` and `title_blocked` per agent if you want title matching.
+- Added: `monkeyshell agent-status <state> [--kind] [--app] [--msg] [--json-ok] [--tty]`, for agent hooks, with tmux passthrough, ancestor tty fallback and an always-zero exit code. Child shells now get `MONKEYSHELL=1`.
+- Added: `docs/agents.md` with the agent capability matrix, hook fragments for Claude Code, Codex, Gemini CLI, Antigravity, OpenCode and Aider (each marked with what could not be verified), and the limits of the heuristics.
 
 ## 0.4.0 - 2026-12-17
 
