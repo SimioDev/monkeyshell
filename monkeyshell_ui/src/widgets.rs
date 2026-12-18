@@ -219,6 +219,11 @@ pub fn button_with_icon(
     label: &str,
 ) -> Response {
     let tokens = theme::tokens(ui.ctx());
+    let kind = if !ui.is_enabled() && matches!(kind, ButtonKind::Primary | ButtonKind::Danger) {
+        ButtonKind::Secondary
+    } else {
+        kind
+    };
     let galley = ui.painter().layout_no_wrap(
         label.to_string(),
         fonts::medium(metrics::TEXT_BODY),
