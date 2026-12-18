@@ -1386,6 +1386,21 @@ impl Vt {
         self.agent_root.is_some() || !self.agent_children.is_empty()
     }
 
+    pub fn drop_transient_agent_status(&mut self) {
+        let reset = |report: &mut AgentReport| {
+            if matches!(report.status, AgentStatus::Working | AgentStatus::Blocked) {
+                report.status = AgentStatus::Idle;
+                report.kind = None;
+            }
+        };
+        if let Some(root) = self.agent_root.as_mut() {
+            reset(root);
+        }
+        for (_, report) in &mut self.agent_children {
+            reset(report);
+        }
+    }
+
     fn apply_kitty_event(&mut self, event: KittyScanEvent) {
         if self.alt_screen_active() {
             apply_kitty_event_to_stack(&mut self.kitty_alt_stack, &mut self.pending_writes, event);
@@ -1434,6 +1449,7 @@ impl Vt {
     fn apply_block_mark(&mut self, mark: BlockMark) {
         match mark {
             BlockMark::PromptStart => {
+                self.drop_transient_agent_status();
                 let abs = self.current_absolute_cursor_line();
                 if let Some(last) = self.blocks.last_mut()
                     && last.in_progress

@@ -353,3 +353,44 @@ fn a_payload_over_the_4096_byte_limit_is_discarded_entirely() {
     vt.feed(format!("\x1b]7501;state=working:app={pad}\x07").as_bytes());
     assert!(!vt.agent_report_received());
 }
+
+#[test]
+fn a_new_prompt_mark_drops_working_to_idle() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]7501;state=working\x07");
+    vt.feed(b"\x1b]133;A\x07");
+    assert_eq!(vt.agent_status(), monkeyshell_vt::AgentStatus::Idle);
+}
+
+#[test]
+fn a_new_prompt_mark_drops_blocked_and_its_kind() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]7501;state=blocked:kind=permission:id=a\x07");
+    vt.feed(b"\x1b]133;A\x1b\\");
+    assert_eq!(report(&vt).status, monkeyshell_vt::AgentStatus::Idle);
+    assert_eq!(report(&vt).kind, None);
+}
+
+#[test]
+fn done_and_error_survive_a_new_prompt_mark() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]7501;state=done\x07\x1b]133;A\x07");
+    assert_eq!(vt.agent_status(), monkeyshell_vt::AgentStatus::Done);
+    vt.feed(b"\x1b]7501;state=error\x07\x1b]133;A\x07");
+    assert_eq!(vt.agent_status(), monkeyshell_vt::AgentStatus::Error);
+}
+
+#[test]
+fn dropping_transient_status_directly_keeps_done() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]7501;state=working:id=a\x07\x1b]7501;state=done\x07");
+    vt.drop_transient_agent_status();
+    assert_eq!(vt.agent_status(), monkeyshell_vt::AgentStatus::Done);
+}
+
+#[test]
+fn only_the_prompt_start_mark_resets_not_the_command_marks() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]7501;state=working\x07\x1b]133;B\x07\x1b]133;C\x07");
+    assert_eq!(vt.agent_status(), monkeyshell_vt::AgentStatus::Working);
+}
