@@ -37,6 +37,10 @@ impl<'window> Renderer<'window> {
         let bar_background = Self::shade_rgb(default_bg, -8);
         let button_background = Self::shade_rgb(default_bg, -16);
         let active_tab_background = Self::blend_rgb(default_bg, accent, 0.3);
+        let inactive_tab_background = Self::blend_rgb(default_bg, default_fg, 0.1);
+        let inactive_text = Self::blend_rgb(default_fg, default_bg, 0.35);
+        let tab_gap = 1.0_f32;
+        let underline_height = 2.0_f32.min(tab_bar.height);
 
         let (strip_offset, strip_size) = Self::pixel_rect_to_ndc(
             tab_bar.x,
@@ -94,21 +98,40 @@ impl<'window> Renderer<'window> {
         for (i, label) in tab_bar.labels.iter().enumerate() {
             let tab_width = tab_bar.widths.get(i).copied().unwrap_or(0.0);
 
-            if tab_bar.active == i {
-                let (tab_offset, tab_size) = Self::pixel_rect_to_ndc(
+            let is_active = tab_bar.active == i;
+            let (tab_offset, tab_size) = Self::pixel_rect_to_ndc(
+                tab_x,
+                tab_bar.y,
+                (tab_width - tab_gap).max(0.0),
+                tab_bar.height,
+                surface_width,
+                surface_height,
+            );
+            bg.push(QuadInstance {
+                ndc_offset: tab_offset,
+                ndc_size: tab_size,
+                color: Self::rgb_to_color(
+                    if is_active { active_tab_background } else { inactive_tab_background },
+                    1.0,
+                    premultiplied_alpha,
+                ),
+            });
+            if is_active {
+                let (line_offset, line_size) = Self::pixel_rect_to_ndc(
                     tab_x,
-                    tab_bar.y,
-                    tab_width,
-                    tab_bar.height,
+                    tab_bar.y + tab_bar.height - underline_height,
+                    (tab_width - tab_gap).max(0.0),
+                    underline_height,
                     surface_width,
                     surface_height,
                 );
                 bg.push(QuadInstance {
-                    ndc_offset: tab_offset,
-                    ndc_size: tab_size,
-                    color: Self::rgb_to_color(active_tab_background, 1.0, premultiplied_alpha),
+                    ndc_offset: line_offset,
+                    ndc_size: line_size,
+                    color: Self::rgb_to_color(accent, 1.0, premultiplied_alpha),
                 });
             }
+            let text_color = if is_active { default_fg } else { inactive_text };
 
             let text_top = tab_bar.y + (tab_bar.height - cell_height).max(0.0) / 2.0;
             let pen_y_baseline = text_top + baseline;
@@ -153,7 +176,7 @@ impl<'window> Renderer<'window> {
                         top: pen_y_baseline - entry.top as f32,
                         width: entry.width as f32,
                         height: entry.height as f32,
-                        color: Some(glyphon::Color::rgb(default_fg.r, default_fg.g, default_fg.b)),
+                        color: Some(glyphon::Color::rgb(text_color.r, text_color.g, text_color.b)),
                         snap_to_physical_pixel: true,
                         metadata: 0,
                     };
@@ -177,7 +200,7 @@ impl<'window> Renderer<'window> {
                         top: pen_y_baseline - entry.top as f32,
                         width: entry.width as f32,
                         height: entry.height as f32,
-                        color: Some(glyphon::Color::rgb(default_fg.r, default_fg.g, default_fg.b)),
+                        color: Some(glyphon::Color::rgb(text_color.r, text_color.g, text_color.b)),
                         snap_to_physical_pixel: true,
                         metadata: 0,
                     };
@@ -245,6 +268,23 @@ mod tests {
         let first_label = |g: &[glyphon::CustomGlyph]| g.iter().find(|glyph| glyph.left >= 20.0).unwrap().left;
         let shift = first_label(&glyphs) - first_label(&plain_glyphs);
         assert!((shift - tab_status_dot_extent(10.0, 20.0) / 2.0).abs() < 1.0, "{shift}");
+    }
+
+    #[test]
+    fn inactive_tabs_have_their_own_background_and_dimmer_text_than_the_active_one() {
+        let (bg, glyphs) = render(&["abc", "def"], &[200.0, 200.0], &[]);
+        let bar = bg[0].color;
+        let colors: Vec<_> = bg.iter().map(|quad| quad.color).collect();
+        let distinct = colors.iter().enumerate().filter(|(i, c)| !colors[..*i].contains(c)).count();
+        assert!(distinct >= 4, "bar, active, underline and inactive must all differ: {colors:?}");
+        let inactive_quads = bg
+            .iter()
+            .filter(|quad| quad.ndc_offset[0] > -0.5 && quad.ndc_offset[0] < -0.4 && quad.color != bar)
+            .count();
+        assert_eq!(inactive_quads, 1);
+        let active_text = glyphs.iter().find(|g| g.left > 20.0 && g.left < 200.0).unwrap().color;
+        let inactive_text = glyphs.iter().find(|g| g.left > 225.0 && g.left < 400.0).unwrap().color;
+        assert_ne!(active_text, inactive_text);
     }
 
     #[test]
