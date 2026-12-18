@@ -98,6 +98,7 @@ export const CONFIG: CfgSection[] = [
       { k: 'accent', type: 'hex', def: 'unset' },
       { k: 'show_toolbar_icons', type: 'bool', def: 'true' },
       { k: 'toasts', type: 'bool', def: 'true' },
+      { k: 'language', type: 'string', def: '"auto"' },
     ],
   },
 ];

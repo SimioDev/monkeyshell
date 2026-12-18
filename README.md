@@ -106,7 +106,12 @@ The look of MonkeyShell's own menus and dialogs follows your terminal theme (sur
 accent = "#81a2be"          # dialogs, focus rings and selected rows; unset = automatic (the focus border color, or ANSI blue when it is a red too close to the danger color)
 show_toolbar_icons = true   # icon buttons at the right of the tab bar (Agents with a counter, Changes, Ask Claude, Preferences); false hides them
 toasts = true               # in-window notices (agent finished, long command, config problems) while the window has focus; false keeps only desktop notifications
+language = "auto"           # auto | en | es: interface language; auto follows LC_ALL, LC_MESSAGES, LANGUAGE, LANG
 ```
+
+### Language
+
+The whole interface (menus, dialogs, Ask Claude, Preferences, notices and desktop notifications) is available in English and Spanish. Pick it in Preferences > Global > Language / Idioma; the change applies at once and is saved as `[ui] language`. `auto` (the default) follows the system locale: the first of `LC_ALL`, `LC_MESSAGES`, `LANGUAGE` and `LANG` that is set decides, and a value starting with `es` means Spanish, anything else English. Config keys, shortcuts, logs and `--help` stay in English. See `docs/i18n.md` for the glossary and how to add a language.
 
 Appearance lives in `[colors]` and `[cursor]` and has its own Preferences page, Appearance. Nothing is written to the file until you change it away from the defaults, and a bad value only resets that one key (a bad hex in the palette resets only that position; extra palette entries are ignored):
 

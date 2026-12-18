@@ -18,6 +18,8 @@ open(S + "/demo/a.txt", "w").write("a\n"); sh("git", "add", "."); sh("git", "com
 open(S + "/demo/a.txt", "w").write("b\n"); open(S + "/demo/n.txt", "w").write("n\n")
 wd = S + "/wd"; os.makedirs(wd, exist_ok=True)
 LONG = "gopenux@gx-lt-pc2k42ft:/tmp/claude-1000/s/667099552689/scratchpad/demo"
+LANGUAGE = os.environ.get("LANGUAGE_CODE", "")
+LANG_CFG = f'[ui]\nlanguage = "{LANGUAGE}"\n' if LANGUAGE else ""
 OWNER = '[colors]\nbackground = "#000000"\nforeground = "#ffffff"\nfocus_border_color = "#cc0000"\n'
 
 def shot(ms, name):
@@ -46,7 +48,7 @@ def setup_tabs(ms, titles, states, splits_in_first=True):
         ty(f"cd {S}/demo && clear && printf '\\033]0;git status\\007'\n")
 
 def scene_main(name, cfg, titles, states):
-    with MonkeyShell(binary=BIN, headless=True, headless_size="1600x1000", size=(W, H), config_text=cfg, env={}, workdir=wd) as ms:
+    with MonkeyShell(binary=BIN, headless=True, headless_size="1600x1000", size=(W, H), config_text=cfg + LANG_CFG, env={}, workdir=wd) as ms:
         setup_tabs(ms, titles, states)
         st = ms.state(); win = st["window"]; bar = win["tab_bar_height"]
         tabs = st["tabs"]

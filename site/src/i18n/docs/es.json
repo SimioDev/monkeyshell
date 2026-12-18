@@ -1054,6 +1054,10 @@
       "toasts": {
         "range": "true o false",
         "d": "Avisos dentro de la ventana (un agente terminó, un comando largo acabó, un problema de configuración) en la esquina inferior derecha mientras la ventana tiene el foco, como máximo tres a la vez y con cierre automático. false deja solo las notificaciones de escritorio, que siempre se usan cuando la ventana no tiene el foco."
+      },
+      "language": {
+        "range": "auto, en o es",
+        "d": "Idioma de la interfaz: menús, diálogos, Preferencias, avisos y notificaciones de escritorio. auto sigue al sistema (LC_ALL, LC_MESSAGES, LANGUAGE y luego LANG; un valor que empiece por es significa español y cualquier otro inglés). Al cambiarlo en Preferencias se aplica al instante. Las claves de configuración, los atajos y la salida de --help siguen en inglés. Un valor desconocido se trata como auto."
       }
     }
   },

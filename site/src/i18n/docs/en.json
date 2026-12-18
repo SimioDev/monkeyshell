@@ -1054,6 +1054,10 @@
       "toasts": {
         "range": "true or false",
         "d": "In-window notices (an agent finished, a long command ended, a config problem) shown at the bottom right while the window has focus, at most three at a time and closed automatically. false keeps only the desktop notifications, which are always used when the window does not have focus."
+      },
+      "language": {
+        "range": "auto, en or es",
+        "d": "Language of the interface: menus, dialogs, Preferences, notices and desktop notifications. auto follows the system (LC_ALL, LC_MESSAGES, LANGUAGE, then LANG; a value starting with es means Spanish, anything else English). Changing it in Preferences applies at once. Config keys, shortcuts and the --help output stay in English. An unknown value is treated as auto."
       }
     }
   },

@@ -1,4 +1,4 @@
-"""Usage: [BIN=path] [OUT=dir] python3 capture.py WIDTH HEIGHT [states]. Builds its own fake claude and demo git repo in a temp dir; see docs/ui-testing.md for the harness."""
+"""Usage: [BIN=path] [OUT=dir] [LANGUAGE_CODE=en|es] python3 capture.py WIDTH HEIGHT [states]. Builds its own fake claude and demo git repo in a temp dir; see docs/ui-testing.md for the harness."""
 import os
 import sys, json, time, os, shutil
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","..","..","tools"))
@@ -37,7 +37,9 @@ def shot(ms,name):
     ms.screenshot(f"{OUT}/{name}-{tag}.png")
 def esc(ms):
     ms.key("Escape"); ms.sync(); time.sleep(0.25)
+LANGUAGE=os.environ.get("LANGUAGE_CODE","")
 cfg="[terminal]\nconfirm_close_running = true\n[claude]\nconfirm_before_send = true\nshow_usage = true\n"
+if LANGUAGE: cfg+=f"[ui]\nlanguage = \"{LANGUAGE}\"\n"
 env={"MONKEYSHELL_CLAUDE_BIN":os.environ.get("CB",S+"/bin/claude"),"PATH":S+"/agentbin:"+os.environ["PATH"]}
 wd=S+"/wd"; shutil.rmtree(wd,ignore_errors=True); os.makedirs(wd+"/plugins")
 for p in ("explain-with-claude","copy-as-markdown"): shutil.copytree(f"{R}/examples/plugins/{p}", f"{wd}/plugins/{p}")
@@ -111,7 +113,7 @@ with MonkeyShell(binary=BIN, headless=True, headless_size="1600x1000", size=(W,H
         ms.key("c",modifiers=["ctrl"]); time.sleep(0.4)
     print("done",tag)
 if want("toasts"):
-    with MonkeyShell(binary=BIN, headless=True, headless_size="1600x1000", size=(W,H), config_text="[ui\nbroken = \n", env=env, workdir=wd) as ms:
+    with MonkeyShell(binary=BIN, headless=True, headless_size="1600x1000", size=(W,H), config_text="[ui\nbroken = \n", env={**env, "LANG": "es_ES.UTF-8" if LANGUAGE == "es" else "en_US.UTF-8", "LC_ALL": "", "LANGUAGE": ""}, workdir=wd) as ms:
         time.sleep(1.0); shot(ms,"16-toast-config-problem")
 print("out",OUT)
 if not OUT.startswith(S): shutil.rmtree(S,ignore_errors=True)
