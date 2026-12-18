@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use monkeyshell_vt::Rgb;
 use serde::{Deserialize, Serialize};
 
+mod agents;
 mod appearance;
 mod terminal;
 pub use appearance::{
@@ -13,6 +14,8 @@ pub use appearance::{
     MAX_INACTIVE_PANE_DIM, MIN_BLINK_INTERVAL_MS, PALETTE_PRESETS, PalettePreset, UnfocusedCursor,
     clamp_blink_interval_ms, clamp_inactive_pane_dim, resolve_palette,
 };
+pub use agents::{AgentProfile, AgentsSettings, default_known_agents};
+use agents::RawAgents;
 use appearance::{RawAppearanceColors, RawCursor};
 pub use terminal::{
     BellSettings, DEFAULT_SCROLLBACK_LINES, DEFAULT_WORD_CHARS, ExitAction, MAX_SCROLLBACK_LINES, TerminalSettings,
@@ -439,6 +442,7 @@ pub struct Config {
     pub keybindings: Keybindings,
     pub features: Features,
     pub claude: ClaudeSettings,
+    pub agents: AgentsSettings,
     pub terminal: TerminalSettings,
     pub appearance: Appearance,
 }
@@ -453,6 +457,7 @@ impl Default for Config {
             keybindings: Keybindings::default(),
             features: Features::default(),
             claude: ClaudeSettings::default(),
+            agents: AgentsSettings::default(),
             terminal: TerminalSettings::default(),
             appearance: Appearance::default(),
         }
@@ -478,6 +483,8 @@ struct RawConfig {
     features: Features,
     #[serde(default)]
     claude: ClaudeSettings,
+    #[serde(default, deserialize_with = "terminal::lenient", skip_serializing_if = "Option::is_none")]
+    agents: Option<RawAgents>,
     #[serde(default)]
     terminal: RawTerminal,
     #[serde(default, deserialize_with = "terminal::lenient", skip_serializing_if = "Option::is_none")]
@@ -621,6 +628,7 @@ impl TryFrom<RawConfig> for Config {
                 ..raw.features
             },
             claude: raw.claude,
+            agents: AgentsSettings::resolve(raw.agents),
             terminal,
             appearance,
         })
@@ -691,6 +699,7 @@ impl Config {
                 .collect(),
             features: Features { bell_flash: self.terminal.bell.visual, ..self.features },
             claude: self.claude.clone(),
+            agents: self.agents.to_raw(),
             terminal: RawTerminal::from_settings(&self.terminal),
             cursor,
         }
