@@ -103,7 +103,7 @@ set is in `docs/design/after-step3/`, the starting point in `docs/design/before/
 
 `docs/design/capture/capture7.py WIDTH HEIGHT [dark,owner,one,eight]` photographs the chrome (tab bar, pane titles, hover states, context menus) with several tabs, agent states and the owner's red theme; the output of the last run is in `docs/design/after-step7/`.
 
-`LANGUAGE_CODE=en|es` makes `capture.py` and `capture7.py` run with `[ui] language` set, and `docs/design/capture/capture_i18n_switch.py WIDTH HEIGHT` changes the language from Preferences with the window open and photographs before and after; the set of the language work is in `docs/design/i18n/` (`en/`, `es/`, `switch/`). See `docs/i18n.md`.
+`docs/design/capture/capture6.py WIDTH HEIGHT [prefs,prefs-search,changes,agents]` photographs every Preferences page (moving between pages with Ctrl+Tab), the Changes view over a demo repository with staged, unstaged, untracked and deleted files and the Agents view with simulated states (OSC 7501). `LANGUAGE_CODE=en|es` makes `capture.py` and `capture7.py` run with `[ui] language` set, and `docs/design/capture/capture_i18n_switch.py WIDTH HEIGHT` changes the language from Preferences with the window open and photographs before and after; the set of the language work is in `docs/design/i18n/` (`en/`, `es/`, `switch/`). See `docs/i18n.md`.
 
 ## Limits
 

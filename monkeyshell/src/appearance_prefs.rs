@@ -2,6 +2,7 @@ use monkeyshell_config::{
     Appearance, CursorShapeSetting, MAX_BLINK_INTERVAL_MS, MAX_INACTIVE_PANE_DIM, MIN_BLINK_INTERVAL_MS,
     PALETTE_PRESETS, UnfocusedCursor,
 };
+use monkeyshell_ui::widgets::{self, ButtonKind};
 use monkeyshell_ui::{tr, tr_args};
 use monkeyshell_vt::Rgb;
 
@@ -38,110 +39,123 @@ pub(crate) fn reset_palette(appearance: &mut Appearance) {
     appearance.palette = Appearance::default().palette;
 }
 
-fn optional_color(ui: &mut egui::Ui, label: &str, value: &mut Option<Rgb>, fallback: Rgb) {
-    ui.horizontal(|ui| {
-        let mut enabled = value.is_some();
-        if ui.checkbox(&mut enabled, label).changed() {
-            *value = enabled.then_some(fallback);
-        }
-        if let Some(color) = value {
-            let mut array = rgb_to_array(*color);
-            if ui.color_edit_button_srgb(&mut array).changed() {
-                *color = array_to_rgb(array);
-            }
-        }
-    });
+fn optional_rgb(value: Option<Rgb>) -> Option<[u8; 3]> {
+    value.map(rgb_to_array)
+}
+
+fn palette_names() -> [&'static str; 8] {
+    COLOR_NAMES.map(tr)
 }
 
 pub(crate) fn show(ui: &mut egui::Ui, appearance: &mut Appearance, preset_selected: &mut usize) {
-    ui.scope(|ui| {
-        ui.heading(tr("prefs.appearance"));
-        ui.label(tr("prefs.palette_bold_text_cursor_and_pane"));
-        ui.add_space(8.0);
+    use monkeyshell_ui::prefs;
 
-        ui.label(egui::RichText::new(tr("prefs.palette")).strong());
-        ui.horizontal(|ui| {
-            let matching = preset_index(appearance);
-            let selected = PALETTE_PRESETS.get(*preset_selected).map_or(tr("prefs.palette_custom"), |_| preset_label(*preset_selected));
-            let shown = match matching {
-                Some(index) if index == *preset_selected => selected.to_string(),
-                Some(index) => tr_args("prefs.palette_matches", &[("name", selected), ("other", preset_label(index))]),
-                None => tr_args("prefs.palette_customised", &[("name", selected)]),
-            };
-            egui::ComboBox::from_id_salt("appearance_palette_preset").selected_text(shown).show_ui(ui, |ui| {
-                for index in 0..PALETTE_PRESETS.len() {
-                    ui.selectable_value(preset_selected, index, preset_label(index));
-                }
-            });
-            if ui.button(tr("prefs.apply_preset")).clicked() {
-                apply_preset(appearance, *preset_selected);
+    prefs::group(ui, Some(tr("prefs.palette")), |ui| {
+        let matching = preset_index(appearance);
+        let shown = match matching {
+            Some(index) if index == *preset_selected => preset_label(index).to_string(),
+            Some(index) => tr_args("prefs.palette_matches", &[("name", preset_label(*preset_selected)), ("other", preset_label(index))]),
+            None => tr_args("prefs.palette_customised", &[("name", preset_label(*preset_selected))]),
+        };
+        prefs::row(ui, tr("prefs.preset"), Some(tr("prefs.preset_desc")), 220.0, |ui| {
+            let mut picked: Option<usize> = None;
+            egui::ComboBox::from_id_salt("appearance_palette_preset")
+                .selected_text(shown)
+                .width(192.0)
+                .show_ui(ui, |ui| {
+                    for index in 0..PALETTE_PRESETS.len() {
+                        if ui.selectable_label(*preset_selected == index, preset_label(index)).clicked() {
+                            picked = Some(index);
+                        }
+                    }
+                });
+            if let Some(index) = picked {
+                *preset_selected = index;
+                apply_preset(appearance, index);
             }
-            if ui.button(tr("prefs.reset_palette")).clicked() {
+        });
+        let mut colors: Vec<[u8; 3]> = appearance.palette.iter().map(|rgb| rgb_to_array(*rgb)).collect();
+        let names = palette_names();
+        let mut changed = false;
+        changed |= prefs::palette_row(ui, tr("prefs.palette_normal"), "normal", &mut colors[0..8], &names);
+        changed |= prefs::palette_row(ui, tr("prefs.palette_bright"), "bright", &mut colors[8..16], &names);
+        if changed {
+            for (slot, value) in colors.iter().enumerate() {
+                appearance.palette[slot] = array_to_rgb(*value);
+            }
+        }
+        prefs::row(ui, tr("prefs.reset_palette"), None, 90.0, |ui| {
+            if widgets::button(ui, ButtonKind::Secondary, tr("prefs.reset")).clicked() {
                 reset_palette(appearance);
                 *preset_selected = 0;
             }
         });
-        for (row, heading) in [(0usize, tr("prefs.palette_normal")), (1, tr("prefs.palette_bright"))] {
-            ui.horizontal(|ui| {
-                ui.label(format!("{heading:<7}"));
-                for (column, name) in COLOR_NAMES.iter().enumerate() {
-                    let slot = row * 8 + column;
-                    let mut array = rgb_to_array(appearance.palette[slot]);
-                    if ui.color_edit_button_srgb(&mut array).on_hover_text(tr(name)).changed() {
-                        appearance.palette[slot] = array_to_rgb(array);
-                    }
-                }
-            });
-        }
+    });
 
-        ui.add_space(8.0);
-        ui.separator();
-        ui.label(egui::RichText::new(tr("prefs.bold")).strong());
-        ui.checkbox(&mut appearance.bold_is_bright, tr("prefs.bold_text_uses_the_bright_colors"));
-        ui.checkbox(&mut appearance.allow_bold, tr("prefs.allow_bold_text"));
+    prefs::group(ui, Some(tr("prefs.bold")), |ui| {
+        prefs::switch_row(ui, tr("prefs.bold_text_uses_the_bright_colors"), None, &mut appearance.bold_is_bright);
+        prefs::switch_row(ui, tr("prefs.allow_bold_text"), None, &mut appearance.allow_bold);
+    });
 
-        ui.add_space(8.0);
-        ui.separator();
-        ui.label(egui::RichText::new(tr("prefs.cursor")).strong());
-        egui::ComboBox::from_id_salt("appearance_cursor_shape")
-            .selected_text(crate::labels::cursor_shape_text(appearance.cursor.shape))
-            .show_ui(ui, |ui| {
-                for shape in CursorShapeSetting::ALL {
-                    ui.selectable_value(&mut appearance.cursor.shape, shape, crate::labels::cursor_shape_text(shape));
-                }
-            });
-        ui.checkbox(&mut appearance.cursor.blink, tr("prefs.blink"));
+    prefs::group(ui, Some(tr("prefs.cursor")), |ui| {
+        let shapes: Vec<(CursorShapeSetting, String)> =
+            CursorShapeSetting::ALL.iter().map(|shape| (*shape, crate::labels::cursor_shape_text(*shape).to_string())).collect();
+        prefs::select_row(ui, tr("prefs.cursor_shape"), None, "appearance_cursor_shape", &mut appearance.cursor.shape, &shapes, 150.0);
+        prefs::switch_row(ui, tr("prefs.blink"), None, &mut appearance.cursor.blink);
         if appearance.cursor.blink {
-            ui.add(
-                egui::Slider::new(&mut appearance.cursor.blink_interval_ms, MIN_BLINK_INTERVAL_MS..=MAX_BLINK_INTERVAL_MS)
-                    .text(tr("prefs.blink_interval_ms")),
-            );
+            let mut interval = appearance.cursor.blink_interval_ms as f32;
+            if prefs::slider_row(
+                ui,
+                tr("prefs.blink_interval_ms"),
+                None,
+                &mut interval,
+                MIN_BLINK_INTERVAL_MS as f32..=MAX_BLINK_INTERVAL_MS as f32,
+                0,
+                " ms",
+            ) {
+                appearance.cursor.blink_interval_ms = interval.round() as u32;
+            }
         }
-        optional_color(ui, tr("prefs.custom_cursor_color"), &mut appearance.cursor.color, Rgb { r: 255, g: 255, b: 255 });
-        ui.label(tr("prefs.when_the_pane_or_window_has"));
-        egui::ComboBox::from_id_salt("appearance_cursor_unfocused")
-            .selected_text(crate::labels::unfocused_cursor_text(appearance.cursor.unfocused))
-            .show_ui(ui, |ui| {
-                for mode in UnfocusedCursor::ALL {
-                    ui.selectable_value(&mut appearance.cursor.unfocused, mode, crate::labels::unfocused_cursor_text(mode));
-                }
-            });
-
-        ui.add_space(8.0);
-        ui.separator();
-        ui.label(egui::RichText::new(tr("prefs.panes")).strong());
-        ui.add(
-            egui::Slider::new(&mut appearance.inactive_pane_dim, 0.0..=MAX_INACTIVE_PANE_DIM)
-                .text(tr("prefs.dim_inactive_panes")),
+        let mut custom = optional_rgb(appearance.cursor.color);
+        if prefs::optional_color_row(ui, tr("prefs.custom_cursor_color"), None, "cursor_color", &mut custom, [255, 255, 255]) {
+            appearance.cursor.color = custom.map(array_to_rgb);
+        }
+        let modes: Vec<(UnfocusedCursor, String)> =
+            UnfocusedCursor::ALL.iter().map(|mode| (*mode, crate::labels::unfocused_cursor_text(*mode).to_string())).collect();
+        prefs::select_row(
+            ui,
+            tr("prefs.when_the_pane_or_window_has"),
+            None,
+            "appearance_cursor_unfocused",
+            &mut appearance.cursor.unfocused,
+            &modes,
+            170.0,
         );
-        ui.label(tr("prefs.panes_receiving_a_broadcast_are_never"));
+    });
 
-        ui.add_space(8.0);
-        ui.separator();
-        ui.label(egui::RichText::new(tr("prefs.pane_title_bars")).strong());
-        optional_color(ui, tr("prefs.active_title_color"), &mut appearance.title_active_color, Rgb { r: 0x3a, g: 0x5a, b: 0x8c });
-        optional_color(ui, tr("prefs.inactive_title_color"), &mut appearance.title_inactive_color, Rgb { r: 0x20, g: 0x24, b: 0x2c });
-        optional_color(ui, tr("prefs.broadcast_title_color"), &mut appearance.title_broadcast_color, Rgb { r: 0x9c, g: 0x4a, b: 0x1a });
+    prefs::group(ui, Some(tr("prefs.panes")), |ui| {
+        prefs::slider_row(
+            ui,
+            tr("prefs.dim_inactive_panes"),
+            Some(tr("prefs.panes_receiving_a_broadcast_are_never")),
+            &mut appearance.inactive_pane_dim,
+            0.0..=MAX_INACTIVE_PANE_DIM,
+            2,
+            "",
+        );
+    });
+
+    prefs::group(ui, Some(tr("prefs.pane_title_bars")), |ui| {
+        for (label, id, value, fallback) in [
+            (tr("prefs.active_title_color"), "title_active", &mut appearance.title_active_color, [0x3a, 0x5a, 0x8c]),
+            (tr("prefs.inactive_title_color"), "title_inactive", &mut appearance.title_inactive_color, [0x20, 0x24, 0x2c]),
+            (tr("prefs.broadcast_title_color"), "title_broadcast", &mut appearance.title_broadcast_color, [0x9c, 0x4a, 0x1a]),
+        ] {
+            let mut current = optional_rgb(*value);
+            if prefs::optional_color_row(ui, label, None, id, &mut current, fallback) {
+                *value = current.map(array_to_rgb);
+            }
+        }
     });
 }
 

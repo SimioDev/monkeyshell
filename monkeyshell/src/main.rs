@@ -22,6 +22,7 @@ mod long_command;
 mod pane_arrange;
 mod pane_titles;
 mod palette;
+mod preferences_panel;
 mod plugin_shortcuts;
 mod plugins;
 mod saved_layouts;

@@ -175,6 +175,12 @@ impl App {
             if !consumed && matches!(event, WindowEvent::MouseInput { state: ElementState::Pressed, .. }) {
                 self.close_preferences();
             }
+            if let WindowEvent::DroppedFile(path) = &event {
+                self.preferences_section = PreferencesSection::Plugins;
+                self.preferences_query.clear();
+                self.import_plugin(path);
+                return;
+            }
             match event {
                 WindowEvent::CloseRequested
                 | WindowEvent::Resized(_)
