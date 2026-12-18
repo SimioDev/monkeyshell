@@ -216,3 +216,140 @@ fn the_probe_does_not_change_the_agent_status() {
     vt.feed(b"\x1b]7501;state=working\x07\x1b]7501;?\x07");
     assert_eq!(vt.agent_status(), monkeyshell_vt::AgentStatus::Working);
 }
+
+fn report(vt: &monkeyshell_vt::Vt) -> monkeyshell_vt::AgentReport {
+    vt.agent_report()
+}
+
+#[test]
+fn the_report_carries_kind_and_app() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]7501;state=blocked:kind=question:app=claude-code\x07");
+    assert_eq!(
+        report(&vt),
+        monkeyshell_vt::AgentReport {
+            status: monkeyshell_vt::AgentStatus::Blocked,
+            kind: Some(monkeyshell_vt::AgentKind::Question),
+            app: Some("claude-code".to_string()),
+        }
+    );
+}
+
+#[test]
+fn kind_is_only_kept_for_the_blocked_state() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]7501;state=working:kind=permission\x07");
+    assert_eq!(report(&vt).status, monkeyshell_vt::AgentStatus::Working);
+    assert_eq!(report(&vt).kind, None);
+}
+
+#[test]
+fn an_invalid_kind_discards_the_whole_report() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]7501;state=working\x07");
+    vt.feed(b"\x1b]7501;state=blocked:kind=bogus\x07");
+    assert_eq!(vt.agent_status(), monkeyshell_vt::AgentStatus::Working);
+}
+
+#[test]
+fn child_records_drive_the_status_when_there_is_no_root_record() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]7501;state=working:id=a\x07");
+    vt.feed(b"\x1b]7501;state=blocked:kind=permission:id=b\x07");
+    assert_eq!(vt.agent_status(), monkeyshell_vt::AgentStatus::Blocked);
+    assert_eq!(report(&vt).kind, Some(monkeyshell_vt::AgentKind::Permission));
+}
+
+#[test]
+fn the_root_record_wins_over_children() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]7501;state=blocked:id=a\x07");
+    vt.feed(b"\x1b]7501;state=done\x07");
+    assert_eq!(vt.agent_status(), monkeyshell_vt::AgentStatus::Done);
+}
+
+#[test]
+fn clear_with_id_removes_only_that_record() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]7501;state=blocked:id=a\x07");
+    vt.feed(b"\x1b]7501;state=working:id=b\x07");
+    vt.feed(b"\x1b]7501;state=clear:id=a\x07");
+    assert_eq!(vt.agent_status(), monkeyshell_vt::AgentStatus::Working);
+}
+
+#[test]
+fn clear_without_id_removes_every_record() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]7501;state=working\x07");
+    vt.feed(b"\x1b]7501;state=blocked:id=a\x07");
+    vt.feed(b"\x1b]7501;state=clear\x07");
+    assert_eq!(vt.agent_status(), monkeyshell_vt::AgentStatus::Idle);
+    assert!(!vt.agent_report_received());
+}
+
+#[test]
+fn the_last_report_for_the_same_id_replaces_the_record() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]7501;state=blocked:id=a\x07");
+    vt.feed(b"\x1b]7501;state=done:id=a\x07");
+    assert_eq!(vt.agent_status(), monkeyshell_vt::AgentStatus::Done);
+}
+
+#[test]
+fn the_last_duplicate_key_wins() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]7501;state=working:state=done\x07");
+    assert_eq!(vt.agent_status(), monkeyshell_vt::AgentStatus::Done);
+}
+
+#[test]
+fn ids_beyond_the_depth_or_size_limits_are_discarded() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]7501;state=working:id=a/b/c/d/e/f/g/h/i\x07");
+    assert!(!vt.agent_report_received());
+    let long = "x".repeat(129);
+    vt.feed(format!("\x1b]7501;state=working:id={long}\x07").as_bytes());
+    assert!(!vt.agent_report_received());
+    vt.feed(b"\x1b]7501;state=working:id=a//b\x07");
+    assert!(!vt.agent_report_received());
+    vt.feed(b"\x1b]7501;state=working:id=a/b/c/d/e/f/g/h\x07");
+    assert!(vt.agent_report_received());
+}
+
+#[test]
+fn progress_out_of_range_discards_the_report() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]7501;state=working:progress=101\x07");
+    assert!(!vt.agent_report_received());
+    vt.feed(b"\x1b]7501;state=working:progress=abc\x07");
+    assert!(!vt.agent_report_received());
+    vt.feed(b"\x1b]7501;state=working:progress=100\x07");
+    assert!(vt.agent_report_received());
+}
+
+#[test]
+fn child_records_are_capped_at_sixty_four() {
+    let mut vt = new_vt();
+    for index in 0..70 {
+        vt.feed(format!("\x1b]7501;state=working:id=c{index}\x07").as_bytes());
+    }
+    vt.feed(b"\x1b]7501;state=blocked:id=c69\x07");
+    assert_eq!(vt.agent_status(), monkeyshell_vt::AgentStatus::Working);
+    vt.feed(b"\x1b]7501;state=blocked:id=c0\x07");
+    assert_eq!(vt.agent_status(), monkeyshell_vt::AgentStatus::Blocked);
+}
+
+#[test]
+fn invalid_base64_in_msg_or_title_does_not_discard_the_report() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]7501;state=working:msg=@@@:title=!!\x07");
+    assert_eq!(vt.agent_status(), monkeyshell_vt::AgentStatus::Working);
+}
+
+#[test]
+fn a_payload_over_the_4096_byte_limit_is_discarded_entirely() {
+    let mut vt = new_vt();
+    let pad = "a".repeat(4100);
+    vt.feed(format!("\x1b]7501;state=working:app={pad}\x07").as_bytes());
+    assert!(!vt.agent_report_received());
+}

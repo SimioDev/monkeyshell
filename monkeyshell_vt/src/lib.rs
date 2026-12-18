@@ -250,7 +250,7 @@ const AGENT_STATUS_PROBE_PAYLOAD: &[u8] = b"?";
 const AGENT_STATUS_PROBE_REPLY: &[u8] =
     b"\x1b]7501;?:states=idle,working,done,blocked,error:kinds=permission,question,auth\x1b\\";
 const AGENT_STATUS_SCAN_CODE_CAP: usize = 16;
-const AGENT_STATUS_SCAN_PAYLOAD_CAP: usize = 8192;
+const AGENT_STATUS_SCAN_PAYLOAD_CAP: usize = 4096;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum AgentStatusScanState {
@@ -392,33 +392,117 @@ impl AgentStatusScanner {
     }
 }
 
-fn apply_agent_report_payload(payload: &[u8], status: &mut AgentStatus) {
-    let Ok(text) = str::from_utf8(payload) else {
-        return;
-    };
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AgentKind {
+    Permission,
+    Question,
+    Auth,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct AgentReport {
+    pub status: AgentStatus,
+    pub kind: Option<AgentKind>,
+    pub app: Option<String>,
+}
+
+const AGENT_REPORT_MAX_ID_DEPTH: usize = 8;
+const AGENT_REPORT_MAX_ID_BYTES: usize = 128;
+const AGENT_REPORT_MAX_APP_BYTES: usize = 128;
+const AGENT_REPORT_MAX_CHILDREN: usize = 64;
+
+#[derive(Debug, PartialEq, Eq)]
+enum AgentReportChange {
+    Set(AgentReport),
+    Clear,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct ParsedAgentReport {
+    id: Option<String>,
+    change: AgentReportChange,
+}
+
+fn valid_agent_report_id(id: &str) -> bool {
+    id.len() <= AGENT_REPORT_MAX_ID_BYTES
+        && id.split('/').count() <= AGENT_REPORT_MAX_ID_DEPTH
+        && id.split('/').all(|segment| !segment.is_empty())
+}
+
+fn parse_agent_report(payload: &[u8]) -> Option<ParsedAgentReport> {
+    let text = str::from_utf8(payload).ok()?;
     let mut state_value: Option<&str> = None;
-    let mut has_id = false;
+    let mut id: Option<&str> = None;
+    let mut kind_value: Option<&str> = None;
+    let mut progress_value: Option<&str> = None;
+    let mut app: Option<&str> = None;
     for field in text.split(':') {
         let Some((key, value)) = field.split_once('=') else {
             continue;
         };
         match key {
             "state" => state_value = Some(value),
-            "id" => has_id = true,
+            "id" => id = Some(value),
+            "kind" => kind_value = Some(value),
+            "progress" => progress_value = Some(value),
+            "app" => app = Some(value),
             _ => {}
         }
     }
-    if has_id {
-        return;
+    if let Some(id) = id
+        && !valid_agent_report_id(id)
+    {
+        return None;
     }
-    match state_value {
-        Some("idle") => *status = AgentStatus::Idle,
-        Some("working") => *status = AgentStatus::Working,
-        Some("done") => *status = AgentStatus::Done,
-        Some("blocked") => *status = AgentStatus::Blocked,
-        Some("error") => *status = AgentStatus::Error,
-        Some("clear") => *status = AgentStatus::Idle,
-        _ => {}
+    if let Some(app) = app
+        && app.len() > AGENT_REPORT_MAX_APP_BYTES
+    {
+        return None;
+    }
+    if let Some(progress) = progress_value {
+        match progress.parse::<u8>() {
+            Ok(value) if value <= 100 => {}
+            _ => return None,
+        }
+    }
+    let kind = match kind_value {
+        None => None,
+        Some("permission") => Some(AgentKind::Permission),
+        Some("question") => Some(AgentKind::Question),
+        Some("auth") => Some(AgentKind::Auth),
+        Some(_) => return None,
+    };
+    let status = match state_value? {
+        "idle" => AgentStatus::Idle,
+        "working" => AgentStatus::Working,
+        "done" => AgentStatus::Done,
+        "blocked" => AgentStatus::Blocked,
+        "error" => AgentStatus::Error,
+        "clear" => {
+            return Some(ParsedAgentReport {
+                id: id.map(str::to_string),
+                change: AgentReportChange::Clear,
+            });
+        }
+        _ => return None,
+    };
+    Some(ParsedAgentReport {
+        id: id.map(str::to_string),
+        change: AgentReportChange::Set(AgentReport {
+            status,
+            kind: if status == AgentStatus::Blocked { kind } else { None },
+            app: app.map(str::to_string),
+        }),
+    })
+}
+
+fn agent_urgency(status: AgentStatus) -> u8 {
+    match status {
+        AgentStatus::Blocked => 4,
+        AgentStatus::Error => 3,
+        AgentStatus::Working => 2,
+        AgentStatus::Done => 1,
+        AgentStatus::Idle => 0,
     }
 }
 
@@ -1151,7 +1235,8 @@ pub struct Vt {
     selection_damaged: bool,
     events: TermEventSink,
     title: Option<String>,
-    agent_status: AgentStatus,
+    agent_root: Option<AgentReport>,
+    agent_children: Vec<(String, AgentReport)>,
     agent_status_scanner: AgentStatusScanner,
     block_mark_scanner: BlockMarkScanner,
     blocks: Vec<Block>,
@@ -1189,7 +1274,8 @@ impl Vt {
             selection_damaged: false,
             events,
             title: None,
-            agent_status: AgentStatus::default(),
+            agent_root: None,
+            agent_children: Vec::new(),
             agent_status_scanner: AgentStatusScanner::default(),
             block_mark_scanner: BlockMarkScanner::default(),
             blocks: Vec::new(),
@@ -1256,8 +1342,48 @@ impl Vt {
     fn apply_agent_event(&mut self, event: AgentScanEvent) {
         match event {
             AgentScanEvent::Probe => self.pending_writes.extend_from_slice(AGENT_STATUS_PROBE_REPLY),
-            AgentScanEvent::Report(payload) => apply_agent_report_payload(&payload, &mut self.agent_status),
+            AgentScanEvent::Report(payload) => {
+                if let Some(parsed) = parse_agent_report(&payload) {
+                    self.apply_agent_report(parsed);
+                }
+            }
         }
+    }
+
+    fn apply_agent_report(&mut self, parsed: ParsedAgentReport) {
+        match (parsed.id, parsed.change) {
+            (None, AgentReportChange::Set(report)) => self.agent_root = Some(report),
+            (None, AgentReportChange::Clear) => {
+                self.agent_root = None;
+                self.agent_children.clear();
+            }
+            (Some(id), AgentReportChange::Set(report)) => {
+                if let Some(entry) = self.agent_children.iter_mut().find(|(existing, _)| *existing == id) {
+                    entry.1 = report;
+                } else if self.agent_children.len() < AGENT_REPORT_MAX_CHILDREN {
+                    self.agent_children.push((id, report));
+                }
+            }
+            (Some(id), AgentReportChange::Clear) => {
+                self.agent_children.retain(|(existing, _)| *existing != id);
+            }
+        }
+    }
+
+    pub fn agent_report(&self) -> AgentReport {
+        if let Some(root) = &self.agent_root {
+            return root.clone();
+        }
+        self.agent_children
+            .iter()
+            .map(|(_, report)| report)
+            .max_by_key(|report| agent_urgency(report.status))
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    pub fn agent_report_received(&self) -> bool {
+        self.agent_root.is_some() || !self.agent_children.is_empty()
     }
 
     fn apply_kitty_event(&mut self, event: KittyScanEvent) {
@@ -1566,7 +1692,7 @@ impl Vt {
     }
 
     pub fn agent_status(&self) -> AgentStatus {
-        self.agent_status
+        self.agent_report().status
     }
 
     pub fn cwd(&self) -> Option<&str> {
