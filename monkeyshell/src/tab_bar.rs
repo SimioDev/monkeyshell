@@ -135,6 +135,12 @@ pub(crate) fn tab_bar_tab_hit_test(bar: &TabBar, mouse_x: f64, mouse_y: f64) -> 
     None
 }
 
+pub(crate) fn tab_rect(bar: &TabBar, index: usize) -> Option<crate::layout::PixelRect> {
+    let width = *bar.widths.get(index)?;
+    let left = bar.x + bar.new_tab_button_width + bar.widths[..index].iter().sum::<f32>();
+    Some(crate::layout::PixelRect { x: left, y: bar.y, width, height: bar.height })
+}
+
 pub(crate) fn tab_bar_close_button_hit_test(bar: &TabBar, cell_width: f32, mouse_x: f64, mouse_y: f64) -> Option<usize> {
     let index = tab_bar_tab_hit_test(bar, mouse_x, mouse_y)?;
     let tab_width = bar.widths[index];
@@ -162,6 +168,18 @@ mod tab_bar_tests {
             widths: vec![150.0, 150.0],
             statuses: Vec::new(),
         }
+    }
+
+    #[test]
+    fn tab_rect_follows_the_hit_test_geometry() {
+        let bar = sample_tab_bar();
+        let first = tab_rect(&bar, 0).unwrap();
+        assert_eq!((first.x, first.width, first.height), (20.0, 150.0, 20.0));
+        let second = tab_rect(&bar, 1).unwrap();
+        assert_eq!(second.x, 170.0);
+        assert!(tab_rect(&bar, 2).is_none());
+        let mid = second.x + second.width / 2.0;
+        assert_eq!(tab_bar_tab_hit_test(&bar, mid as f64, 5.0), Some(1));
     }
 
     #[test]

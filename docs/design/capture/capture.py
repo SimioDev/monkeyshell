@@ -110,5 +110,8 @@ with MonkeyShell(binary=BIN, headless=True, headless_size="1600x1000", size=(W,H
         ms.action("show_agents"); time.sleep(1.5); shot(ms,"09b-agents-detected"); esc(ms)
         ms.key("c",modifiers=["ctrl"]); time.sleep(0.4)
     print("done",tag)
+if want("toasts"):
+    with MonkeyShell(binary=BIN, headless=True, headless_size="1600x1000", size=(W,H), config_text="[ui\nbroken = \n", env=env, workdir=wd) as ms:
+        time.sleep(1.0); shot(ms,"16-toast-config-problem")
 print("out",OUT)
 if not OUT.startswith(S): shutil.rmtree(S,ignore_errors=True)

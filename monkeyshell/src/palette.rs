@@ -1,7 +1,5 @@
 use super::*;
 
-pub(crate) const VISIBLE_ROWS: usize = 10;
-
 const CONSECUTIVE_BONUS: i32 = 6;
 const WORD_START_BONUS: i32 = 8;
 const MATCH_BASE: i32 = 2;
@@ -17,6 +15,157 @@ pub(crate) struct PaletteEntry {
     pub(crate) label: String,
     pub(crate) shortcut: Option<String>,
     pub(crate) command: PaletteCommand,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PaletteGroup {
+    Panes,
+    Tabs,
+    Terminal,
+    Claude,
+    Plugins,
+    App,
+}
+
+impl PaletteGroup {
+    pub(crate) const ORDER: [PaletteGroup; 6] = [
+        PaletteGroup::Panes,
+        PaletteGroup::Tabs,
+        PaletteGroup::Terminal,
+        PaletteGroup::Claude,
+        PaletteGroup::Plugins,
+        PaletteGroup::App,
+    ];
+
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            PaletteGroup::Panes => "Panes",
+            PaletteGroup::Tabs => "Tabs",
+            PaletteGroup::Terminal => "Terminal",
+            PaletteGroup::Claude => "Claude",
+            PaletteGroup::Plugins => "Plugins",
+            PaletteGroup::App => "App",
+        }
+    }
+
+    fn rank(self) -> usize {
+        Self::ORDER.iter().position(|group| *group == self).unwrap_or(Self::ORDER.len())
+    }
+}
+
+impl PaletteEntry {
+    pub(crate) fn group(&self) -> PaletteGroup {
+        match &self.command {
+            PaletteCommand::Plugin { .. } => PaletteGroup::Plugins,
+            PaletteCommand::Action(action) => match action {
+                KeyAction::ClosePane
+                | KeyAction::SplitVertical
+                | KeyAction::SplitHorizontal
+                | KeyAction::ToggleZoom
+                | KeyAction::ToggleBroadcast
+                | KeyAction::ToggleBroadcastGroupMember
+                | KeyAction::ZoomIn
+                | KeyAction::ZoomOut
+                | KeyAction::ZoomReset => PaletteGroup::Panes,
+                KeyAction::NewTab
+                | KeyAction::NextTab
+                | KeyAction::PrevTab
+                | KeyAction::RenameTab
+                | KeyAction::MoveTabLeft
+                | KeyAction::MoveTabRight => PaletteGroup::Tabs,
+                KeyAction::CopySelection
+                | KeyAction::PasteClipboard
+                | KeyAction::SelectAll
+                | KeyAction::ClearScrollback
+                | KeyAction::OpenSearch
+                | KeyAction::PrevPrompt
+                | KeyAction::NextPrompt
+                | KeyAction::CopyLastOutput
+                | KeyAction::SelectLastOutput => PaletteGroup::Terminal,
+                KeyAction::AskClaude | KeyAction::ShowChanges | KeyAction::ShowAgents => PaletteGroup::Claude,
+                KeyAction::OpenPreferences | KeyAction::OpenPalette => PaletteGroup::App,
+            },
+        }
+    }
+
+    pub(crate) fn icon(&self) -> monkeyshell_ui::icons::Icon {
+        use monkeyshell_ui::icons::Icon;
+        match &self.command {
+            PaletteCommand::Plugin { .. } => Icon::Plug,
+            PaletteCommand::Action(action) => match action {
+                KeyAction::CopySelection | KeyAction::CopyLastOutput => Icon::Copy,
+                KeyAction::PasteClipboard => Icon::Paste,
+                KeyAction::ClosePane => Icon::X,
+                KeyAction::OpenPreferences => Icon::Sliders,
+                KeyAction::SplitVertical => Icon::SplitVertical,
+                KeyAction::SplitHorizontal => Icon::SplitHorizontal,
+                KeyAction::ToggleZoom | KeyAction::ZoomIn | KeyAction::ZoomOut | KeyAction::ZoomReset => Icon::Zoom,
+                KeyAction::NewTab => Icon::Plus,
+                KeyAction::ToggleBroadcast | KeyAction::ToggleBroadcastGroupMember => Icon::Broadcast,
+                KeyAction::OpenSearch => Icon::Search,
+                KeyAction::NextTab | KeyAction::PrevTab | KeyAction::MoveTabLeft | KeyAction::MoveTabRight => Icon::Tab,
+                KeyAction::RenameTab => Icon::Rename,
+                KeyAction::ClearScrollback => Icon::Trash,
+                KeyAction::SelectAll | KeyAction::SelectLastOutput => Icon::Select,
+                KeyAction::AskClaude => Icon::Sparkle,
+                KeyAction::OpenPalette => Icon::Keyboard,
+                KeyAction::ShowChanges => Icon::Branch,
+                KeyAction::PrevPrompt => Icon::ArrowUp,
+                KeyAction::NextPrompt => Icon::ArrowDown,
+                KeyAction::ShowAgents => Icon::Pulse,
+            },
+        }
+    }
+}
+
+pub(crate) fn fuzzy_positions(query: &str, candidate: &str) -> Vec<usize> {
+    let query = fold(query.trim());
+    if query.is_empty() {
+        return Vec::new();
+    }
+    let chars: Vec<char> = candidate.chars().collect();
+    let folded: Vec<char> = chars.iter().map(|c| c.to_lowercase().next().unwrap_or(*c)).collect();
+    let word_start = |i: usize| i == 0 || !folded[i - 1].is_alphanumeric();
+    let mut positions = Vec::with_capacity(query.len());
+    let mut from = 0;
+    for wanted in query {
+        let hit = (from..folded.len())
+            .find(|&i| folded[i] == wanted && word_start(i))
+            .or_else(|| (from..folded.len()).find(|&i| folded[i] == wanted));
+        match hit {
+            Some(i) => {
+                positions.push(i);
+                from = i + 1;
+            }
+            None => return Vec::new(),
+        }
+    }
+    positions
+}
+
+pub(crate) fn grouped_order(entries: &[PaletteEntry], matches: &[usize], query: &str) -> Vec<usize> {
+    let searching = !query.trim().is_empty();
+    let mut best: [Option<i32>; 6] = [None; 6];
+    if searching {
+        for &index in matches {
+            let rank = entries[index].group().rank();
+            let score = fuzzy_score(query, &entries[index].label).unwrap_or(i32::MIN);
+            best[rank] = Some(best[rank].map_or(score, |b| b.max(score)));
+        }
+    }
+    let mut ordered: Vec<usize> = matches.to_vec();
+    ordered.sort_by(|&a, &b| {
+        let (ga, gb) = (entries[a].group().rank(), entries[b].group().rank());
+        if ga == gb {
+            return std::cmp::Ordering::Equal;
+        }
+        if searching {
+            best[gb].cmp(&best[ga]).then(ga.cmp(&gb))
+        } else {
+            ga.cmp(&gb)
+        }
+    });
+    ordered
 }
 
 fn fold(text: &str) -> Vec<char> {
@@ -130,7 +279,8 @@ impl App {
     }
 
     pub(crate) fn palette_matches(&self) -> Vec<usize> {
-        filter_entries(&self.palette_entries, &self.palette_query)
+        let matches = filter_entries(&self.palette_entries, &self.palette_query);
+        grouped_order(&self.palette_entries, &matches, &self.palette_query)
     }
 
     pub(crate) fn clamp_palette_selection(&mut self) {
@@ -195,6 +345,64 @@ mod tests {
         app.import_plugin(&src);
         app.confirm_pending_plugin();
         app.preferences_open = false;
+    }
+
+    fn action_entry(label: &str, action: KeyAction) -> PaletteEntry {
+        PaletteEntry { label: label.to_string(), shortcut: None, command: PaletteCommand::Action(action) }
+    }
+
+    #[test]
+    fn every_action_belongs_to_a_group_and_has_an_icon() {
+        for action in KeyAction::ALL {
+            let entry = action_entry(action.label(), action);
+            assert!(PaletteGroup::ORDER.contains(&entry.group()));
+            let _ = entry.icon();
+        }
+        let plugin = PaletteEntry {
+            label: "Plugin: x".into(),
+            shortcut: None,
+            command: PaletteCommand::Plugin { plugin_id: "p".into(), action_id: "a".into() },
+        };
+        assert_eq!(plugin.group(), PaletteGroup::Plugins);
+    }
+
+    #[test]
+    fn positions_prefer_word_starts_and_stay_in_order() {
+        assert_eq!(fuzzy_positions("sp", "Split down"), vec![0, 1]);
+        assert_eq!(fuzzy_positions("sd", "Split down"), vec![0, 6]);
+        assert_eq!(fuzzy_positions("", "Split"), Vec::<usize>::new());
+        assert_eq!(fuzzy_positions("zz", "Split"), Vec::<usize>::new());
+        assert_eq!(fuzzy_positions("ñ", "Cerrar pestaña"), vec![12]);
+        for query in ["İ", "ß", "\u{0}", "🙂"] {
+            let _ = fuzzy_positions(query, "İstanbul ß 🙂");
+        }
+    }
+
+    #[test]
+    fn an_empty_query_groups_in_the_fixed_order_keeping_order_inside_each_group() {
+        let entries = vec![
+            action_entry("New tab", KeyAction::NewTab),
+            action_entry("Split vertical", KeyAction::SplitVertical),
+            action_entry("Close pane", KeyAction::ClosePane),
+            action_entry("Ask Claude", KeyAction::AskClaude),
+        ];
+        let matches = filter_entries(&entries, "");
+        let ordered = grouped_order(&entries, &matches, "");
+        assert_eq!(labels(&entries, &ordered), vec!["Split vertical", "Close pane", "New tab", "Ask Claude"]);
+    }
+
+    #[test]
+    fn a_query_puts_the_group_with_the_best_match_first() {
+        let entries = vec![
+            action_entry("Split vertical", KeyAction::SplitVertical),
+            action_entry("New tab", KeyAction::NewTab),
+            action_entry("Rename tab", KeyAction::RenameTab),
+        ];
+        let matches = filter_entries(&entries, "tab");
+        let ordered = grouped_order(&entries, &matches, "tab");
+        let groups: Vec<PaletteGroup> = ordered.iter().map(|&i| entries[i].group()).collect();
+        assert!(groups.iter().all(|g| *g == PaletteGroup::Tabs));
+        assert_eq!(ordered.len(), 2);
     }
 
     #[test]

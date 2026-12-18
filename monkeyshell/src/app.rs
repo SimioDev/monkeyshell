@@ -1,4 +1,5 @@
 use super::*;
+use monkeyshell_ui::toast::ToastKind;
 
 const AUTOSCROLL_LINES_PER_SEC: f64 = 20.0;
 
@@ -10,59 +11,6 @@ pub(crate) enum ClaudeStatus {
     Running,
     Done,
     Failed(String),
-}
-
-pub(crate) fn claude_header(
-    status: Option<&ClaudeStatus>,
-    model: Option<&str>,
-    elapsed_ms: Option<u64>,
-    usage: Option<&monkeyshell_panel::ClaudeUsage>,
-    show_usage: bool,
-) -> String {
-    let mut parts: Vec<String> = Vec::new();
-    let running = matches!(status, Some(ClaudeStatus::Running));
-    let final_elapsed = usage.and_then(|u| u.duration_ms).or(elapsed_ms);
-    if running {
-        parts.push(match elapsed_ms {
-            Some(ms) => format!("thinking\u{2026} {}", monkeyshell_panel::format_elapsed_ms(ms)),
-            None => "thinking\u{2026}".to_string(),
-        });
-    } else if matches!(status, Some(ClaudeStatus::Done)) {
-        parts.push("done".to_string());
-    }
-    if !show_usage {
-        return parts.join(" \u{b7} ");
-    }
-    let model_name = usage.and_then(|u| u.model.as_deref()).or(model).filter(|m| !m.is_empty());
-    if let Some(name) = model_name {
-        parts.push(name.to_string());
-    }
-    if !running && let Some(ms) = final_elapsed {
-        parts.push(monkeyshell_panel::format_elapsed_ms(ms));
-    }
-    if let Some(usage) = usage {
-        if usage.input_tokens.is_some() || usage.output_tokens.is_some() {
-            let tokens = |n: Option<u64>| n.map(monkeyshell_panel::format_tokens);
-            let mut text = String::new();
-            if let Some(input) = tokens(usage.input_tokens) {
-                text.push_str(&format!("{input} in"));
-            }
-            if let Some(output) = tokens(usage.output_tokens) {
-                if !text.is_empty() {
-                    text.push_str(" / ");
-                }
-                text.push_str(&format!("{output} out"));
-            }
-            parts.push(text);
-        }
-        if let Some(cost) = usage.cost_usd.map(monkeyshell_panel::format_cost).filter(|c| !c.is_empty()) {
-            parts.push(cost);
-        }
-        if let Some(percent) = usage.context_percent() {
-            parts.push(format!("{percent:.0}% ctx"));
-        }
-    }
-    parts.join(" \u{b7} ")
 }
 
 pub(crate) const CLAUDE_NOTHING_TO_EXPLAIN: &str = "Nothing to explain yet: run a command first.";
@@ -185,6 +133,7 @@ pub(crate) struct App {
     pub(crate) chrome_cell_size: (f32, f32),
     pub(crate) chrome_font_size: f32,
     pub(crate) window_focused: bool,
+    pub(crate) toasts: crate::ui_panels::ToastState,
     pub(crate) bell_limiter: crate::bell::BellLimiter,
     pub(crate) resize_dirty: bool,
     pub(crate) scroll_dirty: bool,
@@ -316,6 +265,7 @@ impl App {
             chrome_cell_size: cell_size,
             chrome_font_size,
             window_focused: true,
+            toasts: crate::ui_panels::ToastState::new(),
             bell_limiter: crate::bell::BellLimiter::default(),
             resize_dirty: false,
             scroll_dirty: false,
@@ -794,65 +744,6 @@ close_dont_ask_again: false,
             tab.custom_name = true;
         }
         self.close_tab_rename();
-    }
-
-    pub(crate) fn update_tab_rename_panel(&mut self) -> Option<egui::FullOutput> {
-        if !self.tab_rename_open {
-            return None;
-        }
-        let window = self.window?;
-        let renderer = self.renderer.as_mut()?;
-
-        let raw_input = renderer.egui_take_input(window);
-        let ctx = renderer.egui_context();
-
-        let mut text = self.tab_rename_text.clone();
-        let renaming_pane = self.tab_rename_pane.is_some();
-        let request_focus = self.tab_rename_request_focus;
-        let mut should_commit = false;
-        let mut should_cancel = false;
-
-        let full_output = ctx.run_pass(raw_input, |ctx| {
-            egui::Window::new("monkeyshell-tab-rename")
-                .title_bar(false)
-                .collapsible(false)
-                .resizable(false)
-                .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, 16.0))
-                .show(ctx, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(if renaming_pane { "Rename pane (empty = automatic):" } else { "Rename tab:" });
-                        let response = ui.text_edit_singleline(&mut text);
-                        if request_focus {
-                            response.request_focus();
-                        }
-                        if response.lost_focus()
-                            && ui.input(|input| input.key_pressed(egui::Key::Enter))
-                        {
-                            should_commit = true;
-                        }
-                    });
-                });
-            ctx.input(|input| {
-                if input.key_pressed(egui::Key::Escape) {
-                    should_cancel = true;
-                }
-            });
-        });
-
-        renderer.egui_handle_platform_output(window, full_output.platform_output.clone());
-
-        self.tab_rename_text = text;
-        self.tab_rename_request_focus = false;
-
-        if should_commit {
-            self.commit_tab_rename();
-        } else if should_cancel {
-            self.close_tab_rename();
-        } else {
-            self.tab_rename_dirty = true;
-        }
-
-        Some(full_output)
     }
 
     pub(crate) fn open_search(&mut self) {
@@ -1720,97 +1611,6 @@ close_dont_ask_again: false,
         Some(full_output)
     }
 
-    pub(crate) fn update_search_panel(&mut self) -> Option<egui::FullOutput> {
-        if !self.search_open {
-            return None;
-        }
-        let window = self.window?;
-        let renderer = self.renderer.as_mut()?;
-
-        let raw_input = renderer.egui_take_input(window);
-        let ctx = renderer.egui_context();
-
-        let mut query = self.search_query.clone();
-        let request_focus = self.search_request_focus;
-        let pane_id = self.tabs.get(self.active_tab).map(|tab| tab.focused);
-        let (match_count, active_index) = pane_id
-            .and_then(|id| self.panes.get(&id))
-            .map(|pane| (pane.vt.search_match_count(), pane.vt.search_active_index()))
-            .unwrap_or((0, None));
-        let mut should_close = false;
-        let mut next_requested = false;
-        let mut prev_requested = false;
-
-        let full_output = ctx.run_pass(raw_input, |ctx| {
-            egui::Window::new("monkeyshell-search")
-                .title_bar(false)
-                .collapsible(false)
-                .resizable(false)
-                .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-16.0, 16.0))
-                .show(ctx, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label("Find:");
-                        let response = ui.text_edit_singleline(&mut query);
-                        if request_focus {
-                            response.request_focus();
-                        }
-                        let status = if match_count == 0 {
-                            "No matches".to_string()
-                        } else {
-                            format!("{}/{match_count}", active_index.map(|i| i + 1).unwrap_or(0))
-                        };
-                        ui.label(status);
-                    });
-                });
-            ctx.input(|input| {
-                if input.key_pressed(egui::Key::Escape) {
-                    should_close = true;
-                }
-                if input.key_pressed(egui::Key::Enter) {
-                    if input.modifiers.shift {
-                        prev_requested = true;
-                    } else {
-                        next_requested = true;
-                    }
-                }
-                if input.key_pressed(egui::Key::ArrowDown) {
-                    next_requested = true;
-                }
-                if input.key_pressed(egui::Key::ArrowUp) {
-                    prev_requested = true;
-                }
-            });
-        });
-
-        renderer.egui_handle_platform_output(window, full_output.platform_output.clone());
-
-        if query != self.search_query {
-            self.search_query = query.clone();
-            if let Some(id) = pane_id
-                && let Some(pane) = self.panes.get_mut(&id)
-                && let Some(m) = pane.vt.set_search_query(&query)
-            {
-                pane.vt.reveal_absolute_line(m.absolute_line);
-                self.scroll_dirty = true;
-            }
-        }
-        self.search_request_focus = false;
-
-        if next_requested {
-            self.search_next();
-        }
-        if prev_requested {
-            self.search_prev();
-        }
-        if should_close {
-            self.close_search();
-        } else {
-            self.search_dirty = true;
-        }
-
-        Some(full_output)
-    }
-
     pub(crate) fn apply_font_size_change(&mut self, new_size: f32) {
         self.config.font_size = new_size;
         if let Some(renderer) = self.renderer.as_mut() {
@@ -2496,134 +2296,6 @@ close_dont_ask_again: false,
         }
     }
 
-    pub(crate) fn update_palette_panel(&mut self) -> Option<egui::FullOutput> {
-        if !self.palette_open {
-            return None;
-        }
-        let window = self.window?;
-        let renderer = self.renderer.as_mut()?;
-
-        let raw_input = renderer.egui_take_input(window);
-        let ctx = renderer.egui_context();
-
-        let mut query = self.palette_query.clone();
-        let request_focus = self.palette_request_focus;
-        let entries = &self.palette_entries;
-        let mut matches = palette::filter_entries(entries, &query);
-        let mut selected = self.palette_selected.min(matches.len().saturating_sub(1));
-        let mut should_close = false;
-        let mut chosen: Option<usize> = None;
-        let mut moved = false;
-
-        let full_output = ctx.run_pass(raw_input, |ctx| {
-            ctx.input(|input| {
-                if input.key_pressed(egui::Key::Escape) {
-                    should_close = true;
-                }
-                if input.key_pressed(egui::Key::ArrowDown) && !matches.is_empty() {
-                    selected = (selected + 1).min(matches.len() - 1);
-                    moved = true;
-                }
-                if input.key_pressed(egui::Key::ArrowUp) {
-                    selected = selected.saturating_sub(1);
-                    moved = true;
-                }
-                if input.key_pressed(egui::Key::Enter) {
-                    chosen = matches.get(selected).copied();
-                }
-            });
-            egui::Window::new("monkeyshell-palette")
-                .title_bar(false)
-                .collapsible(false)
-                .resizable(false)
-                .fixed_size(egui::vec2(520.0, 0.0))
-                .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, 48.0))
-                .show(ctx, |ui| {
-                    let response = ui.add(
-                        egui::TextEdit::singleline(&mut query)
-                            .hint_text("Type a command")
-                            .desired_width(f32::INFINITY),
-                    );
-                    if request_focus {
-                        response.request_focus();
-                    }
-                    if query != self.palette_query {
-                        matches = palette::filter_entries(entries, &query);
-                        selected = 0;
-                    }
-                    ui.add_space(4.0);
-                    let row_height = ui.text_style_height(&egui::TextStyle::Body) + 8.0;
-                    egui::ScrollArea::vertical()
-                        .max_height(row_height * palette::VISIBLE_ROWS as f32)
-                        .auto_shrink([false, true])
-                        .show(ui, |ui| {
-                            if matches.is_empty() {
-                                ui.label("No matching commands");
-                            }
-                            for (row, &entry_index) in matches.iter().enumerate() {
-                                let entry = &entries[entry_index];
-                                let (rect, row_response) = ui.allocate_exact_size(
-                                    egui::vec2(ui.available_width(), row_height),
-                                    egui::Sense::click(),
-                                );
-                                let is_selected = row == selected;
-                                if is_selected {
-                                    ui.painter().rect_filled(rect, 3.0, ui.visuals().selection.bg_fill);
-                                } else if row_response.hovered() {
-                                    ui.painter().rect_filled(rect, 3.0, ui.visuals().widgets.hovered.bg_fill);
-                                }
-                                let text_color = if is_selected {
-                                    ui.visuals().selection.stroke.color
-                                } else {
-                                    ui.visuals().text_color()
-                                };
-                                let font = egui::TextStyle::Body.resolve(ui.style());
-                                ui.painter().text(
-                                    rect.left_center() + egui::vec2(8.0, 0.0),
-                                    egui::Align2::LEFT_CENTER,
-                                    &entry.label,
-                                    font.clone(),
-                                    text_color,
-                                );
-                                if let Some(shortcut) = &entry.shortcut {
-                                    ui.painter().text(
-                                        rect.right_center() - egui::vec2(8.0, 0.0),
-                                        egui::Align2::RIGHT_CENTER,
-                                        shortcut,
-                                        font,
-                                        ui.visuals().weak_text_color(),
-                                    );
-                                }
-                                if is_selected && moved {
-                                    row_response.scroll_to_me(None);
-                                }
-                                if row_response.clicked() {
-                                    chosen = Some(entry_index);
-                                }
-                            }
-                        });
-                });
-        });
-
-        renderer.egui_handle_platform_output(window, full_output.platform_output.clone());
-
-        self.palette_request_focus = false;
-        if query != self.palette_query {
-            self.set_palette_query(&query);
-        } else {
-            self.palette_selected = selected;
-            self.clamp_palette_selection();
-        }
-        if let Some(index) = chosen {
-            self.execute_palette_entry(index);
-        } else if should_close {
-            self.close_palette();
-        } else {
-            self.palette_dirty = true;
-        }
-        Some(full_output)
-    }
-
     pub(crate) fn ask_claude(&mut self) {
         if !self.config.claude.enabled {
             return;
@@ -2712,7 +2384,7 @@ close_dont_ask_again: false,
             return false;
         }
         match key {
-            Key::Named(NamedKey::Enter) => {
+            Key::Named(NamedKey::Enter) if !self.modifiers.shift_key() => {
                 self.send_claude_compose();
                 true
             }
@@ -2800,138 +2472,6 @@ close_dont_ask_again: false,
         true
     }
 
-    pub(crate) fn update_claude_panel(&mut self) -> Option<egui::FullOutput> {
-        if !self.claude_open {
-            return None;
-        }
-        let elapsed_ms = self.claude_elapsed_ms();
-        let window = self.window?;
-        let renderer = self.renderer.as_mut()?;
-        let raw_input = renderer.egui_take_input(window);
-        let ctx = renderer.egui_context();
-        let text = self.claude_text.clone();
-        let status = self.claude_status.clone();
-        let title = self.claude_title.clone();
-        let header = claude_header(
-            status.as_ref(),
-            self.claude_model.as_deref(),
-            elapsed_ms,
-            self.claude_usage.as_ref(),
-            self.config.claude.show_usage,
-        );
-        let mut close = false;
-        let mut copy = false;
-        let mut send = false;
-        let mut compose_state = self.claude_compose.take();
-        let reply_language = self.config.claude.reply_language.clone();
-        let full_output = ctx.run_pass(raw_input, |ctx| {
-            egui::Window::new("monkeyshell-claude")
-                .title_bar(false)
-                .collapsible(false)
-                .resizable(false)
-                .fixed_size(egui::vec2(460.0, 360.0))
-                .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-16.0, 16.0))
-                .show(ctx, |ui| {
-                    if let Some(compose) = compose_state.as_mut() {
-                        ui.heading("Ask Claude");
-                        ui.label("Your question (optional). Leave it empty for an automatic explanation.");
-                        let field = ui.add(
-                            egui::TextEdit::singleline(&mut compose.question)
-                                .desired_width(f32::INFINITY)
-                                .char_limit(monkeyshell_panel::MAX_QUESTION_CHARS)
-                                .hint_text("e.g. why did this fail?"),
-                        );
-                        if compose.request_focus {
-                            field.request_focus();
-                            compose.request_focus = false;
-                        }
-                        let sent_chars = monkeyshell_panel::build_prompt(
-                            &compose.text,
-                            compose.exit_code,
-                            &reply_language,
-                            &compose.question,
-                            compose.include_last,
-                        )
-                        .chars()
-                        .count();
-                        ui.add_enabled(
-                            !compose.text.trim().is_empty(),
-                            egui::Checkbox::new(&mut compose.include_last, "Include the last command and its output"),
-                        );
-                        egui::CollapsingHeader::new(format!("Preview of what will be sent ({sent_chars} characters)"))
-                            .default_open(false)
-                            .show(ui, |ui| {
-                                let mut preview = claude_preview(
-                                    &compose.text,
-                                    compose.exit_code,
-                                    &compose.question,
-                                    compose.include_last,
-                                );
-                                egui::ScrollArea::vertical().max_height(200.0).show(ui, |ui| {
-                                    ui.add(
-                                        egui::TextEdit::multiline(&mut preview)
-                                            .interactive(false)
-                                            .desired_width(f32::INFINITY)
-                                            .font(egui::TextStyle::Monospace),
-                                    );
-                                });
-                            });
-                        ui.add_space(6.0);
-                        ui.horizontal(|ui| {
-                            let can_send = compose.can_send();
-                            if ui.add_enabled(can_send, egui::Button::new("Send (Enter)")).clicked() {
-                                send = true;
-                            }
-                            if ui.button("Cancel (Esc)").clicked() {
-                                close = true;
-                            }
-                            if !can_send {
-                                ui.label(CLAUDE_SEND_HINT);
-                            }
-                        });
-                        return;
-                    }
-                    ui.horizontal(|ui| {
-                        ui.heading(title.as_str());
-                        ui.label(header.as_str());
-                    });
-                    egui::ScrollArea::vertical().max_height(280.0).stick_to_bottom(true).show(ui, |ui| {
-                        if let Some(ClaudeStatus::Failed(message)) = &status {
-                            ui.colored_label(ui.visuals().error_fg_color, message);
-                        }
-                        ui.label(&text);
-                    });
-                    ui.add_space(6.0);
-                    ui.horizontal(|ui| {
-                        if ui.button("Copy").clicked() {
-                            copy = true;
-                        }
-                        if ui.button("Close").clicked() {
-                            close = true;
-                        }
-                    });
-                });
-            ctx.input(|input| {
-                if input.key_pressed(egui::Key::Escape) {
-                    close = true;
-                }
-            });
-        });
-        renderer.egui_handle_platform_output(window, full_output.platform_output.clone());
-        self.claude_compose = compose_state;
-        if copy {
-            copy_to_clipboard(&mut self.clipboard, &self.claude_text);
-        }
-        if close {
-            self.close_claude_panel();
-        } else if send {
-            self.send_claude_compose();
-        } else {
-            self.claude_dirty = true;
-        }
-        Some(full_output)
-    }
-
     pub(crate) fn request_quit(&mut self) {
         if self.config.terminal.confirm_close_running && self.any_tab_has_foreground_job() {
             self.open_close_confirm(CloseRequest::Window);
@@ -2980,62 +2520,6 @@ close_dont_ask_again: false,
         self.pending_close = None;
         self.close_dont_ask_again = false;
         self.pending_close_dirty = true;
-    }
-
-    pub(crate) fn update_close_confirm_panel(&mut self) -> Option<egui::FullOutput> {
-        let request = self.pending_close?;
-        let window = self.window?;
-        let renderer = self.renderer.as_mut()?;
-        let raw_input = renderer.egui_take_input(window);
-        let ctx = renderer.egui_context();
-        let message = match request {
-            CloseRequest::Tab(_) => "A command is still running in this tab. Close it anyway?",
-            CloseRequest::Pane(_) => "A command is still running in this pane. Close it anyway?",
-            CloseRequest::OtherTabs(_) => "Commands are still running in the other tabs. Close them anyway?",
-            CloseRequest::Window => "Commands are still running in this window. Quit anyway?",
-        };
-        let mut confirm = false;
-        let mut cancel = false;
-        let mut dont_ask_again = self.close_dont_ask_again;
-        let full_output = ctx.run_pass(raw_input, |ctx| {
-            egui::Window::new("monkeyshell-close-confirm")
-                .title_bar(false)
-                .collapsible(false)
-                .resizable(false)
-                .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-                .show(ctx, |ui| {
-                    ui.label(message);
-                    ui.add_space(6.0);
-                    ui.checkbox(&mut dont_ask_again, "Don't ask again");
-                    ui.add_space(6.0);
-                    ui.horizontal(|ui| {
-                        if ui.button("Close").clicked() {
-                            confirm = true;
-                        }
-                        if ui.button("Cancel").clicked() {
-                            cancel = true;
-                        }
-                    });
-                });
-            ctx.input(|input| {
-                if input.key_pressed(egui::Key::Escape) {
-                    cancel = true;
-                }
-                if input.key_pressed(egui::Key::Enter) {
-                    confirm = true;
-                }
-            });
-        });
-        renderer.egui_handle_platform_output(window, full_output.platform_output.clone());
-        self.close_dont_ask_again = dont_ask_again;
-        if confirm {
-            self.confirm_pending_close();
-        } else if cancel {
-            self.cancel_pending_close();
-        } else {
-            self.pending_close_dirty = true;
-        }
-        Some(full_output)
     }
 
     pub(crate) fn close_focused_pane(&mut self) {
@@ -3264,6 +2748,7 @@ close_dont_ask_again: false,
         let mut bell_rung = false;
         let focused_pane = self.tabs.get(self.active_tab).map(|tab| tab.focused);
         let mut long_command_notices: Vec<crate::long_command::LongCommandNotice> = Vec::new();
+        let mut agent_notices: Vec<(Option<String>, AgentStatus)> = Vec::new();
         let detect_now = Instant::now();
         for (pane_id, pane) in self.panes.iter_mut() {
             pane.refresh_agent(&self.config.agents, detect_now);
@@ -3306,7 +2791,7 @@ close_dont_ask_again: false,
                 pane.last_notified_agent_status,
                 status,
             ) {
-                notify_agent_status_change(pane.vt.title(), status);
+                agent_notices.push((pane.vt.title().map(str::to_string), status));
             }
             pane.last_notified_agent_status = status;
             for block in pane.vt.take_finished_blocks() {
@@ -3339,8 +2824,20 @@ close_dont_ask_again: false,
                 window.request_user_attention(Some(winit::window::UserAttentionType::Informational));
             }
         }
+        for (title, status) in agent_notices {
+            let name = title.clone().unwrap_or_else(|| "Pane".to_string());
+            let body = format!("{name} is now {}", agent_status_label(status));
+            let kind = match status {
+                AgentStatus::Blocked => ToastKind::Warning,
+                AgentStatus::Error => ToastKind::Error,
+                AgentStatus::Done => ToastKind::Success,
+                _ => ToastKind::Info,
+            };
+            self.notify(kind, "Agent status changed", &body, || notify_agent_status_change(title.as_deref(), status));
+        }
         for notice in &long_command_notices {
-            crate::long_command::send_notice(notice);
+            let kind = if notice.title.starts_with("Command failed") { ToastKind::Error } else { ToastKind::Success };
+            self.notify(kind, &notice.title, &notice.body, || crate::long_command::send_notice(notice));
         }
         if let Some(text) = osc52_clipboard_copy {
             copy_to_clipboard(&mut self.clipboard, &text);
@@ -3649,6 +3146,7 @@ close_dont_ask_again: false,
         self.ensure_layout_current();
         self.sync_window_title();
 
+        self.tick_toasts();
         let egui_output = if self.preferences_open {
             self.update_preferences_panel()
         } else if self.search_open {
@@ -3666,7 +3164,7 @@ close_dont_ask_again: false,
         } else if self.claude_open {
             self.update_claude_panel()
         } else {
-            None
+            self.update_toast_panel()
         };
 
         let title_height = self.pane_title_height();

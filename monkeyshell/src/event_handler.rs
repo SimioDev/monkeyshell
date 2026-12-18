@@ -115,6 +115,7 @@ impl ApplicationHandler for App {
         let claude_polled = self.poll_claude();
         let claude_dirty = std::mem::take(&mut self.claude_dirty) || claude_polled;
         let layout_dirty = std::mem::take(&mut self.layout_dirty);
+        let toasts_active = self.toasts_active();
         let now = Instant::now();
         let bell_flash_pending = self
             .panes
@@ -134,6 +135,7 @@ impl ApplicationHandler for App {
             || agents_dirty
             || branch_polled
             || layout_dirty
+            || toasts_active
             || bell_flash_pending)
             && let Some(window) = self.window.as_ref()
         {
@@ -306,6 +308,21 @@ impl App {
                 | WindowEvent::ModifiersChanged(_)
                 | WindowEvent::Focused(_) => {}
                 _ => return,
+            }
+        }
+        if self.toasts_active()
+            && matches!(
+                event,
+                WindowEvent::CursorMoved { .. } | WindowEvent::CursorLeft { .. } | WindowEvent::MouseInput { .. }
+            )
+        {
+            if let Some(window) = self.window
+                && let Some(renderer) = self.renderer.as_mut()
+            {
+                renderer.egui_on_window_event(window, &event);
+            }
+            if matches!(event, WindowEvent::MouseInput { .. }) && self.pointer_over_toast() {
+                return;
             }
         }
         match event {

@@ -26,6 +26,7 @@ mod plugins;
 mod saved_layouts;
 mod session;
 mod tab_bar;
+mod ui_panels;
 mod terminal_behavior;
 mod terminal_prefs;
 mod touch;
@@ -767,6 +768,14 @@ fn main() {
 
     let mut app = App::new(config, config_path);
     app.config_notice = config_issue;
+    if let Some(issue) = app.config_notice.clone() {
+        app.push_toast(
+            monkeyshell_ui::toast::ToastKind::Error,
+            "Config problem",
+            Some(&issue),
+            Some(("Reveal file", "reveal")),
+        );
+    }
     event_loop.run_app(&mut app).expect("event loop failed");
 }
 
@@ -2914,23 +2923,9 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         let usage = app.claude_usage.clone().expect("usage from the result event");
         assert_eq!(usage.model.as_deref(), Some("claude-test"));
         assert_eq!(usage.output_tokens, Some(20));
-        let header = app::claude_header(app.claude_status.as_ref(), None, None, Some(&usage), true);
-        assert_eq!(header, "done \u{b7} claude-test \u{b7} 1.5s \u{b7} 100 in / 20 out \u{b7} $0.03 \u{b7} 10% ctx");
-    }
-
-    #[test]
-    fn the_claude_header_omits_unknown_data_and_honors_show_usage() {
-        use app::ClaudeStatus::*;
-        let running = app::claude_header(Some(&Running), None, Some(3200), None, true);
-        assert_eq!(running, "thinking\u{2026} 3.2s");
-        let with_model = app::claude_header(Some(&Running), Some("opus"), Some(12_000), None, true);
-        assert_eq!(with_model, "thinking\u{2026} 12s \u{b7} opus");
-        let hidden = app::claude_header(Some(&Done), Some("opus"), Some(900), None, false);
-        assert_eq!(hidden, "done");
-        let partial = monkeyshell_panel::ClaudeUsage { output_tokens: Some(5), ..Default::default() };
-        let text = app::claude_header(Some(&Done), None, None, Some(&partial), true);
-        assert_eq!(text, "done \u{b7} 5 out");
-        assert_eq!(app::claude_header(None, None, None, None, true), "");
+        let (footer, tooltip) = ui_panels::claude_footer(Some(&usage), None, true);
+        assert_eq!(footer.as_deref(), Some("1.5s \u{b7} $0.03 \u{b7} 10% ctx"));
+        assert_eq!(tooltip.as_deref(), Some("claude-test\n100 in / 20 out"));
     }
 
     #[test]
