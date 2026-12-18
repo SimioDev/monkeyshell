@@ -545,7 +545,7 @@ mod tests {
         let mut app = test_app("agent_detect_live");
         let bin_dir = app.dir().path().to_path_buf();
         let fake_claude = bin_dir.join("claude");
-        std::fs::copy("/bin/bash", &fake_claude).unwrap();
+        std::os::unix::fs::symlink("/bin/bash", &fake_claude).unwrap();
         let pane_id = app.tabs[0].focused;
         let settings = app.config.agents.clone();
         app.panes
