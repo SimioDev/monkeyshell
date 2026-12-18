@@ -4,16 +4,45 @@ use serde::{Deserialize, Serialize};
 use crate::terminal::lenient;
 use crate::{parse_hex_color, rgb_to_hex};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum UiLanguage {
+    #[default]
+    Auto,
+    En,
+    Es,
+}
+
+impl UiLanguage {
+    pub const ALL: [UiLanguage; 3] = [UiLanguage::Auto, UiLanguage::En, UiLanguage::Es];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            UiLanguage::Auto => "auto",
+            UiLanguage::En => "en",
+            UiLanguage::Es => "es",
+        }
+    }
+
+    pub fn parse(text: &str) -> UiLanguage {
+        match text.trim().to_ascii_lowercase().as_str() {
+            "en" => UiLanguage::En,
+            "es" => UiLanguage::Es,
+            _ => UiLanguage::Auto,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UiSettings {
     pub accent: Option<Rgb>,
     pub show_toolbar_icons: bool,
     pub toasts: bool,
+    pub language: UiLanguage,
 }
 
 impl Default for UiSettings {
     fn default() -> Self {
-        UiSettings { accent: None, show_toolbar_icons: true, toasts: true }
+        UiSettings { accent: None, show_toolbar_icons: true, toasts: true, language: UiLanguage::Auto }
     }
 }
 
@@ -25,6 +54,8 @@ pub(crate) struct RawUi {
     show_toolbar_icons: Option<bool>,
     #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
     toasts: Option<bool>,
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    language: Option<String>,
 }
 
 impl UiSettings {
@@ -35,6 +66,7 @@ impl UiSettings {
             accent: raw.accent.as_deref().and_then(|text| parse_hex_color(text).ok()),
             show_toolbar_icons: raw.show_toolbar_icons.unwrap_or(defaults.show_toolbar_icons),
             toasts: raw.toasts.unwrap_or(defaults.toasts),
+            language: raw.language.as_deref().map(UiLanguage::parse).unwrap_or(defaults.language),
         }
     }
 
@@ -43,6 +75,7 @@ impl UiSettings {
             accent: self.accent.map(rgb_to_hex),
             show_toolbar_icons: (!self.show_toolbar_icons).then_some(false),
             toasts: (!self.toasts).then_some(false),
+            language: (self.language != UiLanguage::Auto).then(|| self.language.as_str().to_string()),
         })
     }
 }
@@ -90,11 +123,22 @@ mod tests {
     }
 
     #[test]
+    fn language_accepts_auto_en_es_and_degrades_to_auto() {
+        assert_eq!(load("[ui]\nlanguage = \"es\"\n").ui.language, UiLanguage::Es);
+        assert_eq!(load("[ui]\nlanguage = \"EN\"\n").ui.language, UiLanguage::En);
+        assert_eq!(load("[ui]\nlanguage = \"auto\"\n").ui.language, UiLanguage::Auto);
+        assert_eq!(load("[ui]\nlanguage = \"klingon\"\n").ui.language, UiLanguage::Auto);
+        assert_eq!(load("[ui]\nlanguage = 7\n").ui.language, UiLanguage::Auto);
+        assert_eq!(load("[ui]\nlanguage = [\"es\"]\n").ui.language, UiLanguage::Auto);
+        assert_eq!(load("[ui]\ntoasts = false\n").ui.language, UiLanguage::Auto);
+    }
+
+    #[test]
     fn default_ui_settings_are_not_written_and_custom_ones_round_trip() {
         assert!(UiSettings::default().raw_form().is_none());
         let path = std::env::temp_dir().join(format!("ms_ui_rt_{}.toml", std::process::id()));
         let config = Config {
-            ui: UiSettings { accent: Some(Rgb { r: 1, g: 2, b: 3 }), show_toolbar_icons: false, toasts: false },
+            ui: UiSettings { accent: Some(Rgb { r: 1, g: 2, b: 3 }), show_toolbar_icons: false, toasts: false, language: UiLanguage::Es },
             ..Config::default()
         };
         config.save(&path).unwrap();

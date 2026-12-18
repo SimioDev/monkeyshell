@@ -1,0 +1,5 @@
+# Keys: lowercase, dots, digits, underscores. Values may contain {name} markers and \n.
+i18n.test.hello = Hello
+i18n.test.greet = Hello, {name}
+i18n.test.files.one = {n} file
+i18n.test.files.other = {n} files

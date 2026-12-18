@@ -10,7 +10,7 @@ mod agents;
 mod appearance;
 mod terminal;
 mod ui;
-pub use ui::UiSettings;
+pub use ui::{UiLanguage, UiSettings};
 use ui::RawUi;
 pub use appearance::{
     Appearance, CursorSettings, CursorShapeSetting, DEFAULT_BLINK_INTERVAL_MS, MAX_BLINK_INTERVAL_MS,
