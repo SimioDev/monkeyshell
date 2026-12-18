@@ -117,11 +117,15 @@ pub fn is_small(window: Rect) -> bool {
 }
 
 pub fn frame(tokens: &UiTokens, elevation: Elevation) -> Frame {
+    frame_with_margin(tokens, elevation, Margin::same(elevation.margin()))
+}
+
+pub fn frame_with_margin(tokens: &UiTokens, elevation: Elevation, margin: Margin) -> Frame {
     Frame::new()
         .fill(color(tokens.s2))
         .stroke(Stroke::new(1.0, color(tokens.line2)))
         .corner_radius(CornerRadius::same(elevation.radius()))
-        .inner_margin(Margin::same(elevation.margin()))
+        .inner_margin(margin)
         .shadow(Shadow {
             offset: elevation.shadow_offset(),
             blur: elevation.shadow_blur(),
@@ -356,6 +360,16 @@ pub fn show<R>(
     kind: Kind,
     add_contents: impl FnOnce(&mut egui::Ui) -> R,
 ) -> OverlayOutput<R> {
+    show_with_margin(ctx, id, kind, None, add_contents)
+}
+
+pub fn show_with_margin<R>(
+    ctx: &egui::Context,
+    id: egui::Id,
+    kind: Kind,
+    margin: Option<Margin>,
+    add_contents: impl FnOnce(&mut egui::Ui) -> R,
+) -> OverlayOutput<R> {
     let tokens = theme::tokens(ctx);
     let window = ctx.content_rect();
     let elevation = kind.elevation();
@@ -381,15 +395,17 @@ pub fn show<R>(
         }
     }
 
-    let margin = f32::from(elevation.margin());
-    let inner_width = (rect.width() - 2.0 * margin - 2.0).max(1.0);
-    let inner_max_height = (rect.height().max(window.height()) - 2.0 * margin).max(1.0);
+    let margin = margin.unwrap_or(Margin::same(elevation.margin()));
+    let margin_x = f32::from(margin.left) + f32::from(margin.right);
+    let margin_y = f32::from(margin.top) + f32::from(margin.bottom);
+    let inner_width = (rect.width() - margin_x - 2.0).max(1.0);
+    let inner_max_height = (rect.height().max(window.height()) - margin_y).max(1.0);
     let InnerResponse { inner, response } = Area::new(id)
         .order(Order::Foreground)
         .fixed_pos(rect.min)
         .constrain_to(window)
         .show(ctx, |ui| {
-            frame(&tokens, elevation)
+            frame_with_margin(&tokens, elevation, margin)
                 .show(ui, |ui| {
                     ui.set_width(inner_width);
                     ui.set_max_height(inner_max_height);
