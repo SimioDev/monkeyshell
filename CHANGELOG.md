@@ -2,7 +2,7 @@
 
 All notable changes to MonkeyShell are listed here. The project follows semantic versioning while it is below 1.0: minor versions may change behavior.
 
-## Unreleased
+## 0.5.1 - 2026-12-18
 
 - Fixed: moving between panes with Alt+arrows (and Alt+Shift+arrows to swap) now goes to the pane that is really adjacent on that side, instead of the one whose center was closest. With one pane on top and two below, Alt+Left from the bottom right pane now reaches the bottom left pane in one press.
 
