@@ -152,3 +152,67 @@ fn invalid_utf8_inside_the_osc_7501_payload_does_not_panic() {
     vt.feed(&bytes);
     assert_eq!(vt.agent_status(), monkeyshell_vt::AgentStatus::Idle);
 }
+
+const PROBE_REPLY: &[u8] =
+    b"\x1b]7501;?:states=idle,working,done,blocked,error:kinds=permission,question,auth\x1b\\";
+
+#[test]
+fn the_probe_reply_matches_the_program_status_protocol_format() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]7501;?\x1b\\");
+    assert_eq!(vt.take_pending_writes(), PROBE_REPLY.to_vec());
+}
+
+#[test]
+fn the_probe_terminated_with_bel_is_answered() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]7501;?\x07");
+    assert_eq!(vt.take_pending_writes(), PROBE_REPLY.to_vec());
+}
+
+#[test]
+fn the_probe_reply_comes_before_the_device_attributes_reply_in_one_chunk() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]7501;?\x1b\\\x1b[c");
+    let writes = vt.take_pending_writes();
+    assert!(writes.starts_with(PROBE_REPLY), "{writes:?}");
+    assert!(writes.len() > PROBE_REPLY.len());
+}
+
+#[test]
+fn a_device_attributes_query_before_the_probe_keeps_its_own_order() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b[c\x1b]7501;?\x1b\\");
+    let writes = vt.take_pending_writes();
+    assert!(writes.ends_with(PROBE_REPLY), "{writes:?}");
+    assert!(!writes.starts_with(PROBE_REPLY));
+}
+
+#[test]
+fn the_probe_split_across_feeds_is_answered_once() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]75");
+    vt.feed(b"01;");
+    assert!(vt.take_pending_writes().is_empty());
+    vt.feed(b"?\x1b");
+    assert!(vt.take_pending_writes().is_empty());
+    vt.feed(b"\\");
+    assert_eq!(vt.take_pending_writes(), PROBE_REPLY.to_vec());
+}
+
+#[test]
+fn a_probe_with_trailing_garbage_is_not_answered_and_does_not_panic() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]7501;?garbage\x07");
+    vt.feed(b"\x1b]7501;??\x07");
+    vt.feed(b"\x1b]7501;\xff?\x07");
+    assert!(vt.take_pending_writes().is_empty());
+    assert_eq!(vt.agent_status(), monkeyshell_vt::AgentStatus::Idle);
+}
+
+#[test]
+fn the_probe_does_not_change_the_agent_status() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]7501;state=working\x07\x1b]7501;?\x07");
+    assert_eq!(vt.agent_status(), monkeyshell_vt::AgentStatus::Working);
+}

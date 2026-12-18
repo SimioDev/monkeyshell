@@ -246,6 +246,9 @@ struct TermEventSink {
 }
 
 const AGENT_STATUS_OSC_CODE: &[u8] = b"7501";
+const AGENT_STATUS_PROBE_PAYLOAD: &[u8] = b"?";
+const AGENT_STATUS_PROBE_REPLY: &[u8] =
+    b"\x1b]7501;?:states=idle,working,done,blocked,error:kinds=permission,question,auth\x1b\\";
 const AGENT_STATUS_SCAN_CODE_CAP: usize = 16;
 const AGENT_STATUS_SCAN_PAYLOAD_CAP: usize = 8192;
 
@@ -258,6 +261,12 @@ enum AgentStatusScanState {
     OscPayloadEscape,
     OscPayloadOther,
     OscPayloadOtherEscape,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum AgentScanEvent {
+    Probe,
+    Report(Vec<u8>),
 }
 
 #[derive(Clone)]
@@ -278,13 +287,15 @@ impl Default for AgentStatusScanner {
 }
 
 impl AgentStatusScanner {
-    fn feed(&mut self, bytes: &[u8], status: &mut AgentStatus) {
-        for &byte in bytes {
-            self.feed_byte(byte, status);
+    fn finish_payload(&self) -> Option<AgentScanEvent> {
+        if self.payload_buf == AGENT_STATUS_PROBE_PAYLOAD {
+            Some(AgentScanEvent::Probe)
+        } else {
+            Some(AgentScanEvent::Report(self.payload_buf.clone()))
         }
     }
 
-    fn feed_byte(&mut self, byte: u8, status: &mut AgentStatus) {
+    fn feed_byte(&mut self, byte: u8) -> Option<AgentScanEvent> {
         match self.state {
             AgentStatusScanState::Ground => {
                 if byte == 0x1b {
@@ -324,8 +335,8 @@ impl AgentStatusScanner {
             },
             AgentStatusScanState::OscPayload => match byte {
                 0x07 => {
-                    Self::apply_payload(&self.payload_buf, status);
                     self.state = AgentStatusScanState::Ground;
+                    return self.finish_payload();
                 }
                 0x18 | 0x1a => {
                     self.state = AgentStatusScanState::Ground;
@@ -342,18 +353,18 @@ impl AgentStatusScanner {
                 }
             },
             AgentStatusScanState::OscPayloadEscape => {
-                if byte == b'\\' {
-                    Self::apply_payload(&self.payload_buf, status);
-                } else if byte == b']' {
+                let event = if byte == b'\\' { self.finish_payload() } else { None };
+                if byte == b']' {
                     self.code_buf.clear();
                     self.state = AgentStatusScanState::OscCode;
-                    return;
+                    return None;
                 }
                 self.state = if byte == 0x1b {
                     AgentStatusScanState::Escape
                 } else {
                     AgentStatusScanState::Ground
                 };
+                return event;
             }
             AgentStatusScanState::OscPayloadOther => match byte {
                 0x07 | 0x18 | 0x1a => {
@@ -377,36 +388,37 @@ impl AgentStatusScanner {
                 };
             }
         }
+        None
     }
+}
 
-    fn apply_payload(payload: &[u8], status: &mut AgentStatus) {
-        let Ok(text) = str::from_utf8(payload) else {
-            return;
+fn apply_agent_report_payload(payload: &[u8], status: &mut AgentStatus) {
+    let Ok(text) = str::from_utf8(payload) else {
+        return;
+    };
+    let mut state_value: Option<&str> = None;
+    let mut has_id = false;
+    for field in text.split(':') {
+        let Some((key, value)) = field.split_once('=') else {
+            continue;
         };
-        let mut state_value: Option<&str> = None;
-        let mut has_id = false;
-        for field in text.split(':') {
-            let Some((key, value)) = field.split_once('=') else {
-                continue;
-            };
-            match key {
-                "state" => state_value = Some(value),
-                "id" => has_id = true,
-                _ => {}
-            }
-        }
-        if has_id {
-            return;
-        }
-        match state_value {
-            Some("idle") => *status = AgentStatus::Idle,
-            Some("working") => *status = AgentStatus::Working,
-            Some("done") => *status = AgentStatus::Done,
-            Some("blocked") => *status = AgentStatus::Blocked,
-            Some("error") => *status = AgentStatus::Error,
-            Some("clear") => *status = AgentStatus::Idle,
+        match key {
+            "state" => state_value = Some(value),
+            "id" => has_id = true,
             _ => {}
         }
+    }
+    if has_id {
+        return;
+    }
+    match state_value {
+        Some("idle") => *status = AgentStatus::Idle,
+        Some("working") => *status = AgentStatus::Working,
+        Some("done") => *status = AgentStatus::Done,
+        Some("blocked") => *status = AgentStatus::Blocked,
+        Some("error") => *status = AgentStatus::Error,
+        Some("clear") => *status = AgentStatus::Idle,
+        _ => {}
     }
 }
 
@@ -1205,9 +1217,14 @@ impl Vt {
         for (idx, &byte) in bytes.iter().enumerate() {
             let block_mark = self.block_mark_scanner.feed_byte(byte);
             let kitty_event = self.kitty_scanner.feed_byte(byte);
-            if block_mark.is_some() || kitty_event.is_some() {
+            let agent_event = self.agent_status_scanner.feed_byte(byte);
+            if block_mark.is_some() || kitty_event.is_some() || agent_event.is_some() {
                 self.parser.advance(&mut self.term, &bytes[cursor..=idx]);
                 cursor = idx + 1;
+                self.drain_engine_writes();
+                if let Some(event) = agent_event {
+                    self.apply_agent_event(event);
+                }
                 if let Some(mark) = block_mark {
                     self.apply_block_mark(mark);
                 }
@@ -1225,14 +1242,22 @@ impl Vt {
             self.sync_update_active = active;
             self.sync_update_started_at = if active { Some(Instant::now()) } else { None };
         }
-        {
-            let mut engine_writes = self.events.pty_write.borrow_mut();
-            if !engine_writes.is_empty() {
-                self.pending_writes.append(&mut engine_writes);
-            }
-        }
-        self.agent_status_scanner.feed(bytes, &mut self.agent_status);
+        self.drain_engine_writes();
         self.cwd_scanner.feed(bytes, &mut self.cwd);
+    }
+
+    fn drain_engine_writes(&mut self) {
+        let mut engine_writes = self.events.pty_write.borrow_mut();
+        if !engine_writes.is_empty() {
+            self.pending_writes.append(&mut engine_writes);
+        }
+    }
+
+    fn apply_agent_event(&mut self, event: AgentScanEvent) {
+        match event {
+            AgentScanEvent::Probe => self.pending_writes.extend_from_slice(AGENT_STATUS_PROBE_REPLY),
+            AgentScanEvent::Report(payload) => apply_agent_report_payload(&payload, &mut self.agent_status),
+        }
     }
 
     fn apply_kitty_event(&mut self, event: KittyScanEvent) {
