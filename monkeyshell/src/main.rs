@@ -57,7 +57,7 @@ use monkeyshell_vt::{
 };
 
 use context_menu::{
-    ContextMenu, MenuAction, PluginEntry, attach_link_to_menu, attach_plugin_actions, build_tab_context_menu, context_menu_hit_test, context_menu_separator_index,
+    ContextMenu, MenuAction, PluginEntry, attach_link_to_menu, attach_plugin_actions, build_tab_context_menu, context_menu_hit_test, context_menu_separators,
     open_or_reposition_context_menu, resolve_context_menu_action,
 };
 use control_socket::{ControlRequest, ControlSocketServer};
@@ -66,7 +66,7 @@ use layout::{PaneId, PixelRect, compute_rects, inset_rect};
 use palette::PaletteEntry;
 use session::{Pane, Tab};
 use tab_bar::{
-    build_tab_bar_with_status, close_button_width, tab_bar_close_button_hit_test, tab_bar_height,
+    build_tab_bar_with_status, tab_bar_close_button_hit_test, tab_bar_height,
     tab_bar_new_tab_button_hit_test, tab_bar_tab_hit_test,
 };
 
@@ -1778,7 +1778,8 @@ mod app_wiring_tests {
     fn handle_tab_bar_click_on_the_new_tab_button_opens_a_tab() {
         let mut app = test_app();
 
-        app.handle_tab_bar_click_with_width(1.0, 1.0, WINDOW_W);
+        let plus_x = app.tab_bar_for(WINDOW_W).tabs_end() as f64 + 1.0;
+        app.handle_tab_bar_click_with_width(plus_x, 1.0, WINDOW_W);
 
         assert_eq!(app.tabs.len(), 2);
         assert_eq!(app.active_tab, 1);
@@ -1790,8 +1791,8 @@ mod app_wiring_tests {
         app.new_tab();
         assert_eq!(app.active_tab, 1);
 
-        let bar = build_tab_bar(&app.tabs, &app.panes, WINDOW_W, app.cell_size.0, app.cell_size.1);
-        let first_tab_x = (bar.new_tab_button_width + 1.0) as f64;
+        let bar = app.tab_bar_for(WINDOW_W);
+        let first_tab_x = (bar.lead + 1.0) as f64;
         app.handle_tab_bar_click_with_width(first_tab_x, 1.0, WINDOW_W);
 
         assert_eq!(app.active_tab, 0);
@@ -1802,8 +1803,8 @@ mod app_wiring_tests {
         let mut app = test_app();
         app.new_tab();
 
-        let bar = build_tab_bar(&app.tabs, &app.panes, WINDOW_W, app.cell_size.0, app.cell_size.1);
-        let first_tab_x = (bar.new_tab_button_width + 1.0) as f64;
+        let bar = app.tab_bar_for(WINDOW_W);
+        let first_tab_x = (bar.lead + 1.0) as f64;
         app.handle_tab_bar_click_with_width(first_tab_x, 1.0, WINDOW_W);
 
         assert_eq!(app.dragging_tab, Some(0));
@@ -1817,8 +1818,8 @@ mod app_wiring_tests {
         let names: Vec<String> = app.tabs.iter().map(|tab| tab.name.clone()).collect();
         assert_eq!(names, vec!["1", "2", "3"]);
 
-        let bar = build_tab_bar(&app.tabs, &app.panes, WINDOW_W, app.cell_size.0, app.cell_size.1);
-        let third_tab_x = (bar.new_tab_button_width + bar.widths[0] + bar.widths[1] + 1.0) as f64;
+        let bar = app.tab_bar_for(WINDOW_W);
+        let third_tab_x = (bar.lead + bar.widths[0] + bar.widths[1] + 1.0) as f64;
         app.handle_tab_drag_with_width(0, third_tab_x, 1.0, WINDOW_W);
 
         let names: Vec<String> = app.tabs.iter().map(|tab| tab.name.clone()).collect();
@@ -1832,8 +1833,8 @@ mod app_wiring_tests {
         app.new_tab();
         assert_eq!(app.active_tab, 2);
 
-        let bar = build_tab_bar(&app.tabs, &app.panes, WINDOW_W, app.cell_size.0, app.cell_size.1);
-        let first_tab_x = (bar.new_tab_button_width + 1.0) as f64;
+        let bar = app.tab_bar_for(WINDOW_W);
+        let first_tab_x = (bar.lead + 1.0) as f64;
         app.handle_tab_drag_with_width(2, first_tab_x, 1.0, WINDOW_W);
 
         assert_eq!(app.active_tab, 0);
@@ -1958,8 +1959,8 @@ mod app_wiring_tests {
         app.new_tab();
         assert_eq!(app.tabs.len(), 2);
 
-        let bar = build_tab_bar(&app.tabs, &app.panes, WINDOW_W, app.cell_size.0, app.cell_size.1);
-        let first_tab_right = bar.new_tab_button_width as f64 + bar.widths[0] as f64;
+        let bar = app.tab_bar_for(WINDOW_W);
+        let first_tab_right = bar.lead as f64 + bar.widths[0] as f64;
         let close_x = first_tab_right - 1.0;
         app.handle_tab_bar_click_with_width(close_x, 1.0, WINDOW_W);
 
@@ -3427,7 +3428,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         app.tabs[0].name = "first".to_string();
         app.tabs[1].name = "second".to_string();
         let bar = build_tab_bar(&app.tabs, &app.panes, 800.0, app.chrome_cell_size.0, app.chrome_cell_size.1);
-        let first_tab_x = (bar.new_tab_button_width + 1.0) as f64;
+        let first_tab_x = (bar.lead + 1.0) as f64;
 
         app.close_tab_at_with_width(first_tab_x, 1.0, 800.0);
         if app.pending_close.is_some() {
@@ -3472,7 +3473,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         let mut app = test_support::test_app("tab-menu");
         app.new_tab();
         let bar = build_tab_bar(&app.tabs, &app.panes, 800.0, app.chrome_cell_size.0, app.chrome_cell_size.1);
-        let first_tab_x = (bar.new_tab_button_width + 1.0) as f64;
+        let first_tab_x = (bar.lead + 1.0) as f64;
 
         let opened = app.open_tab_context_menu_at_with_size(first_tab_x, 1.0, 800.0, 600.0);
 
@@ -3500,7 +3501,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         app.active_tab = 1;
 
         let bar = build_tab_bar(&app.tabs, &app.panes, 800.0, app.chrome_cell_size.0, app.chrome_cell_size.1);
-        let first_tab_x = (bar.new_tab_button_width + 1.0) as f64;
+        let first_tab_x = (bar.lead + 1.0) as f64;
 
         app.handle_tab_bar_click_with_width(first_tab_x, 1.0, 800.0);
         assert_eq!(app.active_tab, 0, "first click should switch focus to tab 0");

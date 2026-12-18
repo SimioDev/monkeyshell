@@ -1,4 +1,6 @@
-const MENU_ITEM_HEIGHT_SCALE: f32 = 1.6;
+use monkeyshell_config::KeyAction;
+use monkeyshell_renderer::{menu_padding, menu_row_height, place_popup, tab_bar_height, ui_scale};
+use monkeyshell_ui::icons::Icon;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum MenuAction {
@@ -37,7 +39,7 @@ impl MenuAction {
             MenuAction::NewAgentWorktree => "New Agent Worktree…",
             MenuAction::AskClaude => "Ask Claude",
             MenuAction::Preferences => "Preferences",
-            MenuAction::ToggleBroadcastGroupMember => "Toggle Broadcast Group Membership",
+            MenuAction::ToggleBroadcastGroupMember => "Broadcast Group Member",
             MenuAction::RenameTab => "Rename Tab",
             MenuAction::DuplicateTab => "Duplicate Tab",
             MenuAction::CloseTab => "Close Tab",
@@ -48,16 +50,85 @@ impl MenuAction {
         }
     }
 
-    fn is_edit_group(self) -> bool {
-        matches!(
-            self,
-            MenuAction::Copy | MenuAction::Paste | MenuAction::SelectAll | MenuAction::ClearScrollback
-        )
+    pub(crate) fn icon(self) -> Option<Icon> {
+        Some(match self {
+            MenuAction::Copy | MenuAction::CopyLink | MenuAction::DuplicateTab => Icon::Copy,
+            MenuAction::Paste => Icon::Paste,
+            MenuAction::SelectAll => Icon::Select,
+            MenuAction::ClearScrollback => Icon::Trash,
+            MenuAction::SplitHorizontal => Icon::SplitHorizontal,
+            MenuAction::SplitVertical => Icon::SplitVertical,
+            MenuAction::ClosePane | MenuAction::CloseTab | MenuAction::CloseOtherTabs => Icon::X,
+            MenuAction::NewTab => Icon::Plus,
+            MenuAction::NewAgentWorktree => Icon::Worktree,
+            MenuAction::AskClaude => Icon::Sparkle,
+            MenuAction::Preferences => Icon::Sliders,
+            MenuAction::ToggleBroadcastGroupMember => Icon::Broadcast,
+            MenuAction::RenameTab => Icon::Rename,
+            MenuAction::OpenLink => Icon::ArrowUp,
+            MenuAction::PluginAction(_) => Icon::Plug,
+        })
+    }
+
+    pub(crate) fn key_action(self) -> Option<KeyAction> {
+        match self {
+            MenuAction::Copy => Some(KeyAction::CopySelection),
+            MenuAction::Paste => Some(KeyAction::PasteClipboard),
+            MenuAction::SelectAll => Some(KeyAction::SelectAll),
+            MenuAction::ClearScrollback => Some(KeyAction::ClearScrollback),
+            MenuAction::SplitHorizontal => Some(KeyAction::SplitHorizontal),
+            MenuAction::SplitVertical => Some(KeyAction::SplitVertical),
+            MenuAction::ClosePane => Some(KeyAction::ClosePane),
+            MenuAction::NewTab => Some(KeyAction::NewTab),
+            MenuAction::AskClaude => Some(KeyAction::AskClaude),
+            MenuAction::Preferences => Some(KeyAction::OpenPreferences),
+            MenuAction::ToggleBroadcastGroupMember => Some(KeyAction::ToggleBroadcastGroupMember),
+            MenuAction::RenameTab => Some(KeyAction::RenameTab),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn is_danger(self) -> bool {
+        matches!(self, MenuAction::ClosePane | MenuAction::CloseTab | MenuAction::CloseOtherTabs)
+    }
+
+    fn group(self) -> u8 {
+        match self {
+            MenuAction::OpenLink | MenuAction::CopyLink => 0,
+            MenuAction::Copy | MenuAction::Paste | MenuAction::SelectAll | MenuAction::ClearScrollback => 1,
+            MenuAction::ToggleBroadcastGroupMember
+            | MenuAction::SplitHorizontal
+            | MenuAction::SplitVertical
+            | MenuAction::ClosePane => 2,
+            MenuAction::NewTab
+            | MenuAction::NewAgentWorktree
+            | MenuAction::AskClaude
+            | MenuAction::PluginAction(_)
+            | MenuAction::RenameTab
+            | MenuAction::DuplicateTab => 3,
+            MenuAction::Preferences => 4,
+            MenuAction::CloseTab | MenuAction::CloseOtherTabs => 5,
+        }
     }
 }
 
+pub(crate) fn display_shortcut(raw: &str) -> Option<String> {
+    let parts: Vec<String> = raw
+        .split('+')
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            let mut chars = part.chars();
+            match chars.next() {
+                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+                None => String::new(),
+            }
+        })
+        .collect();
+    (!parts.is_empty()).then(|| parts.join("+"))
+}
+
 pub(crate) fn context_menu_actions(has_selection: bool, claude_enabled: bool) -> Vec<MenuAction> {
-    let mut actions = Vec::with_capacity(10);
+    let mut actions = Vec::with_capacity(12);
     if has_selection {
         actions.push(MenuAction::Copy);
     }
@@ -87,19 +158,29 @@ pub(crate) fn tab_context_menu_actions() -> Vec<MenuAction> {
     ]
 }
 
-pub(crate) fn context_menu_separator_index(actions: &[MenuAction]) -> Option<usize> {
-    let last_edit = actions.iter().rposition(|action| action.is_edit_group())?;
-    let candidate = last_edit + 1;
-    (candidate < actions.len()).then_some(candidate)
+pub(crate) fn context_menu_separators(actions: &[MenuAction]) -> Vec<usize> {
+    let mut out = Vec::new();
+    for index in 1..actions.len() {
+        if actions[index].group() != actions[index - 1].group() {
+            out.push(index);
+        }
+    }
+    out
 }
 
-pub(crate) fn context_menu_width(cell_width: f32, actions: &[MenuAction]) -> f32 {
-    let max_chars = actions
-        .iter()
-        .map(|action| action.label().chars().count())
-        .max()
-        .unwrap_or(0);
-    max_chars as f32 * cell_width + cell_width
+const SHORTCUT_COLUMNS: usize = 12;
+
+fn menu_width(cell_width: f32, cell_height: f32, widest_label: usize, shortcut_columns: usize) -> f32 {
+    let s = ui_scale(cell_height);
+    let shortcut = if shortcut_columns > 0 { shortcut_columns as f32 * cell_width + 24.0 * s } else { 0.0 };
+    (10.0 * s + 16.0 * s + 10.0 * s + widest_label as f32 * cell_width + shortcut + 10.0 * s).max(232.0 * s)
+}
+
+#[cfg(test)]
+pub(crate) fn context_menu_width(cell_width: f32, cell_height: f32, actions: &[MenuAction]) -> f32 {
+    let widest = actions.iter().map(|action| action.label().chars().count()).max().unwrap_or(0);
+    let columns = if actions.iter().any(|action| action.key_action().is_some()) { SHORTCUT_COLUMNS } else { 0 };
+    menu_width(cell_width, cell_height, widest, columns)
 }
 
 pub(crate) struct ContextMenu {
@@ -112,6 +193,8 @@ pub(crate) struct ContextMenu {
     pub(crate) target_tab: Option<usize>,
     pub(crate) link: Option<String>,
     pub(crate) plugin_entries: Vec<PluginEntry>,
+    pub(crate) anchor: (f32, f32),
+    pub(crate) anchored: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -125,10 +208,7 @@ pub(crate) struct PluginEntry {
 
 impl PluginEntry {
     pub(crate) fn new(label: String, shortcut: Option<String>, plugin_id: String, action_id: String) -> PluginEntry {
-        let menu_label = match &shortcut {
-            Some(shortcut) => format!("{label}  ({shortcut})"),
-            None => label.clone(),
-        };
+        let menu_label = label.clone();
         PluginEntry {
             label,
             shortcut,
@@ -146,27 +226,59 @@ impl ContextMenu {
             other => other.label(),
         }
     }
+
+    pub(crate) fn shortcut_of(&self, action: MenuAction) -> Option<&str> {
+        match action {
+            MenuAction::PluginAction(index) => self.plugin_entries.get(index).and_then(|entry| entry.shortcut.as_deref()),
+            _ => None,
+        }
+    }
+
+    fn relayout(&mut self, cell_width: f32, cell_height: f32, window_width: f32, window_height: f32) {
+        let widest = self.actions.iter().map(|action| self.label_of(*action).chars().count()).max().unwrap_or(0);
+        let mut columns = if self.actions.iter().any(|action| action.key_action().is_some()) { SHORTCUT_COLUMNS } else { 0 };
+        for action in &self.actions {
+            if let Some(shortcut) = self.shortcut_of(*action).and_then(display_shortcut) {
+                columns = columns.max(shortcut.chars().count());
+            }
+        }
+        let pad = menu_padding(cell_height);
+        let max_width = (window_width - 16.0 - pad * 2.0).max(0.0);
+        self.item_width = menu_width(cell_width, cell_height, widest, columns).min(max_width.max(1.0));
+        self.item_height = menu_row_height(cell_height);
+        let total_height = self.item_height * self.actions.len() as f32;
+        let frame_w = self.item_width + pad * 2.0;
+        let frame_h = total_height + pad * 2.0;
+        let top_inset = if self.anchored { 0.0 } else { tab_bar_height(cell_height) + 4.0 };
+        let (fx, fy) = place_popup(
+            self.anchor.0,
+            self.anchor.1,
+            frame_w,
+            frame_h,
+            window_width,
+            window_height,
+            top_inset,
+            !self.anchored,
+        );
+        self.x = fx + pad;
+        self.y = fy + pad;
+    }
 }
 
-pub(crate) fn position_menu_within_bounds(
-    click_x: f32,
-    click_y: f32,
-    menu_width: f32,
-    menu_height: f32,
-    window_width: f32,
-    window_height: f32,
-) -> (f32, f32) {
-    let x = if click_x + menu_width <= window_width {
-        click_x
-    } else {
-        (click_x - menu_width).max(0.0)
-    };
-    let y = if click_y + menu_height <= window_height {
-        click_y
-    } else {
-        (click_y - menu_height).max(0.0)
-    };
-    (x, y)
+fn new_menu(actions: Vec<MenuAction>, anchor: (f32, f32), anchored: bool) -> ContextMenu {
+    ContextMenu {
+        x: anchor.0,
+        y: anchor.1,
+        item_width: 0.0,
+        item_height: 0.0,
+        actions,
+        hovered: None,
+        target_tab: None,
+        link: None,
+        plugin_entries: Vec::new(),
+        anchor,
+        anchored,
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -180,23 +292,9 @@ pub(crate) fn build_context_menu(
     window_width: f32,
     window_height: f32,
 ) -> ContextMenu {
-    let actions = context_menu_actions(has_selection, claude_enabled);
-    let item_width = context_menu_width(cell_width, &actions);
-    let item_height = cell_height * MENU_ITEM_HEIGHT_SCALE;
-    let total_height = item_height * actions.len() as f32;
-    let (menu_x, menu_y) =
-        position_menu_within_bounds(x as f32, y as f32, item_width, total_height, window_width, window_height);
-    ContextMenu {
-        x: menu_x,
-        y: menu_y,
-        item_width,
-        item_height,
-        actions,
-        hovered: None,
-        target_tab: None,
-        link: None,
-        plugin_entries: Vec::new(),
-    }
+    let mut menu = new_menu(context_menu_actions(has_selection, claude_enabled), (x as f32, y as f32), false);
+    menu.relayout(cell_width, cell_height, window_width, window_height);
+    menu
 }
 
 pub(crate) fn build_tab_context_menu(
@@ -208,23 +306,10 @@ pub(crate) fn build_tab_context_menu(
     window_width: f32,
     window_height: f32,
 ) -> ContextMenu {
-    let actions = tab_context_menu_actions();
-    let item_width = context_menu_width(cell_width, &actions);
-    let item_height = cell_height * MENU_ITEM_HEIGHT_SCALE;
-    let total_height = item_height * actions.len() as f32;
-    let (menu_x, menu_y) =
-        position_menu_within_bounds(x as f32, y as f32, item_width, total_height, window_width, window_height);
-    ContextMenu {
-        x: menu_x,
-        y: menu_y,
-        item_width,
-        item_height,
-        actions,
-        hovered: None,
-        target_tab: Some(tab_index),
-        link: None,
-        plugin_entries: Vec::new(),
-    }
+    let mut menu = new_menu(tab_context_menu_actions(), (x as f32, y as f32), true);
+    menu.target_tab = Some(tab_index);
+    menu.relayout(cell_width, cell_height, window_width, window_height);
+    menu
 }
 
 pub(crate) fn context_menu_hit_test(
@@ -272,19 +357,8 @@ pub(crate) fn attach_link_to_menu(
     menu.actions.insert(0, MenuAction::CopyLink);
     menu.actions.insert(0, MenuAction::OpenLink);
     menu.link = Some(link);
-    menu.item_width = context_menu_width(cell_width, &menu.actions);
-    menu.item_height = cell_height * MENU_ITEM_HEIGHT_SCALE;
-    let total_height = menu.item_height * menu.actions.len() as f32;
-    let (x, y) = position_menu_within_bounds(
-        click_x as f32,
-        click_y as f32,
-        menu.item_width,
-        total_height,
-        window_width,
-        window_height,
-    );
-    menu.x = x;
-    menu.y = y;
+    menu.anchor = (click_x as f32, click_y as f32);
+    menu.relayout(cell_width, cell_height, window_width, window_height);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -310,25 +384,8 @@ pub(crate) fn attach_plugin_actions(
         menu.actions.insert(insert_at + index, MenuAction::PluginAction(index));
     }
     menu.plugin_entries = entries;
-    let widest = menu
-        .actions
-        .iter()
-        .map(|action| menu.label_of(*action).chars().count())
-        .max()
-        .unwrap_or(0);
-    menu.item_width = widest as f32 * cell_width + cell_width;
-    menu.item_height = cell_height * MENU_ITEM_HEIGHT_SCALE;
-    let total_height = menu.item_height * menu.actions.len() as f32;
-    let (x, y) = position_menu_within_bounds(
-        click_x as f32,
-        click_y as f32,
-        menu.item_width,
-        total_height,
-        window_width,
-        window_height,
-    );
-    menu.x = x;
-    menu.y = y;
+    menu.anchor = (click_x as f32, click_y as f32);
+    menu.relayout(cell_width, cell_height, window_width, window_height);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -390,12 +447,14 @@ mod context_menu_tests {
     }
 
     #[test]
-    fn a_plugin_entry_with_a_shortcut_shows_it_in_the_menu_label() {
+    fn a_plugin_entry_with_a_shortcut_shows_it_as_a_key_hint_not_in_the_label() {
         let mut menu = build_context_menu(10.0, 10.0, false, true, 8.0, 16.0, 800.0, 600.0);
         let with_shortcut = PluginEntry::new("Shout".into(), Some("ctrl+shift+m".into()), "demo".into(), "go".into());
         attach_plugin_actions(&mut menu, vec![with_shortcut, entry("Plain")], 10.0, 10.0, 8.0, 16.0, 800.0, 600.0);
-        assert_eq!(menu.label_of(MenuAction::PluginAction(0)), "Shout  (ctrl+shift+m)");
+        assert_eq!(menu.label_of(MenuAction::PluginAction(0)), "Shout");
+        assert_eq!(menu.shortcut_of(MenuAction::PluginAction(0)), Some("ctrl+shift+m"));
         assert_eq!(menu.label_of(MenuAction::PluginAction(1)), "Plain");
+        assert_eq!(menu.shortcut_of(MenuAction::PluginAction(1)), None);
     }
 
     #[test]
@@ -464,6 +523,7 @@ mod context_menu_tests {
     fn build_context_menu_for_a_pane_has_no_target_tab() {
         let menu = build_context_menu(10.0, 5.0, false, true, 8.0, 16.0, 800.0, 600.0);
         assert_eq!(menu.target_tab, None);
+        assert!(!menu.anchored);
     }
 
     #[test]
@@ -524,20 +584,24 @@ mod context_menu_tests {
         open_or_reposition_context_menu(&mut slot, 80.0, 90.0, false, true, 10.0, 20.0, 1000.0, 1000.0);
 
         let menu = slot.expect("menu should be open");
-        assert_eq!((menu.x, menu.y), (80.0, 90.0));
+        assert_eq!((menu.x, menu.y), (85.0, 95.0));
     }
 
     #[test]
-    fn context_menu_width_scales_with_the_longest_label() {
-        let actions = vec![MenuAction::Paste, MenuAction::ClearScrollback];
-        let width = context_menu_width(10.0, &actions);
-        let expected_chars = MenuAction::ClearScrollback.label().chars().count() as f32;
-        assert_eq!(width, expected_chars * 10.0 + 10.0);
+    fn context_menu_width_has_a_floor_and_grows_with_the_longest_label() {
+        let short = context_menu_width(4.0, 16.0, &[MenuAction::Paste]);
+        assert_eq!(short, 232.0);
+        let wide = context_menu_width(10.0, 16.0, &[MenuAction::ToggleBroadcastGroupMember, MenuAction::Paste]);
+        assert!(wide > short);
+        let expected = 10.0 + 16.0 + 10.0 + 22.0 * 10.0 + 12.0 * 10.0 + 24.0 + 10.0;
+        assert_eq!(wide, expected);
+        assert_eq!(context_menu_width(10.0, 32.0, &[MenuAction::Paste]), 464.0);
     }
 
     #[test]
     fn context_menu_width_never_panics_with_no_actions() {
-        assert_eq!(context_menu_width(10.0, &[]), 10.0);
+        assert_eq!(context_menu_width(10.0, 16.0, &[]), 232.0);
+        assert_eq!(context_menu_width(0.0, 0.0, &[]), 232.0);
     }
 
     #[test]
@@ -590,73 +654,92 @@ mod context_menu_tests {
     }
 
     #[test]
-    fn context_menu_separator_index_sits_right_after_the_edit_group() {
+    fn separators_split_the_clipboard_pane_workspace_and_preferences_groups() {
         let with_selection = context_menu_actions(true, true);
-        assert_eq!(context_menu_separator_index(&with_selection), Some(4));
-
+        assert_eq!(context_menu_separators(&with_selection), vec![4, 8, 11]);
         let without_selection = context_menu_actions(false, true);
-        assert_eq!(context_menu_separator_index(&without_selection), Some(3));
+        assert_eq!(context_menu_separators(&without_selection), vec![3, 7, 10]);
+        assert_eq!(context_menu_separators(&tab_context_menu_actions()), vec![3]);
     }
 
     #[test]
-    fn context_menu_separator_index_is_none_without_an_edit_group_or_a_pane_group() {
-        assert_eq!(context_menu_separator_index(&[]), None);
-        assert_eq!(context_menu_separator_index(&[MenuAction::Copy]), None);
-        assert_eq!(context_menu_separator_index(&[MenuAction::SplitHorizontal]), None);
+    fn separators_are_empty_for_short_or_uniform_menus() {
+        assert!(context_menu_separators(&[]).is_empty());
+        assert!(context_menu_separators(&[MenuAction::Copy]).is_empty());
+        assert!(context_menu_separators(&[MenuAction::Copy, MenuAction::Paste]).is_empty());
+        let linked = [MenuAction::OpenLink, MenuAction::CopyLink, MenuAction::Paste];
+        assert_eq!(context_menu_separators(&linked), vec![2]);
     }
 
     #[test]
-    fn position_menu_within_bounds_anchors_at_the_click_point_when_it_fits() {
-        assert_eq!(
-            position_menu_within_bounds(10.0, 10.0, 100.0, 50.0, 800.0, 600.0),
-            (10.0, 10.0)
-        );
+    fn every_action_has_an_icon_and_the_destructive_ones_are_marked_as_danger() {
+        for action in [
+            MenuAction::Copy, MenuAction::Paste, MenuAction::SelectAll, MenuAction::ClearScrollback,
+            MenuAction::SplitHorizontal, MenuAction::SplitVertical, MenuAction::ClosePane, MenuAction::NewTab,
+            MenuAction::NewAgentWorktree, MenuAction::AskClaude, MenuAction::Preferences,
+            MenuAction::ToggleBroadcastGroupMember, MenuAction::RenameTab, MenuAction::DuplicateTab,
+            MenuAction::CloseTab, MenuAction::CloseOtherTabs, MenuAction::OpenLink, MenuAction::CopyLink,
+            MenuAction::PluginAction(0),
+        ] {
+            assert!(action.icon().is_some(), "{action:?}");
+        }
+        assert!(MenuAction::ClosePane.is_danger() && MenuAction::CloseTab.is_danger() && MenuAction::CloseOtherTabs.is_danger());
+        assert!(!MenuAction::Paste.is_danger() && !MenuAction::NewTab.is_danger());
     }
 
     #[test]
-    fn position_menu_within_bounds_flips_horizontally_near_the_right_edge() {
-        assert_eq!(
-            position_menu_within_bounds(750.0, 10.0, 100.0, 50.0, 800.0, 600.0),
-            (650.0, 10.0)
-        );
+    fn shortcuts_are_shown_with_capitalized_key_names() {
+        assert_eq!(display_shortcut("ctrl+shift+t").as_deref(), Some("Ctrl+Shift+T"));
+        assert_eq!(display_shortcut("ctrl+shift+pagedown").as_deref(), Some("Ctrl+Shift+Pagedown"));
+        assert_eq!(display_shortcut("").as_deref(), None);
+        assert_eq!(display_shortcut("+").as_deref(), None);
     }
 
     #[test]
-    fn position_menu_within_bounds_flips_vertically_near_the_bottom_edge() {
-        assert_eq!(
-            position_menu_within_bounds(10.0, 580.0, 100.0, 50.0, 800.0, 600.0),
-            (10.0, 530.0)
-        );
+    fn a_pointer_menu_never_sits_under_the_tab_bar_and_stays_clear_of_every_edge() {
+        for (x, y) in [(5.0, 5.0), (790.0, 5.0), (5.0, 590.0), (790.0, 590.0), (400.0, 300.0), (0.0, 0.0)] {
+            let menu = build_context_menu(x, y, true, true, 10.0, 16.0, 800.0, 600.0);
+            let pad = 4.0;
+            let total = menu.item_height * menu.actions.len() as f32;
+            assert!(menu.x - pad >= 8.0 - 0.01, "{x},{y}: left {}", menu.x);
+            assert!(menu.x + menu.item_width + pad <= 800.0 - 8.0 + 0.01, "{x},{y}: right");
+            assert!(menu.y - pad >= 36.0 - 0.01, "{x},{y}: under the bar {}", menu.y);
+            assert!(menu.y + total + pad <= 600.0 - 8.0 + 0.01, "{x},{y}: bottom {}", menu.y + total);
+        }
     }
 
     #[test]
-    fn position_menu_within_bounds_flips_both_axes_near_the_bottom_right_corner() {
-        assert_eq!(
-            position_menu_within_bounds(750.0, 580.0, 100.0, 50.0, 800.0, 600.0),
-            (650.0, 530.0)
-        );
+    fn a_tab_menu_opens_below_the_bar_at_the_tab_edge_without_flipping_over_the_bar() {
+        let menu = build_tab_context_menu(120.0, 40.0, 1, 10.0, 16.0, 800.0, 600.0);
+        assert!(menu.anchored);
+        assert_eq!((menu.x - 4.0, menu.y - 4.0), (120.0, 40.0));
+        assert!(menu.y > 36.0);
+        let near_right = build_tab_context_menu(790.0, 40.0, 1, 10.0, 16.0, 800.0, 600.0);
+        assert!(near_right.x + near_right.item_width + 4.0 <= 792.0 + 0.01);
     }
 
     #[test]
-    fn position_menu_within_bounds_stays_at_the_top_left_corner() {
-        assert_eq!(
-            position_menu_within_bounds(0.0, 0.0, 100.0, 50.0, 800.0, 600.0),
-            (0.0, 0.0)
-        );
+    fn a_menu_in_a_small_window_shrinks_to_fit_instead_of_leaving_it() {
+        let menu = build_context_menu(5.0, 100.0, true, true, 10.0, 16.0, 260.0, 600.0);
+        assert!(menu.item_width + 8.0 <= 260.0 - 16.0 + 0.01);
+        assert!(menu.x >= 8.0);
     }
 
     #[test]
-    fn position_menu_within_bounds_clamps_to_zero_when_the_menu_is_wider_than_the_window() {
-        assert_eq!(
-            position_menu_within_bounds(500.0, 500.0, 900.0, 700.0, 800.0, 600.0),
-            (0.0, 0.0)
-        );
+    fn linked_and_plugin_menus_keep_their_geometry_valid() {
+        let mut menu = build_context_menu(790.0, 590.0, true, true, 10.0, 16.0, 800.0, 600.0);
+        attach_link_to_menu(&mut menu, "https://example.com".to_string(), 790.0, 590.0, 10.0, 16.0, 800.0, 600.0);
+        attach_plugin_actions(&mut menu, vec![entry("Explain")], 790.0, 590.0, 10.0, 16.0, 800.0, 600.0);
+        let total = menu.item_height * menu.actions.len() as f32;
+        assert!(menu.y + total + 4.0 <= 592.0 + 0.01);
+        assert!(menu.x + menu.item_width + 4.0 <= 792.0 + 0.01);
+        assert!(menu.y - 4.0 >= 36.0 - 0.01);
     }
 
     #[test]
     fn build_context_menu_flips_into_the_window_near_an_edge() {
         let menu = build_context_menu(750.0, 10.0, false, true, 10.0, 20.0, 800.0, 600.0);
-        assert!(menu.x + menu.item_width <= 800.0);
-        assert!(menu.x >= 0.0);
+        assert!(menu.x + menu.item_width <= 800.0 - 8.0);
+        assert!(menu.x >= 8.0);
     }
 }

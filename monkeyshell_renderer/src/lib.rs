@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 mod capture;
+mod chrome;
 mod glyph_cache;
 mod draw_context_menu;
 mod draw_pane_titles;
@@ -14,7 +15,6 @@ pub use glyph_cache::GlyphCache;
 use glyph_cache::{CachedGlyph, GLYPH_CACHE_CAPACITY, GlyphCacheKey};
 
 const GENERIC_MONOSPACE_FAMILY: &str = "monospace";
-const MENU_BORDER_THICKNESS_PX: f32 = 1.0;
 const BELL_FLASH_COLOR: monkeyshell_vt::Rgb = monkeyshell_vt::Rgb {
     r: 0xff,
     g: 0xff,
@@ -85,7 +85,12 @@ pub struct PanelView<'a> {
 
 pub use draw_panels::{RowStyle, cursor_text_color, dim_toward};
 pub use draw_pane_titles::{TitleColors, pane_title_bar_height, pane_title_close_width, pane_title_colors};
-pub use draw_tab_bar::{tab_status_dot_extent, tab_status_dot_size};
+pub use draw_tab_bar::{tab_label_chars, tab_status_dot_extent, tab_status_dot_size, toolbar_tooltip_rect};
+pub use chrome::{
+    ChromeColors, ChromeIcon, MENU_PADDING_PX, MenuItemView, TabHover, ToolbarIconView, icon_button_size, menu_padding,
+    menu_row_height, new_tab_button_width_for, place_popup, tab_bar_height, tab_bar_lead, tab_close_hit_width, tab_gap,
+    tab_max_width, tab_min_width, toolbar_rects, toolbar_width, ui_scale,
+};
 
 pub struct PaneTitleView<'a> {
     pub x: f32,
@@ -97,6 +102,8 @@ pub struct PaneTitleView<'a> {
     pub focused: bool,
     pub broadcast: bool,
     pub status: Option<monkeyshell_vt::AgentStatus>,
+    pub hovered: bool,
+    pub close_hovered: bool,
 }
 
 pub struct TabBarView<'a> {
@@ -104,12 +111,15 @@ pub struct TabBarView<'a> {
     pub y: f32,
     pub width: f32,
     pub height: f32,
+    pub lead: f32,
     pub new_tab_button_width: f32,
     pub close_button_width: f32,
     pub labels: &'a [&'a str],
     pub widths: &'a [f32],
     pub statuses: &'a [Option<monkeyshell_vt::AgentStatus>],
     pub active: usize,
+    pub hover: TabHover,
+    pub toolbar: &'a [ToolbarIconView<'a>],
 }
 
 pub struct ContextMenuView<'a> {
@@ -117,9 +127,9 @@ pub struct ContextMenuView<'a> {
     pub y: f32,
     pub width: f32,
     pub item_height: f32,
-    pub items: &'a [&'a str],
+    pub items: &'a [MenuItemView<'a>],
     pub highlighted: Option<usize>,
-    pub separator_before: Option<usize>,
+    pub separators: &'a [usize],
 }
 
 #[derive(Debug)]
@@ -150,6 +160,7 @@ struct QuadInstance {
     ndc_offset: [f32; 2],
     ndc_size: [f32; 2],
     color: [f32; 4],
+    shape: [f32; 4],
 }
 
 #[derive(Default, Clone)]
@@ -177,11 +188,14 @@ struct InstanceInput {
     @location(1) ndc_offset: vec2<f32>,
     @location(2) ndc_size: vec2<f32>,
     @location(3) color: vec4<f32>,
+    @location(4) shape: vec4<f32>,
 };
 
 struct VertexOutput {
     @builtin(position) position: vec4<f32>,
     @location(0) color: vec4<f32>,
+    @location(1) local: vec2<f32>,
+    @location(2) shape: vec4<f32>,
 };
 
 @vertex
@@ -190,12 +204,25 @@ fn vs_main(vert: VertexInput, inst: InstanceInput) -> VertexOutput {
     let pos = inst.ndc_offset + vert.corner * inst.ndc_size;
     out.position = vec4<f32>(pos, 0.0, 1.0);
     out.color = inst.color;
+    out.local = vert.corner * inst.shape.yz;
+    out.shape = inst.shape;
     return out;
 }
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    return in.color;
+    let radius = in.shape.x;
+    if (radius <= 0.0) {
+        return in.color;
+    }
+    let half_size = in.shape.yz * 0.5;
+    let q = abs(in.local - half_size) - (half_size - vec2<f32>(radius, radius));
+    let dist = length(max(q, vec2<f32>(0.0, 0.0))) + min(max(q.x, q.y), 0.0) - radius;
+    let coverage = clamp(0.5 - dist, 0.0, 1.0);
+    if (in.shape.w > 0.5) {
+        return in.color * coverage;
+    }
+    return vec4<f32>(in.color.rgb, in.color.a * coverage);
 }
 "#;
 
@@ -327,6 +354,7 @@ pub struct Renderer<'window> {
     surface_size: (u32, u32),
     divider_color: monkeyshell_vt::Rgb,
     focus_border_color: monkeyshell_vt::Rgb,
+    ui_accent: monkeyshell_vt::Rgb,
     title_colors: TitleColors,
     alpha_modes: Vec<wgpu::CompositeAlphaMode>,
     alpha_mode_basis_opaque: bool,
@@ -525,6 +553,7 @@ impl<'window> Renderer<'window> {
             surface_size: (0, 0),
             divider_color: config.colors.divider_color,
             focus_border_color: config.colors.focus_border_color,
+            ui_accent: monkeyshell_ui::UiTokens::derive(config).accent,
             title_colors: TitleColors::from_appearance(&config.appearance),
             alpha_modes,
             alpha_mode_basis_opaque,
@@ -558,7 +587,9 @@ impl<'window> Renderer<'window> {
     }
 
     pub fn set_ui_theme(&mut self, config: &monkeyshell_config::Config) {
-        monkeyshell_ui::theme::apply(&self.egui_ctx, &monkeyshell_ui::UiTokens::derive(config));
+        let tokens = monkeyshell_ui::UiTokens::derive(config);
+        self.ui_accent = tokens.accent;
+        monkeyshell_ui::theme::apply(&self.egui_ctx, &tokens);
     }
 
     pub fn egui_context(&self) -> egui::Context {
@@ -745,11 +776,6 @@ impl<'window> Renderer<'window> {
         )
     }
 
-    fn shade_rgb(rgb: monkeyshell_vt::Rgb, delta: i16) -> monkeyshell_vt::Rgb {
-        let adjust = |v: u8| -> u8 { (i16::from(v) + delta).clamp(0, 255) as u8 };
-        monkeyshell_vt::Rgb { r: adjust(rgb.r), g: adjust(rgb.g), b: adjust(rgb.b) }
-    }
-
     fn blend_rgb(base: monkeyshell_vt::Rgb, accent: monkeyshell_vt::Rgb, accent_weight: f32) -> monkeyshell_vt::Rgb {
         let weight = accent_weight.clamp(0.0, 1.0);
         let mix = |b: u8, a: u8| -> u8 {
@@ -917,7 +943,13 @@ impl<'window> Renderer<'window> {
             compute_dividers(&panel_rects, self.surface_config.width as f32, self.surface_config.height as f32);
 
         let mut overlay_rects: Vec<(f32, f32, f32, f32)> = Vec::new();
-        if let Some(rect) = context_menu.as_ref().and_then(Self::menu_pixel_rect) {
+        if let Some(rect) = context_menu.as_ref().and_then(|menu| Self::menu_frame(menu, self.chrome_cell_height)) {
+            overlay_rects.push(rect);
+        }
+        if let Some(rect) = tab_bar
+            .as_ref()
+            .and_then(|bar| toolbar_tooltip_rect(bar, self.chrome_cell_width, self.chrome_cell_height))
+        {
             overlay_rects.push(rect);
         }
 
@@ -940,6 +972,7 @@ impl<'window> Renderer<'window> {
                 ndc_offset,
                 ndc_size,
                 color: Self::rgb_to_color(self.divider_color, 1.0, self.premultiplied_alpha),
+                shape: [0.0; 4],
             });
         }
         let panel_focus_rects: Vec<(f32, f32, f32, f32, bool)> =
@@ -957,6 +990,7 @@ impl<'window> Renderer<'window> {
                 ndc_offset,
                 ndc_size,
                 color: Self::rgb_to_color(self.focus_border_color, 1.0, self.premultiplied_alpha),
+                shape: [0.0; 4],
             });
         }
         for panel in panels.iter().filter(|panel| panel.bell_flash) {
@@ -972,6 +1006,7 @@ impl<'window> Renderer<'window> {
                 ndc_offset,
                 ndc_size,
                 color: Self::rgb_to_color(BELL_FLASH_COLOR, BELL_FLASH_ALPHA, self.premultiplied_alpha),
+                shape: [0.0; 4],
             });
         }
         for panel in panels.iter().filter(|panel| panel.external_input_flash) {
@@ -990,6 +1025,7 @@ impl<'window> Renderer<'window> {
                     ndc_offset,
                     ndc_size,
                     color: Self::rgb_to_color(EXTERNAL_INPUT_FLASH_COLOR, 1.0, self.premultiplied_alpha),
+                    shape: [0.0; 4],
                 });
             }
         }
@@ -1009,34 +1045,13 @@ impl<'window> Renderer<'window> {
                 ndc_offset,
                 ndc_size,
                 color: Self::rgb_to_color(agent_status_color(agent_status), 1.0, self.premultiplied_alpha),
+                shape: [0.0; 4],
             });
         }
         let mut custom_glyphs = Self::collect_frame_glyphs(
             self.panel_caches.iter().flat_map(|cache| cache.rows.iter()),
             &overlay_rects,
         );
-
-        if let Some(tab_bar) = tab_bar.as_ref() {
-            let (tab_bar_bg, tab_bar_glyphs) = Self::build_tab_bar_render(
-                &mut self.glyph_cache,
-                &mut self.font_system,
-                &mut self.swash_cache,
-                self.chrome_metrics,
-                &attrs,
-                self.chrome_cell_width,
-                self.chrome_cell_height,
-                self.chrome_baseline,
-                self.premultiplied_alpha,
-                self.surface_config.width as f32,
-                self.surface_config.height as f32,
-                self.default_bg,
-                self.default_fg,
-                self.focus_border_color,
-                tab_bar,
-            );
-            bg_instances.extend(tab_bar_bg);
-            custom_glyphs.extend(tab_bar_glyphs);
-        }
 
         if !pane_titles.is_empty() {
             let (titles_bg, titles_glyphs) = Self::build_pane_titles_render(
@@ -1059,7 +1074,32 @@ impl<'window> Renderer<'window> {
                 pane_titles,
             );
             bg_instances.extend(titles_bg);
-            custom_glyphs.extend(titles_glyphs);
+            custom_glyphs.extend(titles_glyphs.into_iter().filter(|glyph| {
+                let rect = Self::glyph_pixel_rect(glyph);
+                !overlay_rects.iter().any(|overlay| Self::rects_intersect(rect, *overlay))
+            }));
+        }
+
+        if let Some(tab_bar) = tab_bar.as_ref() {
+            let (tab_bar_bg, tab_bar_glyphs) = Self::build_tab_bar_render(
+                &mut self.glyph_cache,
+                &mut self.font_system,
+                &mut self.swash_cache,
+                self.chrome_metrics,
+                &attrs,
+                self.chrome_cell_width,
+                self.chrome_cell_height,
+                self.chrome_baseline,
+                self.premultiplied_alpha,
+                self.surface_config.width as f32,
+                self.surface_config.height as f32,
+                self.default_bg,
+                self.default_fg,
+                self.ui_accent,
+                tab_bar,
+            );
+            bg_instances.extend(tab_bar_bg);
+            custom_glyphs.extend(tab_bar_glyphs);
         }
 
         if let Some(menu) = context_menu.as_ref() {
@@ -1077,7 +1117,7 @@ impl<'window> Renderer<'window> {
                 self.surface_config.height as f32,
                 self.default_bg,
                 self.default_fg,
-                self.focus_border_color,
+                self.ui_accent,
                 menu,
             );
             bg_instances.extend(menu_bg);
@@ -3757,119 +3797,49 @@ mod tests {
         assert!(!Renderer::rects_intersect((0.0, 0.0, 10.0, 10.0), (0.0, 10.0, 10.0, 10.0)));
     }
 
-    #[test]
-    fn menu_pixel_rect_is_none_for_a_zero_size_or_empty_menu() {
-        let items = ["Copy"];
-        assert!(Renderer::menu_pixel_rect(&ContextMenuView {
-            x: 10.0,
-            y: 10.0,
-            width: 0.0,
-            item_height: 20.0,
-            items: &items,
-            highlighted: None,
-            separator_before: None,
-        })
-        .is_none());
-        assert!(Renderer::menu_pixel_rect(&ContextMenuView {
-            x: 10.0,
-            y: 10.0,
-            width: 100.0,
-            item_height: 0.0,
-            items: &items,
-            highlighted: None,
-            separator_before: None,
-        })
-        .is_none());
-        let no_items: [&str; 0] = [];
-        assert!(Renderer::menu_pixel_rect(&ContextMenuView {
-            x: 10.0,
-            y: 10.0,
-            width: 100.0,
-            item_height: 20.0,
-            items: &no_items,
-            highlighted: None,
-            separator_before: None,
-        })
-        .is_none());
+    fn menu_view<'a>(
+        items: &'a [MenuItemView<'a>],
+        highlighted: Option<usize>,
+        separators: &'a [usize],
+    ) -> ContextMenuView<'a> {
+        ContextMenuView { x: 10.0, y: 10.0, width: 100.0, item_height: 20.0, items, highlighted, separators }
     }
 
-    fn sample_context_menu_render_args(
-        items: &[&str],
+    #[test]
+    fn menu_pixel_rect_is_none_for_a_zero_size_or_empty_menu() {
+        let items = [MenuItemView::plain("Copy")];
+        let mut view = menu_view(&items, None, &[]);
+        view.width = 0.0;
+        assert!(Renderer::menu_pixel_rect(&view).is_none());
+        let mut view = menu_view(&items, None, &[]);
+        view.item_height = 0.0;
+        assert!(Renderer::menu_pixel_rect(&view).is_none());
+        let no_items: [MenuItemView<'_>; 0] = [];
+        assert!(Renderer::menu_pixel_rect(&menu_view(&no_items, None, &[])).is_none());
+        assert!(Renderer::menu_frame(&menu_view(&no_items, None, &[]), 16.0).is_none());
+    }
+
+    #[test]
+    fn the_menu_frame_extends_the_item_area_by_its_padding_on_every_side() {
+        let items = [MenuItemView::plain("Copy"), MenuItemView::plain("Paste")];
+        let frame = Renderer::menu_frame(&menu_view(&items, None, &[]), 16.0).unwrap();
+        assert_eq!(frame, (6.0, 6.0, 108.0, 48.0));
+    }
+
+    fn render_menu(
+        items: &[MenuItemView<'_>],
         highlighted: Option<usize>,
-        separator_before: Option<usize>,
+        separators: &[usize],
+        default_bg: monkeyshell_vt::Rgb,
+        accent: monkeyshell_vt::Rgb,
     ) -> (Vec<QuadInstance>, Vec<glyphon::CustomGlyph>) {
         let mut font_system = glyphon::FontSystem::new();
         let metrics = glyphon::Metrics::new(16.0, 20.0);
         let attrs = glyphon::Attrs::new().family(Renderer::resolve_family("monospace"));
         let mut swash_cache = glyphon::SwashCache::new();
         let mut glyph_cache = GlyphCache::default();
-
-        let menu = ContextMenuView {
-            x: 10.0,
-            y: 10.0,
-            width: 100.0,
-            item_height: 20.0,
-            items,
-            highlighted,
-            separator_before,
-        };
-
+        let menu = menu_view(items, highlighted, separators);
         Renderer::build_context_menu_render(
-            &mut glyph_cache,
-            &mut font_system,
-            &mut swash_cache,
-            metrics,
-            &attrs,
-            10.0,
-            16.0,
-            13.0,
-            false,
-            800.0,
-            600.0,
-            monkeyshell_vt::Rgb { r: 0, g: 0, b: 0 },
-            monkeyshell_vt::Rgb { r: 255, g: 255, b: 255 },
-            monkeyshell_vt::Rgb { r: 128, g: 128, b: 128 },
-            &menu,
-        )
-    }
-
-    #[test]
-    fn context_menu_render_always_draws_a_border_and_a_fill_quad() {
-        let items = ["Copy", "Paste"];
-        let (bg, _) = sample_context_menu_render_args(&items, None, None);
-        assert_eq!(bg.len(), 2);
-    }
-
-    #[test]
-    fn context_menu_render_adds_one_quad_for_the_highlighted_row() {
-        let items = ["Copy", "Paste"];
-        let (bg, _) = sample_context_menu_render_args(&items, Some(0), None);
-        assert_eq!(bg.len(), 3);
-    }
-
-    #[test]
-    fn context_menu_render_derives_its_colors_from_the_theme_not_fixed_constants() {
-        let mut font_system = glyphon::FontSystem::new();
-        let metrics = glyphon::Metrics::new(16.0, 20.0);
-        let attrs = glyphon::Attrs::new().family(Renderer::resolve_family("monospace"));
-        let mut swash_cache = glyphon::SwashCache::new();
-        let mut glyph_cache = GlyphCache::default();
-
-        let items = ["Copy", "Paste"];
-        let menu = ContextMenuView {
-            x: 10.0,
-            y: 10.0,
-            width: 100.0,
-            item_height: 20.0,
-            items: &items,
-            highlighted: Some(0),
-            separator_before: None,
-        };
-
-        let default_bg = monkeyshell_vt::Rgb { r: 10, g: 20, b: 30 };
-        let accent = monkeyshell_vt::Rgb { r: 0, g: 0, b: 255 };
-
-        let (bg, _) = Renderer::build_context_menu_render(
             &mut glyph_cache,
             &mut font_system,
             &mut swash_cache,
@@ -3885,29 +3855,93 @@ mod tests {
             monkeyshell_vt::Rgb { r: 255, g: 255, b: 255 },
             accent,
             &menu,
-        );
+        )
+    }
 
-        let menu_fill_color = bg[1].color;
-        let highlight_color = bg[2].color;
-        assert!(menu_fill_color[2] < 0.3, "menu fill should stay near the dark bg: {menu_fill_color:?}");
-        assert!(
-            highlight_color[2] > menu_fill_color[2] + 0.1,
-            "highlighted row should visibly blend the accent color in: {highlight_color:?} vs {menu_fill_color:?}"
-        );
+    const BLACK: monkeyshell_vt::Rgb = monkeyshell_vt::Rgb { r: 0, g: 0, b: 0 };
+    const GREY: monkeyshell_vt::Rgb = monkeyshell_vt::Rgb { r: 128, g: 128, b: 128 };
+    const MENU_BASE_QUADS: usize = 5;
+
+    #[test]
+    fn context_menu_render_always_draws_a_shadow_a_border_and_a_fill() {
+        let items = [MenuItemView::plain("Copy"), MenuItemView::plain("Paste")];
+        let (bg, _) = render_menu(&items, None, &[], BLACK, GREY);
+        assert_eq!(bg.len(), MENU_BASE_QUADS);
+        assert!(bg.iter().all(|quad| quad.shape[0] > 0.0), "frame quads are rounded");
+        assert!(bg[0].color[3] < 0.5, "the shadow is translucent");
     }
 
     #[test]
-    fn context_menu_render_adds_one_quad_for_the_separator() {
-        let items = ["Copy", "Paste", "Split Horizontal"];
-        let (bg, _) = sample_context_menu_render_args(&items, None, Some(2));
-        assert_eq!(bg.len(), 3);
+    fn context_menu_render_adds_one_quad_for_the_highlighted_row_and_none_for_a_disabled_one() {
+        let items = [MenuItemView::plain("Copy"), MenuItemView::plain("Paste")];
+        let (bg, _) = render_menu(&items, Some(0), &[], BLACK, GREY);
+        assert_eq!(bg.len(), MENU_BASE_QUADS + 1);
+        let disabled = [MenuItemView { disabled: true, ..MenuItemView::plain("Copy") }, MenuItemView::plain("Paste")];
+        let (bg, _) = render_menu(&disabled, Some(0), &[], BLACK, GREY);
+        assert_eq!(bg.len(), MENU_BASE_QUADS);
     }
 
     #[test]
-    fn context_menu_render_ignores_a_separator_before_the_first_item() {
-        let items = ["Copy", "Paste"];
-        let (bg, _) = sample_context_menu_render_args(&items, None, Some(0));
-        assert_eq!(bg.len(), 2);
+    fn a_disabled_row_is_dimmer_than_an_enabled_one_and_a_danger_row_turns_red_on_hover() {
+        let normal = [MenuItemView::plain("Copy")];
+        let dim = [MenuItemView { disabled: true, ..MenuItemView::plain("Copy") }];
+        let (_, normal_glyphs) = render_menu(&normal, None, &[], BLACK, GREY);
+        let (_, dim_glyphs) = render_menu(&dim, None, &[], BLACK, GREY);
+        let channel = |glyphs: &[glyphon::CustomGlyph]| glyphs[0].color.unwrap().r();
+        assert!(channel(&dim_glyphs) < channel(&normal_glyphs));
+        let danger = [MenuItemView { danger: true, ..MenuItemView::plain("Close pane") }];
+        let (_, calm) = render_menu(&danger, None, &[], BLACK, GREY);
+        let (_, hot) = render_menu(&danger, Some(0), &[], BLACK, GREY);
+        let red_ratio = |glyphs: &[glyphon::CustomGlyph]| {
+            let c = glyphs[0].color.unwrap();
+            c.r() as f32 / (c.g() as f32 + c.b() as f32 + 1.0)
+        };
+        assert!(red_ratio(&hot) > red_ratio(&calm));
+    }
+
+    #[test]
+    fn context_menu_render_derives_its_colors_from_the_theme_not_fixed_constants() {
+        let items = [MenuItemView::plain("Copy"), MenuItemView::plain("Paste")];
+        let (bg, _) = render_menu(&items, Some(0), &[], monkeyshell_vt::Rgb { r: 10, g: 20, b: 30 }, monkeyshell_vt::Rgb { r: 0, g: 0, b: 255 });
+        let fill = bg[4 - 1].color;
+        let hover = bg[MENU_BASE_QUADS].color;
+        assert!(fill[2] < 0.3, "menu fill should stay near the dark bg: {fill:?}");
+        assert_ne!(fill, hover);
+        let (light, _) = render_menu(&items, None, &[], monkeyshell_vt::Rgb { r: 250, g: 250, b: 250 }, GREY);
+        assert!(light[MENU_BASE_QUADS - 1].color[0] > 0.7);
+    }
+
+    #[test]
+    fn context_menu_render_adds_one_quad_per_separator_and_ignores_one_before_the_first_item() {
+        let items = [MenuItemView::plain("Copy"), MenuItemView::plain("Paste"), MenuItemView::plain("Split")];
+        let (bg, _) = render_menu(&items, None, &[2], BLACK, GREY);
+        assert_eq!(bg.len(), MENU_BASE_QUADS + 1);
+        let (bg, _) = render_menu(&items, None, &[1, 2], BLACK, GREY);
+        assert_eq!(bg.len(), MENU_BASE_QUADS + 2);
+        let (bg, _) = render_menu(&items, None, &[0], BLACK, GREY);
+        assert_eq!(bg.len(), MENU_BASE_QUADS);
+    }
+
+    #[test]
+    fn a_menu_row_with_an_icon_and_a_shortcut_draws_both_and_keeps_the_label_clear_of_the_shortcut() {
+        let items = [MenuItemView {
+            label: "A very long label that cannot fit in the row",
+            icon: Some(ChromeIcon::Copy),
+            shortcut: Some("Ctrl+C"),
+            disabled: false,
+            danger: false,
+        }];
+        let (_, glyphs) = render_menu(&items, None, &[], BLACK, GREY);
+        let shortcut_left = 10.0 + 100.0 - 10.0 - 6.0 * 10.0;
+        let icon = glyphs.iter().find(|g| g.width > 12.0 && g.left < 30.0).expect("icon glyph");
+        assert!(icon.left >= 10.0);
+        let label_right = glyphs
+            .iter()
+            .filter(|g| g.left > 40.0 && g.left + g.width < shortcut_left - 2.0)
+            .map(|g| g.left + g.width)
+            .fold(0.0f32, f32::max);
+        assert!(label_right <= shortcut_left, "{label_right} vs {shortcut_left}");
+        assert!(glyphs.iter().filter(|g| g.left >= shortcut_left - 1.0).count() >= 6);
     }
 
     #[test]
@@ -3958,7 +3992,7 @@ mod tests {
         let covered_right = &row.glyphs[2];
         let menu_x = covered_left.left;
         let menu_width = (covered_right.left + covered_right.width) - menu_x;
-        let items = ["item"];
+        let items = [MenuItemView::plain("item")];
         let menu = ContextMenuView {
             x: menu_x,
             y: 0.0,
@@ -3966,7 +4000,7 @@ mod tests {
             item_height: cell_height,
             items: &items,
             highlighted: None,
-            separator_before: None,
+            separators: &[],
         };
         let menu_rect = Renderer::menu_pixel_rect(&menu).expect("menu rect should be computed");
 
@@ -4488,297 +4522,133 @@ mod tests {
         assert!(distribute_tab_widths(400.0, &[], 10.0).is_empty());
     }
 
-    #[test]
-    fn build_tab_bar_render_draws_the_strip_the_new_tab_button_and_every_label() {
+    fn render_tab_bar(
+        view: TabBarView<'_>,
+        default_bg: monkeyshell_vt::Rgb,
+        accent: monkeyshell_vt::Rgb,
+    ) -> (Vec<QuadInstance>, Vec<glyphon::CustomGlyph>) {
         let mut font_system = glyphon::FontSystem::new();
         let metrics = glyphon::Metrics::new(16.0, 20.0);
         let attrs = glyphon::Attrs::new().family(Renderer::resolve_family("monospace"));
         let mut swash_cache = glyphon::SwashCache::new();
         let mut glyph_cache = GlyphCache::default();
-
-        let labels = ["1", "2"];
-        let tab_bar = TabBarView {
-            x: 0.0,
-            y: 0.0,
-            width: 400.0,
-            height: 20.0,
-            new_tab_button_width: 20.0,
-            close_button_width: 0.0,
-            labels: &labels,
-            widths: &[20.0, 20.0],
-            statuses: &[],
-            active: 1,
-        };
-
-        let (bg, glyphs) = Renderer::build_tab_bar_render(
+        Renderer::build_tab_bar_render(
             &mut glyph_cache,
             &mut font_system,
             &mut swash_cache,
             metrics,
             &attrs,
             10.0,
-            20.0,
             16.0,
+            13.0,
             false,
-            400.0,
-            20.0,
-            monkeyshell_vt::Rgb { r: 0, g: 0, b: 0 },
+            800.0,
+            36.0,
+            default_bg,
             monkeyshell_vt::Rgb { r: 255, g: 255, b: 255 },
-            monkeyshell_vt::Rgb { r: 128, g: 128, b: 128 },
-            &tab_bar,
-        );
+            accent,
+            &view,
+        )
+    }
 
-        // strip background + new-tab-button background + 1 active-tab highlight.
-        assert_eq!(bg.len(), 3);
-        assert!(!glyphs.is_empty());
+    fn bar<'a>(labels: &'a [&'a str], widths: &'a [f32], width: f32) -> TabBarView<'a> {
+        TabBarView {
+            x: 0.0,
+            y: 0.0,
+            width,
+            height: 36.0,
+            lead: 8.0,
+            new_tab_button_width: 30.0,
+            close_button_width: 28.0,
+            labels,
+            widths,
+            statuses: &[],
+            active: 0,
+            hover: TabHover::None,
+            toolbar: &[],
+        }
     }
 
     #[test]
-    fn build_tab_bar_render_centers_the_label_left_of_the_close_button_glyph() {
-        let mut font_system = glyphon::FontSystem::new();
-        let metrics = glyphon::Metrics::new(16.0, 20.0);
-        let attrs = glyphon::Attrs::new().family(Renderer::resolve_family("monospace"));
-        let mut swash_cache = glyphon::SwashCache::new();
-        let mut glyph_cache = GlyphCache::default();
+    fn build_tab_bar_render_draws_the_strip_every_tab_the_plus_and_every_label() {
+        let labels = ["one", "two"];
+        let (bg, glyphs) = render_tab_bar(bar(&labels, &[160.0, 160.0], 800.0), BLACK_BG, ACCENT_RED);
+        assert!(bg.len() >= 8, "strip, hairline, active outline layers, inactive pill: {}", bg.len());
+        assert!(bg.iter().any(|quad| quad.shape[0] > 0.0), "tabs have rounded corners");
+        let letters: Vec<_> = glyphs.iter().filter(|g| g.width < 12.0).collect();
+        assert!(letters.len() >= 6, "{} glyphs", glyphs.len());
+    }
 
+    const BLACK_BG: monkeyshell_vt::Rgb = monkeyshell_vt::Rgb { r: 10, g: 20, b: 30 };
+    const ACCENT_RED: monkeyshell_vt::Rgb = monkeyshell_vt::Rgb { r: 255, g: 0, b: 0 };
+
+    #[test]
+    fn build_tab_bar_render_aligns_the_label_left_and_keeps_the_close_icon_in_the_right_hand_region() {
         let labels = ["1"];
-        let tab_bar = TabBarView {
-            x: 0.0,
-            y: 0.0,
-            width: 100.0,
-            height: 20.0,
-            new_tab_button_width: 0.0,
-            close_button_width: 18.0,
-            labels: &labels,
-            widths: &[100.0],
-            statuses: &[],
-            active: 0,
-        };
-
-        let (_, glyphs) = Renderer::build_tab_bar_render(
-            &mut glyph_cache,
-            &mut font_system,
-            &mut swash_cache,
-            metrics,
-            &attrs,
-            10.0,
-            20.0,
-            16.0,
-            false,
-            400.0,
-            20.0,
-            monkeyshell_vt::Rgb { r: 0, g: 0, b: 0 },
-            monkeyshell_vt::Rgb { r: 255, g: 255, b: 255 },
-            monkeyshell_vt::Rgb { r: 128, g: 128, b: 128 },
-            &tab_bar,
-        );
-
-        assert_eq!(glyphs.len(), 2, "expected the label glyph and the close-button glyph: {glyphs:?}");
-        let label_glyph = glyphs.iter().min_by(|a, b| a.left.partial_cmp(&b.left).unwrap()).unwrap();
-        let close_glyph = glyphs.iter().max_by(|a, b| a.left.partial_cmp(&b.left).unwrap()).unwrap();
-
-        // A left-aligned layout would put the label near x=5; centered in the
-        // 82px left of the close button, it should sit much further right.
-        assert!(label_glyph.left > 20.0, "label should be centered, not left-aligned: {:?}", label_glyph.left);
-        // The close button glyph must stay inside its own reserved region on the right.
-        assert!(close_glyph.left >= 82.0, "close glyph should be inside the reserved right-hand region: {:?}", close_glyph.left);
+        let (_, glyphs) = render_tab_bar(bar(&labels, &[160.0], 800.0), BLACK_BG, ACCENT_RED);
+        let in_tab: Vec<_> = glyphs.iter().filter(|g| g.left < 8.0 + 160.0).collect();
+        let label = in_tab.iter().min_by(|a, b| a.left.partial_cmp(&b.left).unwrap()).unwrap();
+        let close = in_tab.iter().max_by(|a, b| a.left.partial_cmp(&b.left).unwrap()).unwrap();
+        assert!(label.left >= 8.0 + 12.0 && label.left < 40.0, "label left {}", label.left);
+        assert!(close.left >= 8.0 + 158.0 - 8.0 - 18.0 - 2.0, "close left {}", close.left);
+        assert!(close.left + close.width <= 8.0 + 158.0 + 1.0);
     }
 
     #[test]
     fn build_tab_bar_render_derives_its_colors_from_the_theme_not_fixed_constants() {
-        let mut font_system = glyphon::FontSystem::new();
-        let metrics = glyphon::Metrics::new(16.0, 20.0);
-        let attrs = glyphon::Attrs::new().family(Renderer::resolve_family("monospace"));
-        let mut swash_cache = glyphon::SwashCache::new();
-        let mut glyph_cache = GlyphCache::default();
-
         let labels = ["1", "2"];
-        let tab_bar = TabBarView {
-            x: 0.0,
-            y: 0.0,
-            width: 400.0,
-            height: 20.0,
-            new_tab_button_width: 20.0,
-            close_button_width: 0.0,
-            labels: &labels,
-            widths: &[20.0, 20.0],
-            statuses: &[],
-            active: 1,
-        };
-
-        let default_bg = monkeyshell_vt::Rgb { r: 10, g: 20, b: 30 };
-        let accent = monkeyshell_vt::Rgb { r: 255, g: 0, b: 0 };
-
-        let (bg, _) = Renderer::build_tab_bar_render(
-            &mut glyph_cache,
-            &mut font_system,
-            &mut swash_cache,
-            metrics,
-            &attrs,
-            10.0,
-            20.0,
-            16.0,
-            false,
-            400.0,
-            20.0,
-            default_bg,
-            monkeyshell_vt::Rgb { r: 255, g: 255, b: 255 },
-            accent,
-            &tab_bar,
-        );
-
-        let strip_color = bg[0].color;
-        let active_tab_color = bg[2].color;
-        // The strip is a shade of default_bg (near-black), the active tab blends
-        // in the accent (red), so it must end up with far more red than the strip.
-        assert!(strip_color[0] < 0.1, "strip should stay close to the dark bg: {strip_color:?}");
-        assert!(
-            active_tab_color[0] > strip_color[0] + 0.1,
-            "active tab should visibly blend the accent color in: {active_tab_color:?} vs {strip_color:?}"
-        );
+        let (bg, _) = render_tab_bar(bar(&labels, &[160.0, 160.0], 800.0), BLACK_BG, ACCENT_RED);
+        let strip = bg[0].color;
+        assert!(strip[0] < 0.2, "strip should stay close to the dark bg: {strip:?}");
+        let accent_quad = bg.iter().find(|quad| quad.color[0] > 0.9 && quad.color[1] < 0.2);
+        assert!(accent_quad.is_some(), "the active tab carries the accent");
+        let (light, _) = render_tab_bar(bar(&labels, &[160.0, 160.0], 800.0), monkeyshell_vt::Rgb { r: 250, g: 250, b: 250 }, ACCENT_RED);
+        assert!(light[0].color[0] > 0.8);
     }
 
     #[test]
     fn build_tab_bar_render_is_empty_for_a_zero_size_bar() {
-        let mut font_system = glyphon::FontSystem::new();
-        let metrics = glyphon::Metrics::new(16.0, 20.0);
-        let attrs = glyphon::Attrs::new().family(Renderer::resolve_family("monospace"));
-        let mut swash_cache = glyphon::SwashCache::new();
-        let mut glyph_cache = GlyphCache::default();
-
         let labels: [&str; 0] = [];
-        let tab_bar = TabBarView {
-            x: 0.0,
-            y: 0.0,
-            width: 0.0,
-            height: 0.0,
-            new_tab_button_width: 0.0,
-            close_button_width: 0.0,
-            labels: &labels,
-            widths: &[],
-            statuses: &[],
-            active: 0,
-        };
-
-        let (bg, glyphs) = Renderer::build_tab_bar_render(
-            &mut glyph_cache,
-            &mut font_system,
-            &mut swash_cache,
-            metrics,
-            &attrs,
-            10.0,
-            20.0,
-            16.0,
-            false,
-            400.0,
-            20.0,
-            monkeyshell_vt::Rgb { r: 0, g: 0, b: 0 },
-            monkeyshell_vt::Rgb { r: 255, g: 255, b: 255 },
-            monkeyshell_vt::Rgb { r: 128, g: 128, b: 128 },
-            &tab_bar,
-        );
-
+        let mut view = bar(&labels, &[], 0.0);
+        view.height = 0.0;
+        let (bg, glyphs) = render_tab_bar(view, BLACK_BG, ACCENT_RED);
         assert!(bg.is_empty());
         assert!(glyphs.is_empty());
     }
 
     #[test]
     fn build_tab_bar_render_clamps_an_overlong_label_to_its_own_tab_rect() {
-        let mut font_system = glyphon::FontSystem::new();
-        let metrics = glyphon::Metrics::new(16.0, 20.0);
-        let attrs = glyphon::Attrs::new().family(Renderer::resolve_family("monospace"));
-        let mut swash_cache = glyphon::SwashCache::new();
-        let mut glyph_cache = GlyphCache::default();
-
-        let labels = ["terminal-one", "terminal-two"];
-        let tab_bar = TabBarView {
-            x: 0.0,
-            y: 0.0,
-            width: 40.0,
-            height: 20.0,
-            new_tab_button_width: 0.0,
-            close_button_width: 0.0,
-            labels: &labels,
-            widths: &[20.0, 20.0],
-            statuses: &[],
-            active: 0,
-        };
-
-        let (_, glyphs) = Renderer::build_tab_bar_render(
-            &mut glyph_cache,
-            &mut font_system,
-            &mut swash_cache,
-            metrics,
-            &attrs,
-            10.0,
-            20.0,
-            16.0,
-            false,
-            400.0,
-            20.0,
-            monkeyshell_vt::Rgb { r: 0, g: 0, b: 0 },
-            monkeyshell_vt::Rgb { r: 255, g: 255, b: 255 },
-            monkeyshell_vt::Rgb { r: 128, g: 128, b: 128 },
-            &tab_bar,
-        );
-
-        let first_tab_rect = (0.0, 0.0, 20.0, 20.0);
-        let second_tab_rect = (20.0, 0.0, 20.0, 20.0);
-        for glyph in &glyphs {
+        let labels = ["terminal-one-with-a-long-name", "terminal-two-with-a-long-name"];
+        let (_, glyphs) = render_tab_bar(bar(&labels, &[120.0, 120.0], 800.0), BLACK_BG, ACCENT_RED);
+        let first = (8.0, 0.0, 118.0, 36.0);
+        let second = (128.0, 0.0, 118.0, 36.0);
+        for glyph in glyphs.iter().filter(|g| g.left < 247.0) {
             let rect = Renderer::glyph_pixel_rect(glyph);
             assert!(
-                Renderer::rect_fully_within(rect, first_tab_rect)
-                    || Renderer::rect_fully_within(rect, second_tab_rect),
+                Renderer::rect_fully_within(rect, first) || Renderer::rect_fully_within(rect, second),
                 "glyph at {rect:?} escaped both tab rects"
             );
         }
     }
 
     #[test]
-    fn build_tab_bar_render_with_many_narrow_tabs_never_overlaps_adjacent_label_glyphs() {
-        let mut font_system = glyphon::FontSystem::new();
-        let metrics = glyphon::Metrics::new(16.0, 20.0);
-        let attrs = glyphon::Attrs::new().family(Renderer::resolve_family("monospace"));
-        let mut swash_cache = glyphon::SwashCache::new();
-        let mut glyph_cache = GlyphCache::default();
+    fn a_long_title_in_a_tab_ends_with_an_ellipsis_and_never_touches_the_close_icon() {
+        let labels = ["gopenux@gx-lt-pc2k42ft:/tmp/claude-1000/scratchpad/demo"];
+        let widths = [200.0];
+        let (_, glyphs) = render_tab_bar(bar(&labels, &widths, 800.0), BLACK_BG, ACCENT_RED);
+        let close_left = 8.0 + 198.0 - 8.0 - 18.0;
+        let text_right = glyphs.iter().filter(|g| g.width < 12.0 && g.left < close_left - 2.0).map(|g| g.left + g.width).fold(0.0f32, f32::max);
+        assert!(text_right <= close_left, "text reaches {text_right}, close starts {close_left}");
+        assert_eq!(crate::draw_pane_titles::fit_title(labels[0], tab_label_chars(198.0, false, 10.0, 20.0)).chars().last(), Some('…'));
+    }
 
+    #[test]
+    fn build_tab_bar_render_with_many_narrow_tabs_never_overlaps_adjacent_label_glyphs() {
         let tab_count = 15;
         let labels: Vec<String> = (0..tab_count).map(|i| format!("terminal-{i}")).collect();
         let label_refs: Vec<&str> = labels.iter().map(String::as_str).collect();
-        let min_width = 20.0;
-        let widths = vec![min_width; tab_count];
-
-        let tab_bar = TabBarView {
-            x: 0.0,
-            y: 0.0,
-            width: min_width * tab_count as f32,
-            height: 20.0,
-            new_tab_button_width: 0.0,
-            close_button_width: 0.0,
-            labels: &label_refs,
-            widths: &widths,
-            statuses: &[],
-            active: 0,
-        };
-
-        let (_, glyphs) = Renderer::build_tab_bar_render(
-            &mut glyph_cache,
-            &mut font_system,
-            &mut swash_cache,
-            metrics,
-            &attrs,
-            10.0,
-            20.0,
-            16.0,
-            false,
-            400.0,
-            20.0,
-            monkeyshell_vt::Rgb { r: 0, g: 0, b: 0 },
-            monkeyshell_vt::Rgb { r: 255, g: 255, b: 255 },
-            monkeyshell_vt::Rgb { r: 128, g: 128, b: 128 },
-            &tab_bar,
-        );
-
+        let widths = vec![72.0; tab_count];
+        let (_, glyphs) = render_tab_bar(bar(&label_refs, &widths, 1200.0), BLACK_BG, ACCENT_RED);
         for (i, a) in glyphs.iter().enumerate() {
             for b in glyphs.iter().skip(i + 1) {
                 assert!(
@@ -4789,5 +4659,59 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn hovering_an_inactive_tab_or_its_close_button_or_the_plus_adds_a_highlight_quad() {
+        let labels = ["a", "b"];
+        let widths = [160.0, 160.0];
+        let (idle, _) = render_tab_bar(bar(&labels, &widths, 800.0), BLACK_BG, ACCENT_RED);
+        let hover_tab = TabBarView { hover: TabHover::Tab(1), ..bar(&labels, &widths, 800.0) };
+        let (tab, _) = render_tab_bar(hover_tab, BLACK_BG, ACCENT_RED);
+        assert_eq!(tab.len(), idle.len());
+        assert_ne!(tab.iter().map(|q| q.color).collect::<Vec<_>>(), idle.iter().map(|q| q.color).collect::<Vec<_>>());
+        let hover_close = TabBarView { hover: TabHover::TabClose(1), ..bar(&labels, &widths, 800.0) };
+        let (close, _) = render_tab_bar(hover_close, BLACK_BG, ACCENT_RED);
+        assert_eq!(close.len(), idle.len() + 1);
+        let hover_plus = TabBarView { hover: TabHover::NewTab, ..bar(&labels, &widths, 800.0) };
+        let (plus, _) = render_tab_bar(hover_plus, BLACK_BG, ACCENT_RED);
+        assert_eq!(plus.len(), idle.len() + 1);
+    }
+
+    #[test]
+    fn toolbar_icons_draw_one_glyph_each_a_badge_and_a_tooltip_with_its_shortcut_on_hover() {
+        let labels = ["a"];
+        let toolbar = [
+            ToolbarIconView { icon: ChromeIcon::Pulse, x: 650.0, width: 28.0, badge: Some(2), tooltip: "Agents", shortcut: Some("Ctrl+Shift+D") },
+            ToolbarIconView { icon: ChromeIcon::Sliders, x: 680.0, width: 28.0, badge: None, tooltip: "Preferences", shortcut: Some("Ctrl+Shift+P") },
+        ];
+        let plain = TabBarView { toolbar: &toolbar, ..bar(&labels, &[160.0], 800.0) };
+        let (idle_bg, idle_glyphs) = render_tab_bar(plain, BLACK_BG, ACCENT_RED);
+        let without = render_tab_bar(bar(&labels, &[160.0], 800.0), BLACK_BG, ACCENT_RED);
+        assert_eq!(idle_glyphs.len(), without.1.len() + 2 + 1, "two icons and one badge digit");
+        assert_eq!(idle_bg.len(), without.0.len() + 1, "one badge pill");
+        let hovered = TabBarView { toolbar: &toolbar, hover: TabHover::Toolbar(1), ..bar(&labels, &[160.0], 800.0) };
+        let rect = toolbar_tooltip_rect(&hovered, 10.0, 20.0).expect("tooltip rect");
+        assert!(rect.0 >= 4.0 && rect.0 + rect.2 <= 800.0, "{rect:?}");
+        assert!(rect.1 >= 36.0, "the tooltip hangs below the bar: {rect:?}");
+        let (hover_bg, hover_glyphs) = render_tab_bar(hovered, BLACK_BG, ACCENT_RED);
+        assert!(hover_bg.len() > idle_bg.len() + 3);
+        assert!(hover_glyphs.len() >= idle_glyphs.len() + "Preferences".len() + "Ctrl+Shift+P".len());
+        let none = TabBarView { toolbar: &toolbar, hover: TabHover::Tab(0), ..bar(&labels, &[160.0], 800.0) };
+        assert!(toolbar_tooltip_rect(&none, 10.0, 20.0).is_none());
+    }
+
+    #[test]
+    fn a_working_agent_dot_is_a_round_quad_and_idle_draws_none() {
+        let labels = ["a"];
+        let working = [Some(monkeyshell_vt::AgentStatus::Working)];
+        let idle = [Some(monkeyshell_vt::AgentStatus::Idle)];
+        let plain = render_tab_bar(bar(&labels, &[160.0], 800.0), BLACK_BG, ACCENT_RED).0;
+        let dotted = render_tab_bar(TabBarView { statuses: &working, ..bar(&labels, &[160.0], 800.0) }, BLACK_BG, ACCENT_RED).0;
+        let quiet = render_tab_bar(TabBarView { statuses: &idle, ..bar(&labels, &[160.0], 800.0) }, BLACK_BG, ACCENT_RED).0;
+        assert_eq!(dotted.len(), plain.len() + 1);
+        assert_eq!(quiet.len(), plain.len());
+        let dot = dotted.iter().find(|q| q.color[..3] == Renderer::rgb_to_color(agent_status_color(monkeyshell_vt::AgentStatus::Working), 1.0, false)[..3]).unwrap();
+        assert!(dot.shape[0] > 0.0 && (dot.shape[1] - dot.shape[2]).abs() < 0.01);
     }
 }

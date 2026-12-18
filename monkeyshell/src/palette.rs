@@ -531,6 +531,8 @@ mod tests {
             target_tab: None,
             link: None,
             plugin_entries: Vec::new(),
+            anchor: (10.0, 10.0),
+            anchored: false,
         });
         app.open_palette();
         assert!(app.context_menu.is_none());

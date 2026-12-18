@@ -27,7 +27,7 @@ impl<'window> Renderer<'window> {
                     Some(wgpu::VertexBufferLayout {
                         array_stride: std::mem::size_of::<QuadInstance>() as wgpu::BufferAddress,
                         step_mode: wgpu::VertexStepMode::Instance,
-                        attributes: &wgpu::vertex_attr_array![1 => Float32x2, 2 => Float32x2, 3 => Float32x4],
+                        attributes: &wgpu::vertex_attr_array![1 => Float32x2, 2 => Float32x2, 3 => Float32x4, 4 => Float32x4],
                     }),
                 ],
             },

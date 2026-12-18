@@ -145,6 +145,8 @@ pub(crate) struct App {
     pub(crate) hovered_url: Option<(PaneId, u16, u16, u16)>,
     pub(crate) context_menu: Option<ContextMenu>,
     pub(crate) context_menu_dirty: bool,
+    pub(crate) tab_hover: monkeyshell_renderer::TabHover,
+    pub(crate) title_hover: Option<crate::pane_titles::TitleHit>,
     pub(crate) preferences_open: bool,
     pub(crate) preferences_dirty: bool,
     pub(crate) preferences_section: PreferencesSection,
@@ -213,7 +215,7 @@ pub(crate) close_dont_ask_again: bool,
     pub(crate) ui_waiters: Vec<crate::ui_control::UiWaiter>,
 }
 
-type TitleRenderData = (PixelRect, String, Option<String>, bool, bool, Option<AgentStatus>);
+type TitleRenderData = (PixelRect, String, Option<String>, bool, bool, Option<AgentStatus>, PaneId);
 
 impl App {
     pub(crate) fn new(config: Config, config_path: PathBuf) -> App {
@@ -277,6 +279,8 @@ impl App {
             hovered_url: None,
             context_menu: None,
             context_menu_dirty: false,
+            tab_hover: monkeyshell_renderer::TabHover::None,
+            title_hover: None,
             preferences_open: false,
             preferences_dirty: false,
             preferences_section: PreferencesSection::default(),
@@ -347,6 +351,68 @@ close_dont_ask_again: false,
             palette_preset_selected: 0,
             ui_control_enabled: crate::ui_control::ui_control_enabled_from_env(),
             ui_waiters: Vec::new(),
+        }
+    }
+
+    pub(crate) fn toolbar_actions(&self) -> Vec<crate::tab_bar::ToolbarAction> {
+        use crate::tab_bar::ToolbarAction;
+        if !self.config.ui.show_toolbar_icons {
+            return Vec::new();
+        }
+        let mut actions = vec![ToolbarAction::Agents, ToolbarAction::Changes];
+        if self.config.claude.enabled {
+            actions.push(ToolbarAction::AskClaude);
+        }
+        actions.push(ToolbarAction::Preferences);
+        actions
+    }
+
+    pub(crate) fn tab_bar_for(&self, width: f32) -> crate::tab_bar::TabBar {
+        build_tab_bar_with_status(
+            &self.tabs,
+            &self.panes,
+            width,
+            self.chrome_cell_size.0,
+            self.chrome_cell_size.1,
+            self.config.features.agent_status_indicator,
+            &self.toolbar_actions(),
+        )
+    }
+
+    pub(crate) fn run_toolbar_action(&mut self, action: crate::tab_bar::ToolbarAction) {
+        use crate::tab_bar::ToolbarAction;
+        let key = match action {
+            ToolbarAction::Agents => KeyAction::ShowAgents,
+            ToolbarAction::Changes => KeyAction::ShowChanges,
+            ToolbarAction::AskClaude => KeyAction::AskClaude,
+            ToolbarAction::Preferences => KeyAction::OpenPreferences,
+        };
+        self.perform_key_action_without_loop(key);
+    }
+
+    pub(crate) fn agents_needing_attention(&self) -> u32 {
+        self.panes.values().filter(|pane| pane.agent_status() == AgentStatus::Blocked).count() as u32
+    }
+
+    pub(crate) fn update_chrome_hover(&mut self, x: f64, y: f64) {
+        let Some(window) = self.window.as_ref() else {
+            return;
+        };
+        let size = window.inner_size();
+        let hover = if self.context_menu.is_some() || self.palette_open || self.another_modal_is_open() {
+            monkeyshell_renderer::TabHover::None
+        } else {
+            crate::tab_bar::tab_bar_hover(&self.tab_bar_for(size.width as f32), x, y)
+        };
+        let title_hover = if self.context_menu.is_some() || hover != monkeyshell_renderer::TabHover::None {
+            None
+        } else {
+            self.pane_title_hit_with_size(x, y, size.width as f32, size.height as f32)
+        };
+        if hover != self.tab_hover || title_hover != self.title_hover {
+            self.tab_hover = hover;
+            self.title_hover = title_hover;
+            self.context_menu_dirty = true;
         }
     }
 
@@ -511,20 +577,14 @@ close_dont_ask_again: false,
         window_width: f32,
         window_height: f32,
     ) -> bool {
-        let bar = build_tab_bar_with_status(
-            &self.tabs,
-            &self.panes,
-            window_width,
-            self.chrome_cell_size.0,
-            self.chrome_cell_size.1,
-            self.config.features.agent_status_indicator,
-        );
+        let bar = self.tab_bar_for(window_width);
         let Some(index) = tab_bar_tab_hit_test(&bar, x, y) else {
             return false;
         };
+        let tab_left = crate::tab_bar::tab_rect(&bar, index).map_or(x as f32, |rect| rect.x);
         self.context_menu = Some(build_tab_context_menu(
-            x,
-            y,
+            tab_left as f64,
+            (bar.height + 4.0) as f64,
             index,
             self.chrome_cell_size.0,
             self.chrome_cell_size.1,
@@ -592,14 +652,7 @@ close_dont_ask_again: false,
 
     pub(crate) fn close_tab_at_with_width(&mut self, x: f64, y: f64, width: f32) {
         let bar =
-            build_tab_bar_with_status(
-            &self.tabs,
-            &self.panes,
-            width,
-            self.chrome_cell_size.0,
-            self.chrome_cell_size.1,
-            self.config.features.agent_status_indicator,
-        );
+            self.tab_bar_for(width);
         if let Some(index) = tab_bar_tab_hit_test(&bar, x, y) {
             self.request_close_tab(index);
         }
@@ -2024,19 +2077,17 @@ close_dont_ask_again: false,
 
     pub(crate) fn handle_tab_bar_click_with_width(&mut self, x: f64, y: f64, width: f32) {
         let bar =
-            build_tab_bar_with_status(
-            &self.tabs,
-            &self.panes,
-            width,
-            self.chrome_cell_size.0,
-            self.chrome_cell_size.1,
-            self.config.features.agent_status_indicator,
-        );
+            self.tab_bar_for(width);
+        if let Some(index) = crate::tab_bar::tab_bar_toolbar_hit_test(&bar, x, y) {
+            let action = bar.toolbar[index].action;
+            self.run_toolbar_action(action);
+            return;
+        }
         if tab_bar_new_tab_button_hit_test(&bar, x, y) {
             self.new_tab();
             return;
         }
-        if let Some(index) = tab_bar_close_button_hit_test(&bar, self.chrome_cell_size.0, x, y) {
+        if let Some(index) = tab_bar_close_button_hit_test(&bar, x, y) {
             self.request_close_tab(index);
             return;
         }
@@ -2058,14 +2109,7 @@ close_dont_ask_again: false,
 
     pub(crate) fn handle_tab_drag_with_width(&mut self, dragging_index: usize, x: f64, y: f64, width: f32) {
         let bar =
-            build_tab_bar_with_status(
-            &self.tabs,
-            &self.panes,
-            width,
-            self.chrome_cell_size.0,
-            self.chrome_cell_size.1,
-            self.config.features.agent_status_indicator,
-        );
+            self.tab_bar_for(width);
         let Some(target_index) = tab_bar_tab_hit_test(&bar, x, y) else {
             return;
         };
@@ -3168,6 +3212,9 @@ close_dont_ask_again: false,
         };
 
         let title_height = self.pane_title_height();
+        let bar_width = self.window.as_ref().map_or(0.0, |window| window.inner_size().width as f32);
+        let tab_bar = self.tab_bar_for(bar_width);
+        let attention = if self.config.features.agent_status_indicator { self.agents_needing_attention() } else { 0 };
         let Some(renderer) = self.renderer.as_mut() else {
             return;
         };
@@ -3297,6 +3344,7 @@ close_dont_ask_again: false,
                     focused,
                     in_broadcast,
                     agent_status,
+                    *pane_id,
                 ));
             }
             panel_cells.push((
@@ -3358,46 +3406,107 @@ close_dont_ask_again: false,
             )
             .collect();
 
-        let tab_bar = build_tab_bar_with_status(
-            &self.tabs,
-            &self.panes,
-            size.width as f32,
-            self.chrome_cell_size.0,
-            self.chrome_cell_size.1,
-            self.config.features.agent_status_indicator,
-        );
         let tab_label_refs: Vec<&str> = tab_bar.labels.iter().map(|label| label.as_str()).collect();
+        let keybindings = &self.config.keybindings;
+        let shortcut_for = |action: KeyAction| -> Option<String> {
+            crate::context_menu::display_shortcut(&keybindings.get(action).format())
+        };
+        let toolbar_shortcuts: Vec<Option<String>> = tab_bar
+            .toolbar
+            .iter()
+            .map(|button| {
+                shortcut_for(match button.action {
+                    crate::tab_bar::ToolbarAction::Agents => KeyAction::ShowAgents,
+                    crate::tab_bar::ToolbarAction::Changes => KeyAction::ShowChanges,
+                    crate::tab_bar::ToolbarAction::AskClaude => KeyAction::AskClaude,
+                    crate::tab_bar::ToolbarAction::Preferences => KeyAction::OpenPreferences,
+                })
+            })
+            .collect();
+        let toolbar_views: Vec<monkeyshell_renderer::ToolbarIconView<'_>> = tab_bar
+            .toolbar
+            .iter()
+            .zip(&toolbar_shortcuts)
+            .map(|(button, shortcut)| {
+                use crate::tab_bar::ToolbarAction;
+                let (icon, tooltip) = match button.action {
+                    ToolbarAction::Agents => (monkeyshell_ui::icons::Icon::Pulse, "Agents"),
+                    ToolbarAction::Changes => (monkeyshell_ui::icons::Icon::File, "Changes"),
+                    ToolbarAction::AskClaude => (monkeyshell_ui::icons::Icon::Sparkle, "Ask Claude"),
+                    ToolbarAction::Preferences => (monkeyshell_ui::icons::Icon::Sliders, "Preferences"),
+                };
+                monkeyshell_renderer::ToolbarIconView {
+                    icon,
+                    x: button.x,
+                    width: button.width,
+                    badge: (button.action == ToolbarAction::Agents && attention > 0).then_some(attention),
+                    tooltip,
+                    shortcut: shortcut.as_deref(),
+                }
+            })
+            .collect();
         let tab_bar_view = TabBarView {
             x: tab_bar.x,
             y: tab_bar.y,
             width: tab_bar.width,
             height: tab_bar.height,
+            lead: tab_bar.lead,
             new_tab_button_width: tab_bar.new_tab_button_width,
-            close_button_width: close_button_width(self.chrome_cell_size.0),
+            close_button_width: tab_bar.close_width,
             labels: &tab_label_refs,
             widths: &tab_bar.widths,
             statuses: &tab_bar.statuses,
             active: self.active_tab,
+            hover: self.tab_hover,
+            toolbar: &toolbar_views,
         };
 
-        let menu_labels: Vec<&str> = self
+        let menu_shortcuts: Vec<Option<String>> = self
             .context_menu
             .as_ref()
-            .map(|menu| menu.actions.iter().map(|action| menu.label_of(*action)).collect())
+            .map(|menu| {
+                menu.actions
+                    .iter()
+                    .map(|action| match action.key_action() {
+                        Some(key) => shortcut_for(key),
+                        None => menu.shortcut_of(*action).and_then(crate::context_menu::display_shortcut),
+                    })
+                    .collect()
+            })
             .unwrap_or_default();
+        let menu_items: Vec<monkeyshell_renderer::MenuItemView<'_>> = self
+            .context_menu
+            .as_ref()
+            .map(|menu| {
+                menu.actions
+                    .iter()
+                    .zip(&menu_shortcuts)
+                    .map(|(action, shortcut)| monkeyshell_renderer::MenuItemView {
+                        label: menu.label_of(*action),
+                        icon: action.icon(),
+                        shortcut: shortcut.as_deref(),
+                        disabled: false,
+                        danger: action.is_danger(),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let menu_separators: Vec<usize> =
+            self.context_menu.as_ref().map(|menu| context_menu_separators(&menu.actions)).unwrap_or_default();
         let context_menu_view = self.context_menu.as_ref().map(|menu| monkeyshell_renderer::ContextMenuView {
             x: menu.x,
             y: menu.y,
             width: menu.item_width,
             item_height: menu.item_height,
-            items: &menu_labels,
+            items: &menu_items,
             highlighted: menu.hovered,
-            separator_before: context_menu_separator_index(&menu.actions),
+            separators: &menu_separators,
         });
 
+        let title_hover = self.title_hover;
         let title_views: Vec<monkeyshell_renderer::PaneTitleView<'_>> = title_data
             .iter()
-            .map(|(rect, text, branch, focused, broadcast, status)| monkeyshell_renderer::PaneTitleView {
+            .map(|(rect, text, branch, focused, broadcast, status, pane_id)| monkeyshell_renderer::PaneTitleView {
                 x: rect.x,
                 y: rect.y,
                 width: rect.width,
@@ -3407,6 +3516,8 @@ close_dont_ask_again: false,
                 focused: *focused,
                 broadcast: *broadcast,
                 status: *status,
+                hovered: title_hover.is_some_and(|hit| hit.pane == *pane_id),
+                close_hovered: title_hover.is_some_and(|hit| hit.pane == *pane_id && hit.on_close),
             })
             .collect();
         let needs_retry = renderer.render(&panels, Some(tab_bar_view), &title_views, context_menu_view, egui_output);

@@ -15,7 +15,7 @@ GPU-accelerated terminal emulator for Linux/GNOME/Wayland, built in Rust on top 
 
 ## Features
 
-- Tabs and a tree of split panes, each with its own title bar (title with agent status dot, close button, double-click to rename, drag to move), draggable dividers, with per-pane zoom, pane zoom toggle and input broadcast groups.
+- Tabs and a tree of split panes. The 36 px tab bar has rounded tabs (the active one merges with the pane and carries an accent line, inactive ones have their own fill and dimmer text, titles are cut with an ellipsis instead of overlapping), a status dot, a close button that is faint on inactive tabs and lights up on hover, a "+" right after the last tab and, at the right, icon buttons for Agents (with a counter of agents that need you), Changes, Ask Claude and Preferences whose tooltips show the shortcut (`show_toolbar_icons`). Each pane has a 24 px title bar (title with agent status dot, git branch chip, close button on hover or focus, double-click to rename, drag to move) and the focused one is marked with an accent underline. Context menus have icons, key hints, grouped separators and rounded corners with a shadow, never leave the window or sit under the bar, and the tab menu opens right under the bar. Draggable dividers, with per-pane zoom, pane zoom toggle and input broadcast groups.
 - Each tab shows a dot with the most urgent agent status among its panes (blocked, error, working, done; idle shows nothing), controlled by `agent_status_indicator`.
 - Agents overview (`show_agents`): one list with every pane of every tab, ordered blocked, error, working, done, idle, with state dot and text label, folder and git branch. Arrow keys and Enter or click jump to the pane (un-zooming another pane if needed); it refreshes live while open.
 - Mouse selection, PRIMARY and CLIPBOARD paste, large-paste safe, clickable links with a right-click menu.
@@ -104,7 +104,7 @@ The look of MonkeyShell's own menus and dialogs follows your terminal theme (sur
 ```toml
 [ui]
 accent = "#81a2be"          # dialogs, focus rings and selected rows; unset = automatic (the focus border color, or ANSI blue when it is a red too close to the danger color)
-show_toolbar_icons = true   # reserved for the tab bar icon buttons of a later release
+show_toolbar_icons = true   # icon buttons at the right of the tab bar (Agents with a counter, Changes, Ask Claude, Preferences); false hides them
 toasts = true               # in-window notices (agent finished, long command, config problems) while the window has focus; false keeps only desktop notifications
 ```
 

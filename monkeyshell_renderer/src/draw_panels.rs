@@ -202,6 +202,9 @@ impl<'window> Renderer<'window> {
         max_width: f32,
         max_height: f32,
     ) -> Option<CachedGlyph> {
+        if let Some(icon) = crate::chrome::icon_from_char(c) {
+            return crate::chrome::rasterize_icon(icon, metrics.font_size);
+        }
         let glyph = Self::rasterize_char_at(c, font_system, swash_cache, metrics, attrs)?;
         if max_width <= 0.0 || max_height <= 0.0 {
             return Some(glyph);
@@ -446,6 +449,7 @@ impl<'window> Renderer<'window> {
                     ndc_offset,
                     ndc_size,
                     color: Self::rgb_to_color(bg, background_opacity, premultiplied_alpha),
+                    shape: [0.0; 4],
                 });
             }
 
@@ -464,6 +468,7 @@ impl<'window> Renderer<'window> {
                     ndc_offset,
                     ndc_size,
                     color: Self::rgb_to_color(fg, 1.0, premultiplied_alpha),
+                    shape: [0.0; 4],
                 });
             }
 
@@ -482,6 +487,7 @@ impl<'window> Renderer<'window> {
                     ndc_offset,
                     ndc_size,
                     color: Self::rgb_to_color(fg, 1.0, premultiplied_alpha),
+                    shape: [0.0; 4],
                 });
             }
 
@@ -500,6 +506,7 @@ impl<'window> Renderer<'window> {
                         ndc_offset,
                         ndc_size,
                         color: Self::rgb_to_color(cursor_quad_color, 1.0, premultiplied_alpha),
+                        shape: [0.0; 4],
                     });
                 }
                 Some(monkeyshell_vt::CursorShape::Underline) => {
@@ -517,6 +524,7 @@ impl<'window> Renderer<'window> {
                         ndc_offset,
                         ndc_size,
                         color: Self::rgb_to_color(cursor_quad_color, 1.0, premultiplied_alpha),
+                        shape: [0.0; 4],
                     });
                 }
                 Some(monkeyshell_vt::CursorShape::HollowBlock) => {
@@ -535,6 +543,7 @@ impl<'window> Renderer<'window> {
                             ndc_offset,
                             ndc_size,
                             color: Self::rgb_to_color(cursor_quad_color, 1.0, premultiplied_alpha),
+                            shape: [0.0; 4],
                         });
                     }
                 }
@@ -575,6 +584,7 @@ impl<'window> Renderer<'window> {
                         ndc_offset,
                         ndc_size,
                         color: Self::rgb_to_color(fg, alpha, premultiplied_alpha),
+                        shape: [0.0; 4],
                     });
                 }
                 continue;

@@ -101,6 +101,8 @@ clicks (the window position and the nav pitch change between releases and
 sizes). Frames are about 3 MB, quantize them before committing. The latest
 set is in `docs/design/after-step3/`, the starting point in `docs/design/before/`.
 
+`docs/design/capture/capture7.py WIDTH HEIGHT [dark,owner,one,eight]` photographs the chrome (tab bar, pane titles, hover states, context menus) with several tabs, agent states and the owner's red theme; the output of the last run is in `docs/design/after-step7/`.
+
 ## Limits
 
 - Screenshots come from the frame MonkeyShell presents to the compositor, so

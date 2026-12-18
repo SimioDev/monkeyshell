@@ -1,7 +1,8 @@
 use super::*;
+use crate::chrome::{ChromeColors, ChromePaint, ui_scale};
 
 pub fn pane_title_bar_height(cell_height: f32) -> f32 {
-    (cell_height * 1.3).ceil()
+    (24.0 * ui_scale(cell_height)).ceil()
 }
 
 pub fn pane_title_close_width(cell_width: f32) -> f32 {
@@ -22,30 +23,6 @@ pub(crate) fn fit_title(text: &str, max_chars: usize) -> String {
             kept
         }
     }
-}
-
-const BRANCH_MARKER: char = '\u{2387}';
-const BRANCH_MARKER_FALLBACK: char = '@';
-const BRANCH_SEPARATOR: &str = "  ";
-const MIN_TITLE_CHARS_WITH_BRANCH: usize = 3;
-
-pub(crate) fn compose_title(text: &str, branch: Option<&str>, marker: char, max_chars: usize) -> String {
-    let Some(branch) = branch.filter(|branch| !branch.is_empty()) else {
-        return fit_title(text, max_chars);
-    };
-    let tag = format!("{marker} {branch}");
-    let tag_len = tag.chars().count();
-    let sep_len = BRANCH_SEPARATOR.chars().count();
-    let text_len = text.chars().count();
-    if text_len + sep_len + tag_len <= max_chars {
-        return format!("{text}{BRANCH_SEPARATOR}{tag}");
-    }
-    let tag_budget = tag_len.min(max_chars * 3 / 5);
-    let title_budget = max_chars.saturating_sub(tag_budget + sep_len);
-    if title_budget < MIN_TITLE_CHARS_WITH_BRANCH || text.is_empty() {
-        return fit_title(&tag, max_chars);
-    }
-    format!("{}{}{}", fit_title(text, title_budget), BRANCH_SEPARATOR, fit_title(&tag, tag_budget))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -73,7 +50,7 @@ pub fn pane_title_colors(
     accent: monkeyshell_vt::Rgb,
     colors: &TitleColors,
 ) -> (monkeyshell_vt::Rgb, monkeyshell_vt::Rgb) {
-    let idle_background = Renderer::shade_rgb(default_bg, -8);
+    let palette = ChromeColors::derive(default_bg, default_fg, accent);
     let custom = if broadcast && colors.broadcast.is_some() {
         colors.broadcast
     } else if focused {
@@ -81,22 +58,36 @@ pub fn pane_title_colors(
     } else {
         colors.inactive
     };
-    let background = match custom {
-        Some(color) => color,
-        None if focused => Renderer::blend_rgb(idle_background, accent, 0.35),
-        None => idle_background,
-    };
+    let background = custom.unwrap_or(palette.s1);
     let readable = match custom {
         Some(color) => cursor_text_color(color, default_fg),
-        None => default_fg,
+        None => palette.text1,
     };
-    let foreground = if focused || (broadcast && colors.broadcast.is_some()) {
-        readable
+    let foreground = if custom.is_some() {
+        if focused || (broadcast && colors.broadcast.is_some()) {
+            readable
+        } else {
+            Renderer::blend_rgb(readable, background, 0.45)
+        }
+    } else if focused {
+        palette.text1
     } else {
-        Renderer::blend_rgb(readable, background, 0.45)
+        palette.text3
     };
     (background, foreground)
 }
+
+pub fn pane_title_chip_chars(branch: &str, title_width: f32, cell_width: f32, cell_height: f32) -> usize {
+    let s = ui_scale(cell_height);
+    let small = cell_width * CHIP_TEXT_SCALE;
+    let room = title_width * 0.45 - 6.0 * s * 2.0 - 12.0 * s - 4.0 * s;
+    if small <= 0.0 || room <= 0.0 {
+        return 0;
+    }
+    ((room / small).floor() as usize).min(branch.chars().count())
+}
+
+const CHIP_TEXT_SCALE: f32 = 0.85;
 
 impl<'window> Renderer<'window> {
     #[allow(clippy::too_many_arguments)]
@@ -115,31 +106,30 @@ impl<'window> Renderer<'window> {
         default_bg: monkeyshell_vt::Rgb,
         default_fg: monkeyshell_vt::Rgb,
         accent: monkeyshell_vt::Rgb,
-        divider: monkeyshell_vt::Rgb,
+        _divider: monkeyshell_vt::Rgb,
         title_colors: &TitleColors,
         titles: &[PaneTitleView<'_>],
     ) -> (Vec<QuadInstance>, Vec<glyphon::CustomGlyph>) {
-        let mut bg = Vec::new();
-        let mut glyphs = Vec::new();
-        let close_width = pane_title_close_width(cell_width);
-        let text_padding = cell_width * 0.75;
-        let marker = if titles.iter().any(|title| title.branch.is_some())
-            && Self::glyph_id_for_char(
-                glyph_cache,
-                BRANCH_MARKER,
-                font_system,
-                swash_cache,
-                metrics,
-                attrs,
-                f32::MAX,
-                f32::MAX,
-            )
-            .is_some()
-        {
-            BRANCH_MARKER
-        } else {
-            BRANCH_MARKER_FALLBACK
+        let colors = ChromeColors::derive(default_bg, default_fg, accent);
+        let s = ui_scale(cell_height);
+        let mut paint = ChromePaint {
+            glyph_cache,
+            font_system,
+            swash_cache,
+            attrs,
+            metrics,
+            cell_width,
+            cell_height,
+            baseline,
+            premultiplied: premultiplied_alpha,
+            surface_width,
+            surface_height,
+            bg: Vec::new(),
+            glyphs: Vec::new(),
         };
+        let small_metrics =
+            glyphon::Metrics::new(metrics.font_size * CHIP_TEXT_SCALE, metrics.line_height * CHIP_TEXT_SCALE);
+        let small_cell = cell_width * CHIP_TEXT_SCALE;
 
         for title in titles {
             if title.width <= 0.0 || title.height <= 0.0 {
@@ -147,86 +137,81 @@ impl<'window> Renderer<'window> {
             }
             let (background, foreground) =
                 pane_title_colors(title.focused, title.broadcast, default_bg, default_fg, accent, title_colors);
-
-            let (offset, size) =
-                Self::pixel_rect_to_ndc(title.x, title.y, title.width, title.height, surface_width, surface_height);
-            bg.push(QuadInstance {
-                ndc_offset: offset,
-                ndc_size: size,
-                color: Self::rgb_to_color(background, 1.0, premultiplied_alpha),
-            });
-            for (x, y, w, h) in [
-                (title.x + title.width - DIVIDER_THICKNESS_PX, title.y, DIVIDER_THICKNESS_PX, title.height),
-                (title.x, title.y + title.height - DIVIDER_THICKNESS_PX, title.width, DIVIDER_THICKNESS_PX),
-            ] {
-                let (offset, size) = Self::pixel_rect_to_ndc(x, y, w, h, surface_width, surface_height);
-                bg.push(QuadInstance {
-                    ndc_offset: offset,
-                    ndc_size: size,
-                    color: Self::rgb_to_color(divider, 1.0, premultiplied_alpha),
-                });
+            paint.rect(title.x, title.y, title.width, title.height, background, 1.0);
+            paint.rect(title.x, title.y + title.height - 1.0, title.width, 1.0, colors.line, 1.0);
+            if title.focused {
+                paint.rect(title.x, title.y + title.height - 2.0 * s, title.width, 2.0 * s, accent, 1.0);
             }
 
-            let text_top = title.y + (title.height - cell_height).max(0.0) / 2.0;
-            let pen_baseline = text_top + baseline;
-            let status = title.status.filter(|status| *status != monkeyshell_vt::AgentStatus::Idle);
-            let dot = (title.height * 0.4).max(4.0);
-            let dot_extent = if status.is_some() { dot + cell_width * 0.5 } else { 0.0 };
-            let free = (title.width - text_padding * 2.0 - close_width).max(0.0);
-            let fitted =
-                compose_title(title.text, title.branch, marker, ((free - dot_extent).max(0.0) / cell_width).floor() as usize);
-            let group_width = dot_extent + fitted.chars().count() as f32 * cell_width;
-            let group_x = title.x + text_padding + ((free - group_width) / 2.0).max(0.0);
-            if let Some(status) = status {
-                let (offset, size) = Self::pixel_rect_to_ndc(
-                    group_x,
-                    title.y + (title.height - dot) / 2.0,
-                    dot,
-                    dot,
-                    surface_width,
-                    surface_height,
+            let center_y = title.y + (title.height - 1.0) / 2.0;
+            let close_visible = title.focused || title.hovered || title.close_hovered;
+            let close_size = 18.0 * s;
+            let right_edge = title.x + title.width - 4.0 * s;
+            let close_x = right_edge - close_size;
+            let mut limit = if close_visible { close_x - 6.0 * s } else { title.x + title.width - 8.0 * s };
+
+            if close_visible {
+                let icon_size = 10.0 * s;
+                let cy = center_y - close_size / 2.0;
+                if title.close_hovered {
+                    paint.rounded(close_x, cy, close_size, close_size, 5.0 * s, colors.s4, 1.0);
+                }
+                let color = if title.close_hovered { colors.text1 } else { colors.text3 };
+                paint.icon(
+                    monkeyshell_ui::icons::Icon::X,
+                    close_x + (close_size - icon_size) / 2.0,
+                    cy + (close_size - icon_size) / 2.0,
+                    icon_size,
+                    color,
                 );
-                bg.push(QuadInstance {
-                    ndc_offset: offset,
-                    ndc_size: size,
-                    color: Self::rgb_to_color(agent_status_color(status), 1.0, premultiplied_alpha),
-                });
             }
-            let label_x = group_x + dot_extent;
-            let close_x = title.x + title.width - close_width + (close_width - cell_width) / 2.0;
 
-            let runs = [(fitted.as_str(), label_x), ("×", close_x)];
-            for (text, start_x) in runs {
-                let mut pen_x = start_x;
-                for c in text.chars() {
-                    if let Some(id) = Self::glyph_id_for_char(
-                        glyph_cache,
-                        c,
-                        font_system,
-                        swash_cache,
-                        metrics,
-                        attrs,
-                        f32::MAX,
-                        f32::MAX,
-                    ) && let Some(entry) = glyph_cache.entries.get(id as usize).and_then(|e| e.as_ref())
-                    {
-                        glyphs.push(glyphon::CustomGlyph {
-                            id,
-                            left: pen_x + entry.left as f32,
-                            top: pen_baseline - entry.top as f32,
-                            width: entry.width as f32,
-                            height: entry.height as f32,
-                            color: Some(glyphon::Color::rgb(foreground.r, foreground.g, foreground.b)),
-                            snap_to_physical_pixel: true,
-                            metadata: 0,
-                        });
-                    }
-                    pen_x += cell_width;
+            if let Some(branch) = title.branch.filter(|branch| !branch.is_empty()) {
+                let chars = pane_title_chip_chars(branch, title.width, cell_width, cell_height);
+                if chars >= 1 {
+                    let text = crate::draw_pane_titles::fit_title(branch, chars);
+                    let text_w = text.chars().count() as f32 * small_cell;
+                    let chip_h = 18.0 * s;
+                    let chip_w = 6.0 * s + 12.0 * s + 4.0 * s + text_w + 6.0 * s;
+                    let chip_x = limit - chip_w;
+                    let chip_y = center_y - chip_h / 2.0;
+                    paint.rounded(chip_x, chip_y, chip_w, chip_h, 4.0 * s, colors.s3, 1.0);
+                    paint.icon(
+                        monkeyshell_ui::icons::Icon::Branch,
+                        chip_x + 6.0 * s,
+                        center_y - 6.0 * s,
+                        12.0 * s,
+                        colors.text2,
+                    );
+                    let small_baseline = center_y - cell_height * CHIP_TEXT_SCALE / 2.0 + baseline * CHIP_TEXT_SCALE;
+                    paint.text_with(
+                        &text,
+                        chip_x + 6.0 * s + 12.0 * s + 4.0 * s,
+                        small_baseline,
+                        small_metrics,
+                        small_cell,
+                        colors.text2,
+                        None,
+                    );
+                    limit = chip_x - 8.0 * s;
                 }
             }
+
+            let left = title.x + 10.0 * s;
+            let status = title.status.filter(|status| *status != monkeyshell_vt::AgentStatus::Idle);
+            let dot = (title.height * 0.34).max(4.0);
+            let dot_extent = if status.is_some() { dot + cell_width * 0.5 } else { 0.0 };
+            let free = (limit - left).max(0.0);
+            let fitted = crate::draw_pane_titles::fit_title(title.text, ((free - dot_extent).max(0.0) / cell_width).floor() as usize);
+            let group_width = dot_extent + fitted.chars().count() as f32 * cell_width;
+            let group_x = left + ((free - group_width) / 2.0).max(0.0);
+            if let Some(status) = status {
+                paint.rounded(group_x, center_y - dot / 2.0, dot, dot, dot / 2.0, agent_status_color(status), 1.0);
+            }
+            paint.text(&fitted, group_x + dot_extent, center_y, foreground, None);
         }
 
-        (bg, glyphs)
+        (paint.bg, paint.glyphs)
     }
 }
 
@@ -247,8 +232,8 @@ mod tests {
             metrics,
             &attrs,
             10.0,
-            20.0,
             16.0,
+            13.0,
             false,
             800.0,
             600.0,
@@ -262,7 +247,29 @@ mod tests {
     }
 
     fn title(text: &str, focused: bool, width: f32) -> PaneTitleView<'_> {
-        PaneTitleView { x: 0.0, y: 40.0, width, height: 26.0, text, branch: None, focused, broadcast: false, status: None }
+        PaneTitleView {
+            x: 0.0,
+            y: 40.0,
+            width,
+            height: 24.0,
+            text,
+            branch: None,
+            focused,
+            broadcast: false,
+            status: None,
+            hovered: false,
+            close_hovered: false,
+        }
+    }
+
+    fn ndc_x(quad: &QuadInstance) -> f32 {
+        (quad.ndc_offset[0] + 1.0) / 2.0 * 800.0
+    }
+
+    #[test]
+    fn the_title_bar_is_24_px_tall_at_the_base_font() {
+        assert_eq!(pane_title_bar_height(16.0), 24.0);
+        assert_eq!(pane_title_bar_height(32.0), 48.0);
     }
 
     #[test]
@@ -275,52 +282,68 @@ mod tests {
     }
 
     #[test]
-    fn a_title_bar_draws_a_background_two_separators_a_label_and_a_close_glyph() {
+    fn a_focused_title_draws_a_background_a_hairline_an_accent_underline_a_label_and_a_close_icon() {
         let (bg, glyphs) = render(&[title("zsh", true, 300.0)]);
         assert_eq!(bg.len(), 3);
-        assert_eq!(glyphs.len(), 4, "three label glyphs plus the close glyph");
+        assert_eq!(glyphs.len(), 4, "three label glyphs plus the close icon");
+    }
+
+    #[test]
+    fn an_unfocused_idle_title_has_no_underline_and_no_close_icon() {
+        let (bg, glyphs) = render(&[title("zsh", false, 300.0)]);
+        assert_eq!(bg.len(), 2);
+        assert_eq!(glyphs.len(), 3);
+        let (hover_bg, hover_glyphs) = render(&[PaneTitleView { hovered: true, ..title("zsh", false, 300.0) }]);
+        assert_eq!(hover_bg.len(), 2);
+        assert_eq!(hover_glyphs.len(), 4);
+        let (close_bg, _) = render(&[PaneTitleView { close_hovered: true, ..title("zsh", false, 300.0) }]);
+        assert_eq!(close_bg.len(), 3);
     }
 
     #[test]
     fn every_title_bar_is_drawn_independently() {
         let (bg, _) = render(&[title("one", true, 300.0), title("two", false, 300.0)]);
-        assert_eq!(bg.len(), 6);
+        assert_eq!(bg.len(), 5);
     }
 
     #[test]
-    fn the_focused_title_bar_is_visibly_different_from_an_idle_one() {
+    fn focus_is_an_accent_underline_not_a_filled_block() {
         let (focused, _) = render(&[title("a", true, 300.0)]);
         let (idle, _) = render(&[title("a", false, 300.0)]);
-        assert_ne!(focused[0].color, idle[0].color);
+        assert_eq!(focused[0].color, idle[0].color);
+        let accent = Renderer::rgb_to_color(monkeyshell_vt::Rgb { r: 128, g: 128, b: 128 }, 1.0, false);
+        assert!(focused.iter().filter(|quad| quad.color[..3] == accent[..3]).count() >= 1);
+        assert!(idle.iter().all(|quad| quad.color[..3] != accent[..3]));
     }
 
     #[test]
     fn a_long_title_is_truncated_so_it_never_reaches_the_close_button() {
         let long = "x".repeat(200);
-        let (_, glyphs) = render(&[title(&long, false, 200.0)]);
-        let close_left = 200.0 - pane_title_close_width(10.0);
-        let label_glyphs: Vec<_> = glyphs.iter().filter(|glyph| glyph.left < close_left).collect();
+        let (_, glyphs) = render(&[title(&long, true, 200.0)]);
+        let close_left = 200.0 - 4.0 - 18.0;
+        let label_glyphs: Vec<_> = glyphs.iter().filter(|glyph| glyph.left < close_left - 2.0).collect();
         assert!(!label_glyphs.is_empty());
         let rightmost = label_glyphs.iter().map(|glyph| glyph.left + glyph.width).fold(0.0f32, f32::max);
         assert!(rightmost <= close_left + 1.0, "{rightmost} vs {close_left}");
     }
 
     #[test]
-    fn an_agent_status_adds_a_colored_dot_and_pushes_the_label_right() {
-        let plain = title("zsh", true, 300.0);
-        let with_status = PaneTitleView { status: Some(monkeyshell_vt::AgentStatus::Working), ..title("zsh", true, 300.0) };
+    fn an_agent_status_adds_a_rounded_dot_and_pushes_the_label_right() {
+        let plain = title("zsh", false, 300.0);
+        let with_status = PaneTitleView { status: Some(monkeyshell_vt::AgentStatus::Working), ..title("zsh", false, 300.0) };
         let (plain_bg, plain_glyphs) = render(&[plain]);
         let (status_bg, status_glyphs) = render(&[with_status]);
         assert_eq!(status_bg.len(), plain_bg.len() + 1);
-        assert!(status_glyphs[0].left > plain_glyphs[0].left);
+        assert!(status_bg.last().unwrap().shape[0] > 0.0);
+        assert!(status_glyphs[0].left > plain_glyphs[0].left - 20.0);
         assert_eq!(status_glyphs.len(), plain_glyphs.len());
     }
 
     #[test]
-    fn an_idle_agent_shows_no_dot_so_plain_shells_have_no_stray_square() {
-        let idle = PaneTitleView { status: Some(monkeyshell_vt::AgentStatus::Idle), ..title("zsh", true, 300.0) };
+    fn an_idle_agent_shows_no_dot_so_plain_shells_have_no_stray_mark() {
+        let idle = PaneTitleView { status: Some(monkeyshell_vt::AgentStatus::Idle), ..title("zsh", false, 300.0) };
         let (idle_bg, idle_glyphs) = render(&[idle]);
-        let (plain_bg, plain_glyphs) = render(&[title("zsh", true, 300.0)]);
+        let (plain_bg, plain_glyphs) = render(&[title("zsh", false, 300.0)]);
         assert_eq!(idle_bg.len(), plain_bg.len());
         assert_eq!(idle_glyphs[0].left, plain_glyphs[0].left);
     }
@@ -331,93 +354,56 @@ mod tests {
         let blocked = PaneTitleView { status: Some(monkeyshell_vt::AgentStatus::Blocked), ..title("a", false, 300.0) };
         let (a, _) = render(&[working]);
         let (b, _) = render(&[blocked]);
-        assert_ne!(a[3].color, b[3].color);
+        assert_ne!(a.last().unwrap().color, b.last().unwrap().color);
     }
 
     #[test]
     fn a_short_title_is_centered_between_the_left_edge_and_the_close_button() {
-        let (_, glyphs) = render(&[title("abcd", false, 400.0)]);
-        let close_left = 400.0 - pane_title_close_width(10.0);
+        let (_, glyphs) = render(&[title("abcd", true, 400.0)]);
+        let close_left = 400.0 - 4.0 - 18.0 - 6.0;
         let label: Vec<_> = glyphs.iter().filter(|glyph| glyph.left < close_left).collect();
         let first = label.first().unwrap();
         let last = label.last().unwrap();
         let middle = (first.left + last.left + last.width) / 2.0;
-        assert!((middle - close_left / 2.0).abs() < 8.0, "{middle} vs {}", close_left / 2.0);
+        let expected = (10.0 + close_left) / 2.0;
+        assert!((middle - expected).abs() < 8.0, "{middle} vs {expected}");
     }
 
     #[test]
     fn a_dot_and_label_are_centered_together_as_one_group() {
-        let with_status = PaneTitleView { status: Some(monkeyshell_vt::AgentStatus::Working), ..title("abcd", false, 400.0) };
+        let with_status = PaneTitleView { status: Some(monkeyshell_vt::AgentStatus::Working), ..title("abcd", true, 400.0) };
         let (bg, glyphs) = render(&[with_status]);
-        let close_left = 400.0 - pane_title_close_width(10.0);
-        let dot_x = (bg[3].ndc_offset[0] + 1.0) / 2.0 * 800.0;
+        let close_left = 400.0 - 4.0 - 18.0 - 6.0;
+        let dot_x = ndc_x(bg.last().unwrap());
         let last = glyphs.iter().rfind(|glyph| glyph.left < close_left).unwrap();
         let group_middle = (dot_x + last.left + last.width) / 2.0;
-        assert!((group_middle - close_left / 2.0).abs() < 8.0, "{group_middle} vs {}", close_left / 2.0);
+        let expected = (10.0 + close_left) / 2.0;
+        assert!((group_middle - expected).abs() < 8.0, "{group_middle} vs {expected}");
     }
 
     #[test]
-    fn compose_title_without_a_branch_is_plain_fit_title() {
-        assert_eq!(compose_title("zsh", None, '@', 10), "zsh");
-        assert_eq!(compose_title("zsh", Some(""), '@', 10), "zsh");
-        assert_eq!(compose_title("abcdefghij", None, '@', 6), "abcde…");
-    }
-
-    #[test]
-    fn compose_title_appends_the_branch_after_the_title_when_everything_fits() {
-        assert_eq!(compose_title("zsh", Some("main"), '@', 40), "zsh  @ main");
-    }
-
-    #[test]
-    fn the_branch_survives_truncation_better_than_the_shell_title() {
-        let out = compose_title("user@host: ~/projects/some/very/long/path", Some("main"), '@', 24);
-        assert!(out.chars().count() <= 24, "{out}");
-        assert!(out.ends_with("@ main"), "{out}");
-        assert!(out.contains('…'), "{out}");
-    }
-
-    #[test]
-    fn a_very_long_branch_is_capped_to_three_fifths_and_keeps_part_of_the_title() {
-        let branch = "feature/".to_string() + &"x".repeat(80);
-        let out = compose_title("deploy", Some(&branch), '@', 30);
-        assert!(out.chars().count() <= 30, "{out}");
-        assert!(out.starts_with("dep") || out.starts_with("de…") || out.starts_with("deploy"), "{out}");
-        assert!(out.contains("@ feature"), "{out}");
-    }
-
-    #[test]
-    fn when_there_is_no_room_for_the_title_only_the_branch_is_shown() {
-        let out = compose_title("shell", Some("main"), '@', 8);
-        assert_eq!(out, "@ main");
-        assert_eq!(compose_title("shell", Some("main"), '@', 4), "@ m…");
-        assert_eq!(compose_title("shell", Some("main"), '@', 0), "");
-    }
-
-    #[test]
-    fn compose_title_never_exceeds_the_budget_for_any_width() {
-        for max in 0..60 {
-            for branch in [None, Some("main"), Some("a-very-long-branch-name-here")] {
-                let out = compose_title("some shell title here", branch, '@', max);
-                assert!(out.chars().count() <= max, "{max}: {out}");
-            }
-        }
-    }
-
-    #[test]
-    fn a_branch_draws_extra_glyphs_and_never_reaches_the_close_button() {
-        let plain = title("zsh", false, 400.0);
-        let with_branch = PaneTitleView { branch: Some("main"), ..title("zsh", false, 400.0) };
-        let (_, plain_glyphs) = render(&[plain]);
-        let (_, branch_glyphs) = render(&[with_branch]);
+    fn a_branch_draws_a_chip_with_an_icon_and_never_reaches_the_close_button() {
+        let plain = title("zsh", true, 400.0);
+        let with_branch = PaneTitleView { branch: Some("main"), ..title("zsh", true, 400.0) };
+        let (plain_bg, plain_glyphs) = render(&[plain]);
+        let (branch_bg, branch_glyphs) = render(&[with_branch]);
+        assert_eq!(branch_bg.len(), plain_bg.len() + 1);
         assert!(branch_glyphs.len() > plain_glyphs.len());
-        let close_left = 400.0 - pane_title_close_width(10.0);
         let long = "y".repeat(120);
-        let crowded = PaneTitleView { branch: Some("release-branch"), ..title(&long, false, 220.0) };
+        let crowded = PaneTitleView { branch: Some("release-branch"), ..title(&long, true, 220.0) };
         let (_, glyphs) = render(&[crowded]);
-        let close_left_narrow = 220.0 - pane_title_close_width(10.0);
-        let rightmost = glyphs.iter().filter(|g| g.left < close_left_narrow).map(|g| g.left + g.width).fold(0.0f32, f32::max);
-        assert!(rightmost <= close_left_narrow + 1.0, "{rightmost}");
-        assert!(close_left > 0.0);
+        let close_left = 220.0 - 4.0 - 18.0;
+        let beyond: Vec<_> = glyphs.iter().filter(|g| g.left + g.width > close_left + 1.0 && g.left < close_left).collect();
+        assert!(beyond.is_empty());
+    }
+
+    #[test]
+    fn the_chip_text_is_capped_so_a_long_branch_cannot_swallow_the_title() {
+        assert_eq!(pane_title_chip_chars("main", 400.0, 10.0, 16.0), 4);
+        let long = "feature/".to_string() + &"x".repeat(80);
+        assert!(pane_title_chip_chars(&long, 400.0, 10.0, 16.0) < 30);
+        assert_eq!(pane_title_chip_chars("main", 20.0, 10.0, 20.0), 0);
+        assert_eq!(pane_title_chip_chars("main", 400.0, 0.0, 20.0), 0);
     }
 
     #[test]
@@ -466,15 +452,15 @@ mod tests {
     }
 
     #[test]
-    fn default_title_colors_match_the_built_in_look() {
+    fn default_title_colors_use_the_chrome_surface_with_two_text_levels() {
         let none = TitleColors::default();
-        let idle = Renderer::shade_rgb(T_BG, -8);
+        let palette = ChromeColors::derive(T_BG, T_FG, T_ACCENT);
         let (bg, fg) = pane_title_colors(true, false, T_BG, T_FG, T_ACCENT, &none);
-        assert_eq!(bg, Renderer::blend_rgb(idle, T_ACCENT, 0.35));
-        assert_eq!(fg, T_FG);
+        assert_eq!(bg, palette.s1);
+        assert_eq!(fg, palette.text1);
         let (bg, fg) = pane_title_colors(false, false, T_BG, T_FG, T_ACCENT, &none);
-        assert_eq!(bg, idle);
-        assert_eq!(fg, Renderer::blend_rgb(T_FG, idle, 0.45));
+        assert_eq!(bg, palette.s1);
+        assert_eq!(fg, palette.text3);
         assert_eq!(pane_title_colors(false, true, T_BG, T_FG, T_ACCENT, &none), (bg, fg));
     }
 

@@ -1049,7 +1049,7 @@
       },
       "show_toolbar_icons": {
         "range": "true or false",
-        "d": "Reserved for the icon buttons for Agents, Changes, Ask Claude and Preferences at the right of the tab bar, which arrive in a later release. The key is already read and saved; false will hide those buttons. The shortcuts and the menu entries are not affected."
+        "d": "Shows the icon buttons for Agents (with a counter of agents that need you), Changes, Ask Claude and Preferences at the right of the tab bar; each opens its panel and its tooltip shows the shortcut. false hides them and gives the room back to the tabs. The shortcuts and the menu entries are not affected."
       },
       "toasts": {
         "range": "true or false",

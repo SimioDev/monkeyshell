@@ -419,10 +419,18 @@ impl App {
                     self.scroll_dirty = true;
                 }
             }
+            WindowEvent::CursorLeft { .. } => {
+                if self.tab_hover != monkeyshell_renderer::TabHover::None || self.title_hover.is_some() {
+                    self.tab_hover = monkeyshell_renderer::TabHover::None;
+                    self.title_hover = None;
+                    self.context_menu_dirty = true;
+                }
+            }
             WindowEvent::CursorMoved { position, .. } => {
                 self.mouse_pos = (position.x, position.y);
                 self.update_hovered_url(position.x, position.y);
                 self.update_divider_cursor(position.x, position.y);
+                self.update_chrome_hover(position.x, position.y);
                 if self.divider_drag.is_some() {
                     self.drag_divider(position.x, position.y);
                 } else if let Some(dragging_index) = self.dragging_tab {

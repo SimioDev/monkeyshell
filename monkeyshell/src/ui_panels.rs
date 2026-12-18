@@ -288,14 +288,7 @@ impl App {
     }
 
     pub(crate) fn tab_rect_px(&self, index: usize, width: f32) -> Option<PixelRect> {
-        let bar = build_tab_bar_with_status(
-            &self.tabs,
-            &self.panes,
-            width,
-            self.chrome_cell_size.0,
-            self.chrome_cell_size.1,
-            self.config.features.agent_status_indicator,
-        );
+        let bar = self.tab_bar_for(width);
         crate::tab_bar::tab_rect(&bar, index)
     }
 

@@ -600,7 +600,7 @@ mod tests {
 
         let entries = app.plugin_menu_entries();
         assert_eq!(entries[0].shortcut.as_deref(), Some("ctrl+shift+m"));
-        assert_eq!(entries[0].menu_label, "Shout  (ctrl+shift+m)");
+        assert_eq!(entries[0].menu_label, "Shout");
         let palette = app
             .build_palette_entries()
             .into_iter()
