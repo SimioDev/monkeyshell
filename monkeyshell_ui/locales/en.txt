@@ -389,3 +389,4 @@ config.issue.invalid_value = {path} has an invalid value (e.g. a bad color); usi
 prefs.language = Language / Idioma
 prefs.language_auto = Automatic (system)
 prefs.language_note = Applies instantly to every window, menu and message.
+prefs.preset_default = Default (current)

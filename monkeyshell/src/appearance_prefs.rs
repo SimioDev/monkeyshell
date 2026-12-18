@@ -8,6 +8,14 @@ use monkeyshell_vt::Rgb;
 const COLOR_NAMES: [&str; 8] =
     ["color.black", "color.red", "color.green", "color.yellow", "color.blue", "color.magenta", "color.cyan", "color.white"];
 
+fn preset_label(index: usize) -> &'static str {
+    match PALETTE_PRESETS.get(index) {
+        Some(_) if index == 0 => tr("prefs.preset_default"),
+        Some(preset) => preset.name,
+        None => "",
+    }
+}
+
 pub(crate) fn rgb_to_array(rgb: Rgb) -> [u8; 3] {
     [rgb.r, rgb.g, rgb.b]
 }
@@ -46,7 +54,7 @@ fn optional_color(ui: &mut egui::Ui, label: &str, value: &mut Option<Rgb>, fallb
 }
 
 pub(crate) fn show(ui: &mut egui::Ui, appearance: &mut Appearance, preset_selected: &mut usize) {
-    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+    ui.scope(|ui| {
         ui.heading(tr("prefs.appearance"));
         ui.label(tr("prefs.palette_bold_text_cursor_and_pane"));
         ui.add_space(8.0);
@@ -54,15 +62,15 @@ pub(crate) fn show(ui: &mut egui::Ui, appearance: &mut Appearance, preset_select
         ui.label(egui::RichText::new(tr("prefs.palette")).strong());
         ui.horizontal(|ui| {
             let matching = preset_index(appearance);
-            let selected = PALETTE_PRESETS.get(*preset_selected).map_or(tr("prefs.palette_custom"), |preset| preset.name);
+            let selected = PALETTE_PRESETS.get(*preset_selected).map_or(tr("prefs.palette_custom"), |_| preset_label(*preset_selected));
             let shown = match matching {
                 Some(index) if index == *preset_selected => selected.to_string(),
-                Some(index) => tr_args("prefs.palette_matches", &[("name", selected), ("other", PALETTE_PRESETS[index].name)]),
+                Some(index) => tr_args("prefs.palette_matches", &[("name", selected), ("other", preset_label(index))]),
                 None => tr_args("prefs.palette_customised", &[("name", selected)]),
             };
             egui::ComboBox::from_id_salt("appearance_palette_preset").selected_text(shown).show_ui(ui, |ui| {
-                for (index, preset) in PALETTE_PRESETS.iter().enumerate() {
-                    ui.selectable_value(preset_selected, index, preset.name);
+                for index in 0..PALETTE_PRESETS.len() {
+                    ui.selectable_value(preset_selected, index, preset_label(index));
                 }
             });
             if ui.button(tr("prefs.apply_preset")).clicked() {

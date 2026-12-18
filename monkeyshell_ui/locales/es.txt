@@ -26,7 +26,7 @@ ask.cancel_esc = Cancelar (Esc)
 ask.preview = Vista previa de lo que se enviará
 ask.characters = {count} caracteres
 ask.ask_again = Preguntar de nuevo
-ask.copy_answer = Copiar respuesta
+ask.copy_answer = Copiar
 ask.cancel = Cancelar
 ask.retry = Reintentar
 ask.open_features = Abrir ajustes de Funciones
@@ -274,7 +274,7 @@ prefs.command = Comando
 prefs.empty_interactive_shell = vacío = shell interactivo
 prefs.a_command_runs_as_shell_c = Un comando se ejecuta como: shell -c "comando", pasado como un solo argumento y sin sustituciones de MonkeyShell.
 prefs.start_folder = Carpeta de inicio
-prefs.empty_same_folder_as_the_focused = vacío = la misma carpeta que el panel activo
+prefs.empty_same_folder_as_the_focused = vacío = carpeta del panel activo
 prefs.scrollback = Historial
 prefs.history_lines = Líneas de historial
 prefs.scroll_to_the_bottom_on_new = Ir al final con cada salida nueva
@@ -389,3 +389,4 @@ config.issue.invalid_value = {path} tiene un valor no válido (p. ej. un color i
 prefs.language = Language / Idioma
 prefs.language_auto = Automático (sistema)
 prefs.language_note = Se aplica al instante a todas las ventanas, menús y mensajes.
+prefs.preset_default = Predeterminada (actual)

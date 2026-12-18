@@ -962,9 +962,10 @@ close_dont_ask_again: false,
         let full_output = ctx.run_pass(raw_input, |ctx| {
             egui::Window::new(tr("prefs.preferences"))
                 .id(egui::Id::unique("preferences_window"))
+                .max_height((ctx.content_rect().height() - 24.0).max(240.0))
                 .collapsible(false)
                 .resizable(false)
-                .default_size([560.0, 420.0])
+                .default_size([560.0, (ctx.content_rect().height() - 48.0).clamp(300.0, 560.0)])
                 .show(ctx, |ui| {
                     egui::Panel::left("preferences_nav")
                         .resizable(false)
@@ -975,78 +976,81 @@ close_dont_ask_again: false,
                             }
                         });
                     egui::CentralPanel::default().show(ui, |ui| {
+                        egui::ScrollArea::vertical().id_salt("preferences_page").auto_shrink([false, false]).max_height((ui.available_height() - 52.0).max(160.0)).show(ui, |ui| {
                         match section {
                             PreferencesSection::Global => {
-                                ui.heading(tr("prefs.global"));
-                                if let Some(notice) = config_notice.as_ref() {
-                                    ui.colored_label(
-                                        ui.visuals().warn_fg_color,
-                                        tr_args("prefs.config_problem", &[("notice", notice)]),
-                                    );
-                                    ui.add_space(4.0);
-                                }
-                                ui.label(tr("prefs.font_transparency_and_the_colors_monkeyshell"));
-                                ui.add_space(8.0);
+                                ui.scope(|ui| {
+                                    ui.heading(tr("prefs.global"));
+                                    if let Some(notice) = config_notice.as_ref() {
+                                        ui.colored_label(
+                                            ui.visuals().warn_fg_color,
+                                            tr_args("prefs.config_problem", &[("notice", notice)]),
+                                        );
+                                        ui.add_space(4.0);
+                                    }
+                                    ui.label(tr("prefs.font_transparency_and_the_colors_monkeyshell"));
+                                    ui.add_space(8.0);
 
-                                ui.label(egui::RichText::new(tr("prefs.language")).strong());
-                                egui::ComboBox::from_id_salt("ui_language")
-                                    .selected_text(crate::labels::language_text(ui_language))
-                                    .show_ui(ui, |ui| {
-                                        for candidate in monkeyshell_config::UiLanguage::ALL {
-                                            ui.selectable_value(&mut ui_language, candidate, crate::labels::language_text(candidate));
+                                    ui.label(egui::RichText::new(tr("prefs.language")).strong());
+                                    egui::ComboBox::from_id_salt("ui_language")
+                                        .selected_text(crate::labels::language_text(ui_language))
+                                        .show_ui(ui, |ui| {
+                                            for candidate in monkeyshell_config::UiLanguage::ALL {
+                                                ui.selectable_value(&mut ui_language, candidate, crate::labels::language_text(candidate));
+                                            }
+                                        });
+                                    ui.label(tr("prefs.language_note"));
+                                    ui.add_space(8.0);
+                                    ui.separator();
+                                    ui.add_space(6.0);
+
+                                    ui.label(egui::RichText::new(tr("prefs.font")).strong());
+                                    ui.add(
+                                        egui::Slider::new(
+                                            &mut font_size,
+                                            monkeyshell_config::MIN_FONT_SIZE
+                                                ..=monkeyshell_config::MAX_FONT_SIZE,
+                                        )
+                                        .text(tr("prefs.font_size")),
+                                    );
+                                    ui.add(
+                                        egui::Slider::new(&mut opacity, 0.0..=1.0)
+                                            .text(tr("prefs.background_opacity")),
+                                    );
+
+                                    ui.add_space(10.0);
+                                    ui.separator();
+                                    ui.add_space(6.0);
+                                    ui.label(egui::RichText::new(tr("prefs.colors")).strong());
+                                    ui.horizontal(|ui| {
+                                        ui.label(tr("prefs.foreground"));
+                                        ui.color_edit_button_srgb(&mut foreground);
+                                    });
+                                    ui.horizontal(|ui| {
+                                        ui.label(tr("prefs.background"));
+                                        ui.color_edit_button_srgb(&mut background);
+                                    });
+                                    ui.horizontal(|ui| {
+                                        ui.label(tr("prefs.divider"));
+                                        ui.color_edit_button_srgb(&mut divider);
+                                    });
+                                    ui.horizontal(|ui| {
+                                        ui.label(tr("prefs.focus_border"));
+                                        ui.color_edit_button_srgb(&mut focus_border);
+                                    });
+                                    ui.horizontal(|ui| {
+                                        ui.checkbox(&mut selection_enabled, tr("prefs.custom_selection_color"));
+                                        if selection_enabled {
+                                            ui.color_edit_button_srgb(&mut selection);
                                         }
                                     });
-                                ui.label(tr("prefs.language_note"));
-                                ui.add_space(8.0);
-                                ui.separator();
-                                ui.add_space(6.0);
-
-                                ui.label(egui::RichText::new(tr("prefs.font")).strong());
-                                ui.add(
-                                    egui::Slider::new(
-                                        &mut font_size,
-                                        monkeyshell_config::MIN_FONT_SIZE
-                                            ..=monkeyshell_config::MAX_FONT_SIZE,
-                                    )
-                                    .text(tr("prefs.font_size")),
-                                );
-                                ui.add(
-                                    egui::Slider::new(&mut opacity, 0.0..=1.0)
-                                        .text(tr("prefs.background_opacity")),
-                                );
-
-                                ui.add_space(10.0);
-                                ui.separator();
-                                ui.add_space(6.0);
-                                ui.label(egui::RichText::new(tr("prefs.colors")).strong());
-                                ui.horizontal(|ui| {
-                                    ui.label(tr("prefs.foreground"));
-                                    ui.color_edit_button_srgb(&mut foreground);
-                                });
-                                ui.horizontal(|ui| {
-                                    ui.label(tr("prefs.background"));
-                                    ui.color_edit_button_srgb(&mut background);
-                                });
-                                ui.horizontal(|ui| {
-                                    ui.label(tr("prefs.divider"));
-                                    ui.color_edit_button_srgb(&mut divider);
-                                });
-                                ui.horizontal(|ui| {
-                                    ui.label(tr("prefs.focus_border"));
-                                    ui.color_edit_button_srgb(&mut focus_border);
-                                });
-                                ui.horizontal(|ui| {
-                                    ui.checkbox(&mut selection_enabled, tr("prefs.custom_selection_color"));
-                                    if selection_enabled {
-                                        ui.color_edit_button_srgb(&mut selection);
-                                    }
                                 });
                             }
                             PreferencesSection::Appearance => {
                                 crate::appearance_prefs::show(ui, &mut appearance, &mut palette_preset_selected);
                             }
                             PreferencesSection::Terminal => {
-                                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                                ui.scope(|ui| {
                                     ui.heading(tr("prefs.terminal"));
                                     ui.label(tr("prefs.shell_startup_and_behaviour_changes_to"));
                                     ui.add_space(8.0);
@@ -1512,6 +1516,7 @@ close_dont_ask_again: false,
                                 ui.label(tr_args("prefs.repository", &[("url", ABOUT_REPOSITORY)]));
                             }
                         }
+                        });
                         ui.separator();
                         if ui.button(tr("prefs.close")).clicked() {
                             should_close = true;
