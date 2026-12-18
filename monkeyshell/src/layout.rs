@@ -386,40 +386,67 @@ fn collect_rects(node: &SplitNode, rect: PixelRect, out: &mut HashMap<PaneId, Pi
     }
 }
 
+const NAVIGATE_EPSILON: f32 = 1.0;
+
+fn span_overlap(a_start: f32, a_len: f32, b_start: f32, b_len: f32) -> f32 {
+    (a_start + a_len).min(b_start + b_len) - a_start.max(b_start)
+}
+
 pub fn navigate(
     rects: &HashMap<PaneId, PixelRect>,
     current: PaneId,
     direction: Direction,
 ) -> Option<PaneId> {
-    let current_rect = rects.get(&current)?;
-    let current_center = current_rect.center();
-    rects
-        .iter()
-        .filter(|(id, rect)| **id != current && is_in_direction(current_center, rect.center(), direction))
-        .min_by(|(a_id, a), (b_id, b)| {
-            let a_dist = distance(current_center, a.center());
-            let b_dist = distance(current_center, b.center());
-            a_dist
-                .partial_cmp(&b_dist)
-                .unwrap_or(std::cmp::Ordering::Equal)
-                .then(a.y.partial_cmp(&b.y).unwrap_or(std::cmp::Ordering::Equal))
-                .then(a.x.partial_cmp(&b.x).unwrap_or(std::cmp::Ordering::Equal))
-                .then(a_id.cmp(b_id))
-        })
-        .map(|(id, _)| *id)
-}
-
-fn is_in_direction(from: (f32, f32), to: (f32, f32), direction: Direction) -> bool {
-    match direction {
-        Direction::Left => to.0 < from.0,
-        Direction::Right => to.0 > from.0,
-        Direction::Up => to.1 < from.1,
-        Direction::Down => to.1 > from.1,
+    let cur = rects.get(&current)?;
+    let (cur_cx, cur_cy) = cur.center();
+    let mut best: Option<(PaneId, f32, f32, f32, f32, f32)> = None;
+    for (id, rect) in rects.iter().filter(|(id, _)| **id != current) {
+        let (gap, overlap, center_offset) = match direction {
+            Direction::Left => (
+                cur.x - (rect.x + rect.width),
+                span_overlap(cur.y, cur.height, rect.y, rect.height),
+                (rect.center().1 - cur_cy).abs(),
+            ),
+            Direction::Right => (
+                rect.x - (cur.x + cur.width),
+                span_overlap(cur.y, cur.height, rect.y, rect.height),
+                (rect.center().1 - cur_cy).abs(),
+            ),
+            Direction::Up => (
+                cur.y - (rect.y + rect.height),
+                span_overlap(cur.x, cur.width, rect.x, rect.width),
+                (rect.center().0 - cur_cx).abs(),
+            ),
+            Direction::Down => (
+                rect.y - (cur.y + cur.height),
+                span_overlap(cur.x, cur.width, rect.x, rect.width),
+                (rect.center().0 - cur_cx).abs(),
+            ),
+        };
+        if gap < -NAVIGATE_EPSILON || overlap <= NAVIGATE_EPSILON {
+            continue;
+        }
+        let key = (*id, gap.max(0.0), -overlap, center_offset, rect.y, rect.x);
+        let better = match &best {
+            None => true,
+            Some(b) => {
+                let ord = key
+                    .1
+                    .partial_cmp(&b.1)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+                    .then(key.2.partial_cmp(&b.2).unwrap_or(std::cmp::Ordering::Equal))
+                    .then(key.3.partial_cmp(&b.3).unwrap_or(std::cmp::Ordering::Equal))
+                    .then(key.4.partial_cmp(&b.4).unwrap_or(std::cmp::Ordering::Equal))
+                    .then(key.5.partial_cmp(&b.5).unwrap_or(std::cmp::Ordering::Equal))
+                    .then(key.0.cmp(&b.0));
+                ord == std::cmp::Ordering::Less
+            }
+        };
+        if better {
+            best = Some(key);
+        }
     }
-}
-
-fn distance(a: (f32, f32), b: (f32, f32)) -> f32 {
-    ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt()
+    best.map(|b| b.0)
 }
 
 pub fn hit_test_pane(rects: &HashMap<PaneId, PixelRect>, x: f32, y: f32) -> Option<PaneId> {
@@ -993,6 +1020,52 @@ mod tests {
         let before = root.clone();
         root.sanitize();
         assert_eq!(root, before);
+    }
+
+    fn one_on_top_two_below(top: f32, bottom_left: f32) -> HashMap<PaneId, PixelRect> {
+        let root = SplitNode::Split {
+            orientation: Orientation::Horizontal,
+            children: vec![
+                (SplitNode::Leaf(PaneId::new(1)), top),
+                (
+                    SplitNode::Split {
+                        orientation: Orientation::Vertical,
+                        children: vec![
+                            (SplitNode::Leaf(PaneId::new(2)), bottom_left),
+                            (SplitNode::Leaf(PaneId::new(3)), 1.0 - bottom_left),
+                        ],
+                    },
+                    1.0 - top,
+                ),
+            ],
+        };
+        compute_rects(&root, FULL_WINDOW, None)
+    }
+
+    #[test]
+    fn from_the_bottom_right_pane_left_goes_to_the_bottom_left_pane_not_the_top_one() {
+        for (top, bottom_left) in [(0.5, 0.5), (0.6, 0.05), (0.7, 0.1), (0.3, 0.2), (0.8, 0.02)] {
+            let rects = one_on_top_two_below(top, bottom_left);
+            assert_eq!(navigate(&rects, PaneId::new(3), Direction::Left), Some(PaneId::new(2)), "{top} {bottom_left}");
+            assert_eq!(navigate(&rects, PaneId::new(2), Direction::Right), Some(PaneId::new(3)), "{top} {bottom_left}");
+        }
+    }
+
+    #[test]
+    fn vertical_moves_in_a_top_and_two_bottom_layout_reach_the_pane_that_is_really_adjacent() {
+        let rects = one_on_top_two_below(0.6, 0.05);
+        assert_eq!(navigate(&rects, PaneId::new(3), Direction::Up), Some(PaneId::new(1)));
+        assert_eq!(navigate(&rects, PaneId::new(2), Direction::Up), Some(PaneId::new(1)));
+        assert_eq!(navigate(&rects, PaneId::new(1), Direction::Down), Some(PaneId::new(3)));
+        assert_eq!(navigate(&rects, PaneId::new(2), Direction::Left), None);
+        assert_eq!(navigate(&rects, PaneId::new(3), Direction::Right), None);
+        assert_eq!(navigate(&rects, PaneId::new(1), Direction::Left), None);
+    }
+
+    #[test]
+    fn going_down_from_a_wide_pane_prefers_the_lower_pane_under_its_center() {
+        let rects = one_on_top_two_below(0.5, 0.5);
+        assert_eq!(navigate(&rects, PaneId::new(1), Direction::Down), Some(PaneId::new(2)));
     }
 
     #[test]

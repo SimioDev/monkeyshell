@@ -2,6 +2,10 @@
 
 All notable changes to MonkeyShell are listed here. The project follows semantic versioning while it is below 1.0: minor versions may change behavior.
 
+## Unreleased
+
+- Fixed: moving between panes with Alt+arrows (and Alt+Shift+arrows to swap) now goes to the pane that is really adjacent on that side, instead of the one whose center was closest. With one pane on top and two below, Alt+Left from the bottom right pane now reaches the bottom left pane in one press.
+
 ## 0.5.0 - 2026-12-18
 
 - Fixed/Changed: Ask Claude no longer offers to run commands; the last command is optional context when you type a question. The prompt now tells Claude it has no tools or internet, a typed question comes first with the last command as secondary context, and the compose box has an "Include the last command and its output" checkbox (checked by default). With it unchecked and a question typed, only the question is sent; with no question and it unchecked, Send stays inactive. An empty block no longer stops you from sending a typed question.
