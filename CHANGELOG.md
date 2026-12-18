@@ -2,6 +2,13 @@
 
 All notable changes to MonkeyShell are listed here. The project follows semantic versioning while it is below 1.0: minor versions may change behavior.
 
+## Unreleased
+
+- Added: MonkeyShell now answers the OSC 7501 Program Status Protocol probe (`ESC ] 7501 ; ? ST`), so programs that check for support first, such as Claude Code 2.1.295 or later, report their working, blocked and done state to the agents view, the tab dot and the control socket.
+- OSC 7501 reports now support `id=` child records (up to 64 per pane), `kind` and `app`, and `clear` with or without an id. Reports that break the protocol limits are discarded whole. Working and blocked fall back to idle at the next prompt (OSC 133 A) and when the foreground job ends.
+- New `[agents]` config table: `detect`, `heuristics`, `heuristics_output`, `launcher` and `[[agents.known]]` profiles merged by `id` over the built-in ones (Claude Code, Codex, Gemini CLI, Antigravity `agy`, OpenCode including `opencode-native`, Amp, Aider, Goose and Cursor CLI). `enabled = false` hides a built-in profile.
+- The foreground process of each pane is recognized as an agent by process name or command line. The agents view shows the agent name in its own color, and `list_panes` reports `agent` and `agent_status_source`.
+
 ## 0.4.0 - 2026-12-17
 
 - Changed: Ask Claude is now off by default and can be enabled in Preferences or with `[claude] enabled = true`. Configs that already have a `[claude]` table without `enabled` keep it on. When off, the menu entry, palette action and shortcut are gone; when on without the Claude CLI installed, the panel says so.
