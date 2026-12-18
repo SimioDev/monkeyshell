@@ -451,3 +451,25 @@ fn builtin_palette_presets_are_named_distinct_and_start_with_the_current_default
     assert_eq!(PALETTE_PRESETS[3].colors[3], rgb(0xd7, 0x99, 0x21));
     assert_eq!(PALETTE_PRESETS[4].colors[2], rgb(0x4e, 0x9a, 0x06));
 }
+
+const UI_FILE: &str = "[ui]\naccent = \"#81a2be\"\nshow_toolbar_icons = false\n";
+
+#[test]
+fn the_ui_table_is_absent_from_saved_output_by_default_and_stable_when_set() {
+    let path = tmp_path("ui_table");
+    std::fs::write(&path, USER_FILE).unwrap();
+    let default_ui = Config::load_or_default(&path);
+    assert_eq!(default_ui.ui, monkeyshell_config::UiSettings::default());
+    default_ui.save(&path).unwrap();
+    assert!(!std::fs::read_to_string(&path).unwrap().contains("[ui]"));
+
+    std::fs::write(&path, format!("{USER_FILE}{UI_FILE}")).unwrap();
+    let config = Config::load_or_default(&path);
+    assert_eq!(config.ui.accent, Some(Rgb { r: 0x81, g: 0xa2, b: 0xbe }));
+    assert!(!config.ui.show_toolbar_icons);
+    config.save(&path).unwrap();
+    let written = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(written, format!("{GOLDEN_SAVED}\n{UI_FILE}"));
+    assert_eq!(Config::load_or_default(&path), config);
+    std::fs::remove_dir_all(path.parent().unwrap()).ok();
+}

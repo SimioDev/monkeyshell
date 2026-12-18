@@ -9,6 +9,9 @@ use serde::{Deserialize, Serialize};
 mod agents;
 mod appearance;
 mod terminal;
+mod ui;
+pub use ui::UiSettings;
+use ui::RawUi;
 pub use appearance::{
     Appearance, CursorSettings, CursorShapeSetting, DEFAULT_BLINK_INTERVAL_MS, MAX_BLINK_INTERVAL_MS,
     MAX_INACTIVE_PANE_DIM, MIN_BLINK_INTERVAL_MS, PALETTE_PRESETS, PalettePreset, UnfocusedCursor,
@@ -453,6 +456,7 @@ pub struct Config {
     pub agents: AgentsSettings,
     pub terminal: TerminalSettings,
     pub appearance: Appearance,
+    pub ui: UiSettings,
 }
 
 impl Default for Config {
@@ -468,6 +472,7 @@ impl Default for Config {
             agents: AgentsSettings::default(),
             terminal: TerminalSettings::default(),
             appearance: Appearance::default(),
+            ui: UiSettings::default(),
         }
     }
 }
@@ -497,6 +502,8 @@ struct RawConfig {
     terminal: RawTerminal,
     #[serde(default, deserialize_with = "terminal::lenient", skip_serializing_if = "Option::is_none")]
     cursor: Option<RawCursor>,
+    #[serde(default, deserialize_with = "terminal::lenient", skip_serializing_if = "Option::is_none")]
+    ui: Option<RawUi>,
 }
 
 fn default_font_family() -> String {
@@ -639,6 +646,7 @@ impl TryFrom<RawConfig> for Config {
             agents: AgentsSettings::resolve(raw.agents),
             terminal,
             appearance,
+            ui: UiSettings::resolve(raw.ui),
         })
     }
 }
@@ -710,6 +718,7 @@ impl Config {
             agents: self.agents.to_raw(),
             terminal: RawTerminal::from_settings(&self.terminal),
             cursor,
+            ui: self.ui.raw_form(),
         }
     }
 
