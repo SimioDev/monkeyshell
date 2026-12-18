@@ -157,7 +157,11 @@ impl App {
                             (AgentStatus::Idle, counts.idle),
                         ] {
                             if count > 0 {
-                                ui.colored_label(status_color(status), format!("\u{25CF} {count} {}", short_label(status)));
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 4.0;
+                                    monkeyshell_ui::widgets::status_dot(ui, monkeyshell_renderer::agent_status_color(status));
+                                    ui.colored_label(status_color(status), format!("{count} {}", short_label(status)));
+                                });
                             }
                         }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -260,8 +264,22 @@ fn draw_row(ui: &mut egui::Ui, row: &AgentRow, selected: bool) -> egui::Response
     cell(&row.tab_name, tab_w, &body, weak);
     cell(&row.title, title_w, &body, text_color);
     cell(row.folder.as_deref().unwrap_or(""), folder_w, &mono, weak);
-    let branch = row.branch.as_deref().map(|branch| format!("\u{2387} {branch}")).unwrap_or_default();
-    cell(&branch, branch_w, &mono, weak);
+    let branch_x = rect.left() + 24.0 + status_w + agent_w + tab_w + title_w + folder_w;
+    if let Some(branch) = row.branch.as_deref() {
+        let icon_rect = egui::Rect::from_min_size(egui::pos2(branch_x, center_y - 7.0), egui::vec2(14.0, 14.0));
+        monkeyshell_ui::icons::paint_in(&painter.with_clip_rect(rect), icon_rect, monkeyshell_ui::icons::Icon::Branch, weak);
+        let clip = egui::Rect::from_min_size(
+            egui::pos2(branch_x + 18.0, rect.top()),
+            egui::vec2((branch_w - 24.0).max(10.0), rect.height()),
+        );
+        painter.with_clip_rect(clip.intersect(rect)).text(
+            egui::pos2(branch_x + 18.0, center_y),
+            egui::Align2::LEFT_CENTER,
+            branch,
+            mono.clone(),
+            weak,
+        );
+    }
     response
 }
 
