@@ -8,11 +8,12 @@ use crate::{parse_hex_color, rgb_to_hex};
 pub struct UiSettings {
     pub accent: Option<Rgb>,
     pub show_toolbar_icons: bool,
+    pub toasts: bool,
 }
 
 impl Default for UiSettings {
     fn default() -> Self {
-        UiSettings { accent: None, show_toolbar_icons: true }
+        UiSettings { accent: None, show_toolbar_icons: true, toasts: true }
     }
 }
 
@@ -22,6 +23,8 @@ pub(crate) struct RawUi {
     accent: Option<String>,
     #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
     show_toolbar_icons: Option<bool>,
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    toasts: Option<bool>,
 }
 
 impl UiSettings {
@@ -31,6 +34,7 @@ impl UiSettings {
         UiSettings {
             accent: raw.accent.as_deref().and_then(|text| parse_hex_color(text).ok()),
             show_toolbar_icons: raw.show_toolbar_icons.unwrap_or(defaults.show_toolbar_icons),
+            toasts: raw.toasts.unwrap_or(defaults.toasts),
         }
     }
 
@@ -38,6 +42,7 @@ impl UiSettings {
         (*self != UiSettings::default()).then(|| RawUi {
             accent: self.accent.map(rgb_to_hex),
             show_toolbar_icons: (!self.show_toolbar_icons).then_some(false),
+            toasts: (!self.toasts).then_some(false),
         })
     }
 }
@@ -60,19 +65,21 @@ mod tests {
         let config = load("font_size = 14\n");
         assert_eq!(config.ui, UiSettings::default());
         assert!(config.ui.show_toolbar_icons);
+        assert!(config.ui.toasts);
         assert_eq!(config.ui.accent, None);
     }
 
     #[test]
     fn the_ui_table_is_read() {
-        let config = load("[ui]\naccent = \"#112233\"\nshow_toolbar_icons = false\n");
+        let config = load("[ui]\naccent = \"#112233\"\nshow_toolbar_icons = false\ntoasts = false\n");
         assert_eq!(config.ui.accent, Some(Rgb { r: 0x11, g: 0x22, b: 0x33 }));
         assert!(!config.ui.show_toolbar_icons);
+        assert!(!config.ui.toasts);
     }
 
     #[test]
     fn malformed_ui_values_fall_back_without_losing_the_rest_of_the_file() {
-        let config = load("font_size = 17\n[ui]\naccent = 5\nshow_toolbar_icons = \"maybe\"\n");
+        let config = load("font_size = 17\n[ui]\naccent = 5\nshow_toolbar_icons = \"maybe\"\ntoasts = 3\n");
         assert_eq!(config.font_size, 17.0);
         assert_eq!(config.ui, UiSettings::default());
         let config = load("font_size = 18\nui = \"nope\"\n");
@@ -87,7 +94,7 @@ mod tests {
         assert!(UiSettings::default().raw_form().is_none());
         let path = std::env::temp_dir().join(format!("ms_ui_rt_{}.toml", std::process::id()));
         let config = Config {
-            ui: UiSettings { accent: Some(Rgb { r: 1, g: 2, b: 3 }), show_toolbar_icons: false },
+            ui: UiSettings { accent: Some(Rgb { r: 1, g: 2, b: 3 }), show_toolbar_icons: false, toasts: false },
             ..Config::default()
         };
         config.save(&path).unwrap();

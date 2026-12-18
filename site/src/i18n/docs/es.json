@@ -1050,6 +1050,10 @@
       "show_toolbar_icons": {
         "range": "true o false",
         "d": "Reservada para los botones de icono de Agentes, Cambios, Ask Claude y Preferencias a la derecha de la barra de pestañas, que llegan en una versión posterior. La clave ya se lee y se guarda; false ocultará esos botones. Los atajos y las entradas del menú no se ven afectados."
+      },
+      "toasts": {
+        "range": "true o false",
+        "d": "Avisos dentro de la ventana (un agente terminó, un comando largo acabó, un problema de configuración) en la esquina inferior derecha mientras la ventana tiene el foco, como máximo tres a la vez y con cierre automático. false deja solo las notificaciones de escritorio, que siempre se usan cuando la ventana no tiene el foco."
       }
     }
   },

@@ -452,7 +452,7 @@ fn builtin_palette_presets_are_named_distinct_and_start_with_the_current_default
     assert_eq!(PALETTE_PRESETS[4].colors[2], rgb(0x4e, 0x9a, 0x06));
 }
 
-const UI_FILE: &str = "[ui]\naccent = \"#81a2be\"\nshow_toolbar_icons = false\n";
+const UI_FILE: &str = "[ui]\naccent = \"#81a2be\"\nshow_toolbar_icons = false\ntoasts = false\n";
 
 #[test]
 fn the_ui_table_is_absent_from_saved_output_by_default_and_stable_when_set() {
@@ -467,6 +467,7 @@ fn the_ui_table_is_absent_from_saved_output_by_default_and_stable_when_set() {
     let config = Config::load_or_default(&path);
     assert_eq!(config.ui.accent, Some(Rgb { r: 0x81, g: 0xa2, b: 0xbe }));
     assert!(!config.ui.show_toolbar_icons);
+    assert!(!config.ui.toasts);
     config.save(&path).unwrap();
     let written = std::fs::read_to_string(&path).unwrap();
     assert_eq!(written, format!("{GOLDEN_SAVED}\n{UI_FILE}"));

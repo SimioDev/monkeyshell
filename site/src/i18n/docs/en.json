@@ -1050,6 +1050,10 @@
       "show_toolbar_icons": {
         "range": "true or false",
         "d": "Reserved for the icon buttons for Agents, Changes, Ask Claude and Preferences at the right of the tab bar, which arrive in a later release. The key is already read and saved; false will hide those buttons. The shortcuts and the menu entries are not affected."
+      },
+      "toasts": {
+        "range": "true or false",
+        "d": "In-window notices (an agent finished, a long command ended, a config problem) shown at the bottom right while the window has focus, at most three at a time and closed automatically. false keeps only the desktop notifications, which are always used when the window does not have focus."
       }
     }
   },
