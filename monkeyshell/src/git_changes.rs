@@ -80,6 +80,42 @@ impl FileChange {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum ChangeGroup {
+    Conflicted,
+    Staged,
+    Unstaged,
+    Untracked,
+}
+
+pub(crate) fn group_of(change: &FileChange) -> ChangeGroup {
+    if change.conflicted {
+        ChangeGroup::Conflicted
+    } else if change.untracked {
+        ChangeGroup::Untracked
+    } else if change.is_unstaged() {
+        ChangeGroup::Unstaged
+    } else {
+        ChangeGroup::Staged
+    }
+}
+
+pub(crate) fn sort_by_group(files: &mut [FileChange]) {
+    files.sort_by_key(group_of);
+}
+
+pub(crate) fn group_runs(files: &[FileChange]) -> Vec<(ChangeGroup, usize)> {
+    let mut runs: Vec<(ChangeGroup, usize)> = Vec::new();
+    for change in files {
+        let group = group_of(change);
+        match runs.last_mut() {
+            Some((last, count)) if *last == group => *count += 1,
+            _ => runs.push((group, 1)),
+        }
+    }
+    runs
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct BranchInfo {
     pub(crate) head: String,
@@ -141,6 +177,7 @@ pub(crate) struct DiffText {
     pub(crate) truncated: bool,
 }
 
+#[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum DiffLineKind {
     Added,
@@ -150,6 +187,7 @@ pub(crate) enum DiffLineKind {
     Context,
 }
 
+#[cfg(test)]
 pub(crate) fn classify_diff_line(line: &str) -> DiffLineKind {
     if line.starts_with("@@") {
         DiffLineKind::Hunk
@@ -603,6 +641,7 @@ pub(crate) struct ChangesState {
     pub(crate) selected: usize,
     pub(crate) diffs: std::collections::HashMap<String, DiffResult>,
     pub(crate) scroll_to_selected: bool,
+    pub(crate) rows: Option<(String, Vec<monkeyshell_ui::diff::DiffRow>)>,
     status_rx: Option<Receiver<Result<StatusSnapshot, ChangesError>>>,
     diff_pending: Option<(String, Receiver<DiffResult>)>,
     restore_path: Option<String>,
@@ -615,6 +654,7 @@ impl Default for ChangesState {
             selected: 0,
             diffs: std::collections::HashMap::new(),
             scroll_to_selected: false,
+            rows: None,
             status_rx: None,
             diff_pending: None,
             restore_path: None,
@@ -627,6 +667,7 @@ impl ChangesState {
         let current = self.selected_change().map(|change| change.path.clone());
         self.restore_path = current.or_else(|| self.restore_path.take());
         self.diffs.clear();
+        self.rows = None;
         self.diff_pending = None;
         self.status_rx = Some(spawn_status(dir));
         self.load = ChangesLoad::Loading;
@@ -676,7 +717,8 @@ impl ChangesState {
                     self.status_rx = None;
                     changed = true;
                     match result {
-                        Ok(snapshot) => {
+                        Ok(mut snapshot) => {
+                            sort_by_group(&mut snapshot.files);
                             let wanted = self.restore_path.take();
                             self.selected = wanted
                                 .and_then(|path| snapshot.files.iter().position(|f| f.path == path))
@@ -703,6 +745,7 @@ impl ChangesState {
                     let path = path.clone();
                     self.diff_pending = None;
                     self.diffs.insert(path, result);
+                    self.rows = None;
                     changed = true;
                 }
                 Err(mpsc::TryRecvError::Empty) => {}
@@ -715,6 +758,18 @@ impl ChangesState {
             }
         }
         changed
+    }
+
+    pub(crate) fn prepare_rows(&mut self) {
+        let Some(path) = self.selected_change().map(|change| change.path.clone()) else {
+            return;
+        };
+        if self.rows.as_ref().is_some_and(|(cached, _)| *cached == path) {
+            return;
+        }
+        if let Some(Ok(diff)) = self.diffs.get(&path) {
+            self.rows = Some((path, monkeyshell_ui::diff::build_rows(&diff.lines)));
+        }
     }
 
     pub(crate) fn ensure_diff(&mut self) {
@@ -1258,5 +1313,43 @@ mod tests {
         assert!(read_pane_branch(&dir).is_some());
         assert!(!marker.exists());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn change(path: &str, index: Option<ChangeKind>, worktree: Option<ChangeKind>, conflicted: bool, untracked: bool) -> FileChange {
+        FileChange { path: path.to_string(), orig_path: None, index, worktree, conflicted, untracked }
+    }
+
+    #[test]
+    fn files_are_grouped_conflicts_then_staged_then_unstaged_then_untracked() {
+        let m = Some(ChangeKind::Modified);
+        let mut files = vec![
+            change("new.txt", None, None, false, true),
+            change("both.rs", m, m, false, false),
+            change("staged.rs", Some(ChangeKind::Added), None, false, false),
+            change("clash.rs", None, None, true, false),
+            change("edited.rs", None, m, false, false),
+        ];
+        assert_eq!(group_of(&files[1]), ChangeGroup::Unstaged);
+        sort_by_group(&mut files);
+        let order: Vec<&str> = files.iter().map(|f| f.path.as_str()).collect();
+        assert_eq!(order, vec!["clash.rs", "staged.rs", "both.rs", "edited.rs", "new.txt"]);
+        assert_eq!(
+            group_runs(&files),
+            vec![
+                (ChangeGroup::Conflicted, 1),
+                (ChangeGroup::Staged, 1),
+                (ChangeGroup::Unstaged, 2),
+                (ChangeGroup::Untracked, 1)
+            ]
+        );
+    }
+
+    #[test]
+    fn sorting_keeps_the_original_order_inside_a_group() {
+        let m = Some(ChangeKind::Modified);
+        let mut files = vec![change("b", None, m, false, false), change("a", None, m, false, false), change("c", None, m, false, false)];
+        sort_by_group(&mut files);
+        assert_eq!(files.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(), vec!["b", "a", "c"]);
+        assert!(group_runs(&[]).is_empty());
     }
 }
