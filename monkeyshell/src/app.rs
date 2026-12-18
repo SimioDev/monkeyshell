@@ -235,6 +235,7 @@ pub(crate) struct App {
     pub(crate) claude_binary: String,
     pub(crate) pending_close: Option<CloseRequest>,
     pub(crate) pending_close_dirty: bool,
+pub(crate) close_dont_ask_again: bool,
     pub(crate) quit_requested: bool,
     pub(crate) touch_pinch_accumulator: f64,
     pub(crate) touch_device_id: Option<winit::event::DeviceId>,
@@ -369,6 +370,7 @@ impl App {
             claude_binary: std::env::var("MONKEYSHELL_CLAUDE_BIN").unwrap_or_else(|_| "claude".to_string()),
             pending_close: None,
             pending_close_dirty: false,
+close_dont_ask_again: false,
             quit_requested: false,
             touch_pinch_accumulator: 0.0,
             touch_device_id: None,
@@ -1142,6 +1144,13 @@ impl App {
                                     ui.label("The selection is always copied to the primary selection (middle-click paste).");
                                     ui.checkbox(&mut terminal.smart_copy, "Ctrl+C copies the selection when there is one");
                                     ui.checkbox(&mut terminal.disable_mouse_paste, "Disable middle-click paste");
+                                    ui.add_space(8.0);
+                                    ui.separator();
+                                    ui.label(egui::RichText::new("Closing").strong());
+                                    ui.checkbox(
+                                        &mut terminal.confirm_close_running,
+                                        "Ask before closing a pane or tab with a running command",
+                                    );
                                     ui.horizontal(|ui| {
                                         ui.label("Word characters");
                                         ui.add(
@@ -2354,10 +2363,15 @@ impl App {
             .is_some_and(|tab| tab.panes.iter().any(|id| self.panes.get(id).is_some_and(|p| p.pty.has_foreground_job())))
     }
 
+    fn open_close_confirm(&mut self, request: CloseRequest) {
+        self.pending_close = Some(request);
+        self.close_dont_ask_again = false;
+        self.pending_close_dirty = true;
+    }
+
     pub(crate) fn request_close_tab(&mut self, index: usize) {
-        if self.tab_has_foreground_job(index) {
-            self.pending_close = Some(CloseRequest::Tab(index));
-            self.pending_close_dirty = true;
+        if self.config.terminal.confirm_close_running && self.tab_has_foreground_job(index) {
+            self.open_close_confirm(CloseRequest::Tab(index));
         } else {
             self.close_tab(index);
         }
@@ -2381,10 +2395,10 @@ impl App {
     }
 
     pub(crate) fn request_close_other_tabs(&mut self, keep: usize) {
-        let busy = (0..self.tabs.len()).any(|index| index != keep && self.tab_has_foreground_job(index));
+        let busy = self.config.terminal.confirm_close_running
+            && (0..self.tabs.len()).any(|index| index != keep && self.tab_has_foreground_job(index));
         if busy {
-            self.pending_close = Some(CloseRequest::OtherTabs(keep));
-            self.pending_close_dirty = true;
+            self.open_close_confirm(CloseRequest::OtherTabs(keep));
         } else {
             self.close_other_tabs(keep);
         }
@@ -2869,9 +2883,8 @@ impl App {
     }
 
     pub(crate) fn request_quit(&mut self) {
-        if self.any_tab_has_foreground_job() {
-            self.pending_close = Some(CloseRequest::Window);
-            self.pending_close_dirty = true;
+        if self.config.terminal.confirm_close_running && self.any_tab_has_foreground_job() {
+            self.open_close_confirm(CloseRequest::Window);
         } else {
             self.quit_requested = true;
         }
@@ -2881,9 +2894,10 @@ impl App {
         let Some(focused) = self.tabs.get(self.active_tab).map(|tab| tab.focused) else {
             return;
         };
-        if self.panes.get(&focused).is_some_and(|pane| pane.pty.has_foreground_job()) {
-            self.pending_close = Some(CloseRequest::Pane(focused));
-            self.pending_close_dirty = true;
+        if self.config.terminal.confirm_close_running
+            && self.panes.get(&focused).is_some_and(|pane| pane.pty.has_foreground_job())
+        {
+            self.open_close_confirm(CloseRequest::Pane(focused));
         } else {
             self.close_focused_pane();
         }
@@ -2894,6 +2908,10 @@ impl App {
             return;
         };
         self.pending_close_dirty = true;
+        if std::mem::take(&mut self.close_dont_ask_again) {
+            self.config.terminal.confirm_close_running = false;
+            let _ = self.config.save(&self.config_path);
+        }
         match request {
             CloseRequest::Tab(index) => self.close_tab(index),
             CloseRequest::OtherTabs(keep) => self.close_other_tabs(keep),
@@ -2910,6 +2928,7 @@ impl App {
 
     pub(crate) fn cancel_pending_close(&mut self) {
         self.pending_close = None;
+        self.close_dont_ask_again = false;
         self.pending_close_dirty = true;
     }
 
@@ -2927,6 +2946,7 @@ impl App {
         };
         let mut confirm = false;
         let mut cancel = false;
+        let mut dont_ask_again = self.close_dont_ask_again;
         let full_output = ctx.run_pass(raw_input, |ctx| {
             egui::Window::new("monkeyshell-close-confirm")
                 .title_bar(false)
@@ -2935,6 +2955,8 @@ impl App {
                 .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
                 .show(ctx, |ui| {
                     ui.label(message);
+                    ui.add_space(6.0);
+                    ui.checkbox(&mut dont_ask_again, "Don't ask again");
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
                         if ui.button("Close").clicked() {
@@ -2955,6 +2977,7 @@ impl App {
             });
         });
         renderer.egui_handle_platform_output(window, full_output.platform_output.clone());
+        self.close_dont_ask_again = dont_ask_again;
         if confirm {
             self.confirm_pending_close();
         } else if cancel {

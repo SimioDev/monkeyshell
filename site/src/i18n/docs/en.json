@@ -958,6 +958,10 @@
       "word_chars": {
         "range": "Any characters",
         "d": "Punctuation kept inside a word on double-click selection. Control characters are removed and the value is limited to 4096 characters."
+      },
+      "confirm_close_running": {
+        "range": "true or false",
+        "d": "Ask before closing a pane, tab or the window while a command is running. The confirmation dialog has a Don't ask again checkbox that sets this to false."
       }
     },
     "features": {

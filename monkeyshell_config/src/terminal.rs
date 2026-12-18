@@ -86,6 +86,7 @@ pub struct TerminalSettings {
     pub smart_copy: bool,
     pub disable_mouse_paste: bool,
     pub word_chars: String,
+    pub confirm_close_running: bool,
 }
 
 impl Default for TerminalSettings {
@@ -104,6 +105,7 @@ impl Default for TerminalSettings {
             smart_copy: false,
             disable_mouse_paste: false,
             word_chars: DEFAULT_WORD_CHARS.to_string(),
+            confirm_close_running: true,
         }
     }
 }
@@ -216,6 +218,8 @@ pub(crate) struct RawTerminal {
     disable_mouse_paste: Option<bool>,
     #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
     word_chars: Option<String>,
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    confirm_close_running: Option<bool>,
 }
 
 impl RawTerminal {
@@ -239,6 +243,7 @@ impl RawTerminal {
             smart_copy: self.smart_copy.unwrap_or(defaults.smart_copy),
             disable_mouse_paste: self.disable_mouse_paste.unwrap_or(defaults.disable_mouse_paste),
             word_chars: self.word_chars.unwrap_or(defaults.word_chars),
+            confirm_close_running: self.confirm_close_running.unwrap_or(defaults.confirm_close_running),
         }
         .sanitized()
     }
@@ -258,6 +263,7 @@ impl RawTerminal {
             smart_copy: Some(settings.smart_copy),
             disable_mouse_paste: Some(settings.disable_mouse_paste),
             word_chars: Some(settings.word_chars.clone()),
+            confirm_close_running: Some(settings.confirm_close_running),
         }
     }
 }
@@ -292,6 +298,14 @@ mod tests {
         assert_eq!(settings.exit_action, ExitAction::Close);
         assert_eq!(settings.bell, defaults.bell);
         assert!(settings.smart_copy);
+    }
+
+    #[test]
+    fn confirm_close_running_defaults_to_true_and_tolerates_wrong_types() {
+        assert!(parse("").confirm_close_running);
+        assert!(!parse("[terminal]\nconfirm_close_running = false").confirm_close_running);
+        assert!(parse("[terminal]\nconfirm_close_running = \"no\"").confirm_close_running);
+        assert!(parse("[terminal]\nconfirm_close_running = 0").confirm_close_running);
     }
 
     #[test]

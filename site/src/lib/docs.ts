@@ -61,6 +61,7 @@ export const CONFIG: CfgSection[] = [
       { k: 'smart_copy', type: 'bool', def: 'false' },
       { k: 'disable_mouse_paste', type: 'bool', def: 'false' },
       { k: 'word_chars', type: 'string', def: '"-,./?%&#:_=+@~"' },
+      { k: 'confirm_close_running', type: 'bool', def: 'true' },
     ],
   },
   {
@@ -187,6 +188,7 @@ copy_on_selection = true
 smart_copy = false
 disable_mouse_paste = false
 word_chars = "-,./?%&#:_=+@~"
+confirm_close_running = true
 
 [features]
 agent_status_indicator = true

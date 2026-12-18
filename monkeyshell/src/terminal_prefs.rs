@@ -152,4 +152,94 @@ mod tests {
         assert!(reap_until(&mut app, |app| app.panes.values().any(|pane| pane.is_held())));
         assert_eq!(app.tabs.len(), 1);
     }
+
+    fn busy_app(confirm: bool, tag: &str) -> crate::test_support::TestApp {
+        let mut config = crate::test_support::test_config();
+        config.terminal.confirm_close_running = confirm;
+        let mut app = crate::test_support::test_app_with(tag, config);
+        app.new_tab();
+        crate::test_support::start_foreground_job(&mut app, 1);
+        app
+    }
+
+    #[test]
+    fn closing_asks_by_default_for_pane_tab_other_tabs_and_window() {
+        let mut app = busy_app(true, "close-ask-default");
+        app.request_close_tab(1);
+        assert_eq!(app.pending_close, Some(crate::app::CloseRequest::Tab(1)));
+        app.cancel_pending_close();
+        app.request_close_other_tabs(0);
+        assert_eq!(app.pending_close, Some(crate::app::CloseRequest::OtherTabs(0)));
+        app.cancel_pending_close();
+        app.request_quit();
+        assert_eq!(app.pending_close, Some(crate::app::CloseRequest::Window));
+        app.cancel_pending_close();
+        app.active_tab = 1;
+        app.request_close_focused_pane();
+        assert!(matches!(app.pending_close, Some(crate::app::CloseRequest::Pane(_))));
+    }
+
+    #[test]
+    fn with_confirmation_off_a_busy_tab_closes_without_a_dialog() {
+        let mut app = busy_app(false, "close-noask-tab");
+        app.request_close_tab(1);
+        assert_eq!(app.pending_close, None);
+        assert_eq!(app.tabs.len(), 1);
+    }
+
+    #[test]
+    fn with_confirmation_off_closing_other_tabs_and_quitting_skip_the_dialog() {
+        let mut app = busy_app(false, "close-noask-others");
+        app.request_close_other_tabs(0);
+        assert_eq!(app.pending_close, None);
+        assert_eq!(app.tabs.len(), 1);
+        let mut app = busy_app(false, "close-noask-quit");
+        app.request_quit();
+        assert_eq!(app.pending_close, None);
+        assert!(app.quit_requested);
+    }
+
+    #[test]
+    fn with_confirmation_off_a_busy_pane_closes_without_a_dialog() {
+        let mut app = busy_app(false, "close-noask-pane");
+        app.active_tab = 1;
+        app.request_close_focused_pane();
+        assert_eq!(app.pending_close, None);
+        assert_eq!(app.tabs.len(), 1);
+    }
+
+    #[test]
+    fn confirming_with_dont_ask_again_persists_the_setting() {
+        let mut app = busy_app(true, "close-dontask-confirm");
+        app.request_close_tab(1);
+        app.close_dont_ask_again = true;
+        app.confirm_pending_close();
+        assert_eq!(app.tabs.len(), 1);
+        assert!(!app.config.terminal.confirm_close_running);
+        assert!(!app.close_dont_ask_again);
+        let saved = monkeyshell_config::Config::load_or_default(&app.config_path);
+        assert!(!saved.terminal.confirm_close_running);
+    }
+
+    #[test]
+    fn confirming_without_the_checkbox_keeps_asking_and_saves_nothing() {
+        let mut app = busy_app(true, "close-confirm-plain");
+        app.request_close_tab(1);
+        app.confirm_pending_close();
+        assert!(app.config.terminal.confirm_close_running);
+        assert!(!app.config_path.exists());
+    }
+
+    #[test]
+    fn cancelling_with_the_checkbox_marked_saves_nothing_and_resets_it() {
+        let mut app = busy_app(true, "close-dontask-cancel");
+        app.request_close_tab(1);
+        app.close_dont_ask_again = true;
+        app.cancel_pending_close();
+        assert!(app.config.terminal.confirm_close_running);
+        assert!(!app.close_dont_ask_again);
+        assert!(!app.config_path.exists());
+        app.request_close_tab(1);
+        assert!(!app.close_dont_ask_again);
+    }
 }

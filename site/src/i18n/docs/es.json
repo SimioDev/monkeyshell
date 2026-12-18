@@ -958,6 +958,10 @@
       "word_chars": {
         "range": "Cualquier carácter",
         "d": "Signos que se mantienen dentro de una palabra al seleccionar con doble clic. Se eliminan los caracteres de control y el valor se limita a 4096 caracteres."
+      },
+      "confirm_close_running": {
+        "range": "true o false",
+        "d": "Pregunta antes de cerrar un panel, una pestaña o la ventana mientras hay un comando en ejecución. El diálogo de confirmación tiene una casilla No volver a preguntar que pone esto en false."
       }
     },
     "features": {

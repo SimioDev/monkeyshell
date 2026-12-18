@@ -162,6 +162,7 @@ copy_on_selection = true
 smart_copy = false
 disable_mouse_paste = false
 word_chars = "-,./?%&#:_=+@~"
+confirm_close_running = true
 "##;
 
 #[test]
@@ -195,6 +196,7 @@ fn an_old_file_without_the_terminal_section_gets_the_documented_defaults() {
     assert_eq!(terminal.bell, BellSettings { visual: true, audible: false, urgent: false });
     assert!(terminal.copy_on_selection && !terminal.smart_copy && !terminal.disable_mouse_paste);
     assert_eq!(terminal.word_chars, "-,./?%&#:_=+@~");
+    assert!(terminal.confirm_close_running);
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }
 
@@ -236,6 +238,7 @@ fn a_fully_customised_terminal_section_round_trips() {
         smart_copy: true,
         disable_mouse_paste: true,
         word_chars: "-_".into(),
+        confirm_close_running: false,
         },
         ..Config::default()
     };
