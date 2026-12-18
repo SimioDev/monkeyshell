@@ -384,6 +384,10 @@ impl App {
             };
             if self.modal_is_open() {
                 if state == ElementState::Pressed {
+                    if self.claude_compose_key(&input.logical_key) {
+                        self.mark_modals_dirty();
+                        continue;
+                    }
                     self.inject_modal_key(&input, modifiers);
                 }
             } else if state == ElementState::Pressed {

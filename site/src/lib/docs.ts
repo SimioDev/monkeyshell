@@ -87,6 +87,7 @@ export const CONFIG: CfgSection[] = [
       { k: 'show_usage', type: 'bool', def: 'true' },
       { k: 'enabled', type: 'bool', def: 'false' },
       { k: 'reply_language', type: 'string', def: 'unset' },
+      { k: 'confirm_before_send', type: 'bool', def: 'true' },
     ],
   },
 ];

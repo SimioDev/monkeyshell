@@ -234,3 +234,22 @@ fn many_commands_do_not_grow_the_block_list_without_bound() {
     }
     assert!(vt.blocks().len() <= 10_000);
 }
+
+#[test]
+fn a_block_with_only_a_prompt_has_no_command_or_output() {
+    let mut vt = new_vt(24, 80);
+    vt.feed(prompt_cycle("", "", 0).as_bytes());
+    let start = vt.blocks()[0].start_line;
+    assert!(!vt.block_has_command_or_output(start));
+}
+
+#[test]
+fn a_block_with_a_command_or_output_reports_content() {
+    let mut vt = new_vt(24, 80);
+    vt.feed(prompt_cycle("true", "", 0).as_bytes());
+    assert!(vt.block_has_command_or_output(vt.blocks()[0].start_line));
+    let mut vt = new_vt(24, 80);
+    vt.feed(prompt_cycle("ls", "a\r\nb\r\n", 0).as_bytes());
+    assert!(vt.block_has_command_or_output(vt.blocks()[0].start_line));
+    assert!(!vt.block_has_command_or_output(-12345));
+}

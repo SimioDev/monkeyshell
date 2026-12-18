@@ -1617,6 +1617,29 @@ impl Vt {
         })
     }
 
+    pub fn block_has_command_or_output(&self, start_line: i64) -> bool {
+        let Some(block) = self.blocks.iter().find(|block| block.start_line == start_line).copied() else {
+            return false;
+        };
+        if self.block_command(start_line).is_some() {
+            return true;
+        }
+        let (Some(_), Some(output_start)) = (block.command_start, block.output_start_line) else {
+            return self.block_text(start_line).is_some_and(|text| !text.trim().is_empty());
+        };
+        let grid = self.term.grid();
+        let history_size = grid.history_size() as i64;
+        let top_native = grid.topmost_line().0 as i64;
+        let bottom_native = grid.bottommost_line().0 as i64;
+        let first = (output_start - history_size).max(top_native);
+        let last = match block.end_line {
+            Some(end) => (end - history_size - 1).min(bottom_native),
+            None => bottom_native,
+        };
+        let cols = grid.columns();
+        (first..=last).any(|native| !self.line_text(Line(native as i32), cols).trim().is_empty())
+    }
+
     pub fn blocks(&self) -> &[Block] {
         &self.blocks
     }

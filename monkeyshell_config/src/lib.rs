@@ -419,11 +419,19 @@ pub struct ClaudeSettings {
     pub enabled: bool,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub reply_language: String,
+    #[serde(default = "default_true")]
+    pub confirm_before_send: bool,
 }
 
 impl Default for ClaudeSettings {
     fn default() -> Self {
-        ClaudeSettings { model: None, show_usage: true, enabled: false, reply_language: String::new() }
+        ClaudeSettings {
+            model: None,
+            show_usage: true,
+            enabled: false,
+            reply_language: String::new(),
+            confirm_before_send: true,
+        }
     }
 }
 
@@ -1044,6 +1052,7 @@ mod claude_settings_tests {
         config.claude.show_usage = false;
         config.claude.enabled = true;
         config.claude.reply_language = "Spanish".to_string();
+        config.claude.confirm_before_send = false;
         config.save(&path).unwrap();
         assert_eq!(Config::load_or_default(&path), config);
         std::fs::remove_dir_all(&dir).ok();
@@ -1055,6 +1064,21 @@ mod claude_settings_tests {
         assert!(!settings.enabled);
         assert!(settings.reply_language.is_empty());
         assert!(!Config::default().claude.enabled);
+    }
+
+    #[test]
+    fn confirm_before_send_defaults_to_true_and_tolerates_bad_values() {
+        assert!(ClaudeSettings::default().confirm_before_send);
+        let (dir, path) = temp_toml("confirm_absent", "[claude]\nenabled = true\n");
+        assert!(Config::load_or_default(&path).claude.confirm_before_send);
+        std::fs::write(&path, "[claude]\nenabled = true\nconfirm_before_send = false\n").unwrap();
+        let loaded = Config::load_or_default(&path);
+        assert!(!loaded.claude.confirm_before_send);
+        assert!(loaded.claude.enabled);
+        std::fs::write(&path, "[claude]\nenabled = true\nconfirm_before_send = \"maybe\"\n").unwrap();
+        let broken = Config::load_or_default(&path);
+        assert!(broken.claude.confirm_before_send);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

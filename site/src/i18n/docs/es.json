@@ -1017,7 +1017,11 @@
       },
       "reply_language": {
         "range": "Hasta 40 caracteres",
-        "d": "Idioma en el que se escribe la respuesta, por ejemplo Spanish. Vacío usa el idioma en que escribiste."
+        "d": "Idioma en el que se escribe la respuesta, por ejemplo Spanish. Vacío usa el idioma de tu pregunta, o el idioma en que escribiste si no hay pregunta."
+      },
+      "confirm_before_send": {
+        "range": "true o false",
+        "d": "Abre un cuadro antes de enviar, con una pregunta opcional y una vista previa de solo lectura de lo que se enviará. Enter envía, Esc cancela. false envía de inmediato."
       }
     }
   },

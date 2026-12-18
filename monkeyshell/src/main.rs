@@ -2885,6 +2885,7 @@ mod search_tests {
     fn asking_claude_streams_the_reply_into_the_panel_and_sends_the_block() {
         let mut app = test_support::test_app("claude-ask");
         app.config.claude.enabled = true;
+        app.config.claude.confirm_before_send = false;
         app.config.claude.model = Some("haiku".to_string());
         app.claude_binary = fake_claude(
             "ask",
@@ -2966,10 +2967,131 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert!(!std::path::Path::new(&marker).exists());
     }
 
+    const FAILED_BLOCK: &[u8] =
+        b"\x1b]133;A\x07$ \x1b]133;B\x07ls /nope\r\n\x1b]133;C\x07ls: cannot access\r\n\x1b]133;D;2\x07";
+
+    fn recording_claude(tag: &str) -> (String, String) {
+        let binary = fake_claude(tag, "touch \"$0.ran\"\nprintf '%s' \"$2\" > \"$0.prompt\"");
+        let base = binary.clone();
+        (binary, base)
+    }
+
+    fn open_compose(tag: &str, block: &[u8]) -> (test_support::TestApp, String) {
+        let mut app = test_support::test_app(tag);
+        app.config.claude.enabled = true;
+        let (binary, base) = recording_claude(tag);
+        app.claude_binary = binary;
+        let pane_id = app.tabs[0].focused;
+        app.panes.get_mut(&pane_id).unwrap().vt.feed(block);
+        app.ask_claude();
+        (app, base)
+    }
+
+    #[test]
+    fn an_empty_prompt_only_block_is_never_sent_and_shows_a_local_notice() {
+        let mut app = test_support::test_app("claude-empty");
+        app.config.claude.enabled = true;
+        app.config.claude.confirm_before_send = false;
+        let (binary, base) = recording_claude("empty");
+        app.claude_binary = binary;
+        let pane_id = app.tabs[0].focused;
+        app.panes.get_mut(&pane_id).unwrap().vt.feed(b"\x1b]133;A\x07~ \x1b]133;B\x07\r\n\x1b]133;C\x07\x1b]133;D;0\x07");
+
+        app.ask_claude();
+
+        assert!(app.claude_open);
+        assert!(app.claude_run.is_none());
+        assert!(app.claude_compose.is_none());
+        assert_eq!(
+            app.claude_status,
+            Some(app::ClaudeStatus::Failed("Nothing to explain yet: run a command first.".to_string()))
+        );
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(!std::path::Path::new(&format!("{base}.ran")).exists());
+    }
+
+    #[test]
+    fn compose_mode_does_not_launch_claude_until_send() {
+        let (mut app, base) = open_compose("claude-compose", FAILED_BLOCK);
+        assert!(app.claude_open);
+        assert!(app.claude_compose.is_some());
+        assert!(app.claude_run.is_none());
+        assert_eq!(app.claude_status, None);
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(!std::path::Path::new(&format!("{base}.ran")).exists());
+
+        app.send_claude_compose();
+        assert!(app.claude_run.is_some());
+        assert!(app.claude_compose.is_none());
+        wait_for_claude(&mut app);
+        assert!(std::path::Path::new(&format!("{base}.ran")).exists());
+    }
+
+    #[test]
+    fn enter_sends_the_composed_question_and_the_automatic_prompt_when_empty() {
+        let (mut app, base) = open_compose("claude-enter-q", FAILED_BLOCK);
+        app.claude_compose.as_mut().unwrap().question = "why is it failing?\u{7}".to_string();
+        app.ui_key("enter", &[], None, None);
+        assert!(app.claude_compose.is_none());
+        wait_for_claude(&mut app);
+        let prompt = std::fs::read_to_string(format!("{base}.prompt")).unwrap();
+        assert!(prompt.contains("The user asks: why is it failing?"), "{prompt}");
+        assert!(prompt.contains("ls /nope") && prompt.contains("exit code 2"), "{prompt}");
+
+        let (mut auto, auto_base) = open_compose("claude-enter-auto", FAILED_BLOCK);
+        auto.ui_key("enter", &[], None, None);
+        wait_for_claude(&mut auto);
+        let prompt = std::fs::read_to_string(format!("{auto_base}.prompt")).unwrap();
+        assert!(prompt.contains("Explain briefly what happened"), "{prompt}");
+        assert!(!prompt.contains("The user asks"), "{prompt}");
+    }
+
+    #[test]
+    fn escape_cancels_the_compose_without_launching_claude() {
+        let (mut app, base) = open_compose("claude-esc", FAILED_BLOCK);
+        app.ui_key("escape", &[], None, None);
+        assert!(!app.claude_open);
+        assert!(app.claude_compose.is_none());
+        assert!(app.claude_run.is_none());
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(!std::path::Path::new(&format!("{base}.ran")).exists());
+    }
+
+    #[test]
+    fn typing_while_composing_never_reaches_the_shell() {
+        let (mut app, _base) = open_compose("claude-keys", FAILED_BLOCK);
+        let pane_id = app.tabs[0].focused;
+        for ch in "zqxjk".chars() {
+            app.ui_key(&ch.to_string(), &[], Some(&ch.to_string()), None);
+        }
+        app.ui_key("enter", &[], None, None);
+        app.close_claude_panel();
+        assert!(test_support::sentinel(&mut app, pane_id));
+        let screen = app.panes.get_mut(&pane_id).unwrap().vt.recent_text(None);
+        assert!(!screen.contains("zqxjk"), "{screen}");
+    }
+
+    #[test]
+    fn confirm_before_send_off_keeps_the_immediate_send() {
+        let mut app = test_support::test_app("claude-immediate");
+        app.config.claude.enabled = true;
+        app.config.claude.confirm_before_send = false;
+        let (binary, base) = recording_claude("immediate");
+        app.claude_binary = binary;
+        let pane_id = app.tabs[0].focused;
+        app.panes.get_mut(&pane_id).unwrap().vt.feed(FAILED_BLOCK);
+        app.ask_claude();
+        assert!(app.claude_compose.is_none());
+        assert!(app.claude_run.is_some());
+        wait_for_claude(&mut app);
+        assert!(std::path::Path::new(&format!("{base}.ran")).exists());
+    }
+
     #[test]
     fn closing_the_claude_panel_cancels_a_running_request_and_clears_it() {
         let mut app = test_support::test_app("claude-close");
         app.config.claude.enabled = true;
+        app.config.claude.confirm_before_send = false;
         app.claude_binary = fake_claude("close", "sleep 30");
         let pane_id = app.tabs[0].focused;
         app.panes.get_mut(&pane_id).unwrap().vt.feed(b"x");

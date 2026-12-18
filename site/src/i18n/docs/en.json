@@ -1017,7 +1017,11 @@
       },
       "reply_language": {
         "range": "Up to 40 characters",
-        "d": "Language the answer is written in, for example Spanish. Empty means the language you wrote in."
+        "d": "Language the answer is written in, for example Spanish. Empty means the language of your question, or the language you wrote in when there is no question."
+      },
+      "confirm_before_send": {
+        "range": "true or false",
+        "d": "Opens a compose box before sending, with an optional question and a read-only preview of what will be sent. Enter sends, Esc cancels. false sends immediately."
       }
     }
   },

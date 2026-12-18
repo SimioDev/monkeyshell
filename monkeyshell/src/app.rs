@@ -65,14 +65,36 @@ pub(crate) fn claude_header(
     parts.join(" \u{b7} ")
 }
 
+pub(crate) const CLAUDE_NOTHING_TO_EXPLAIN: &str = "Nothing to explain yet: run a command first.";
+
+pub(crate) struct ClaudeCompose {
+    pub(crate) question: String,
+    pub(crate) text: String,
+    pub(crate) exit_code: Option<i32>,
+    pub(crate) request_focus: bool,
+}
+
+pub(crate) fn claude_preview(text: &str, exit_code: Option<i32>) -> String {
+    format!(
+        "{}\n\n{}",
+        monkeyshell_panel::block_body(text),
+        monkeyshell_panel::exit_status_sentence(exit_code)
+    )
+}
+
 pub(crate) fn claude_context_for(pane: &Pane) -> Option<(String, Option<i32>)> {
     if let Some(selection) = pane.vt.selected_text().filter(|text| !text.trim().is_empty()) {
         return Some((selection, None));
     }
-    if let Some(block) = pane.vt.blocks().iter().rev().find(|block| block.end_line.is_some())
-        && let Some(text) = pane.vt.block_text(block.start_line).filter(|text| !text.trim().is_empty())
-    {
-        return Some((text, block.exit_code));
+    if let Some(block) = pane.vt.blocks().iter().rev().find(|block| block.end_line.is_some()) {
+        if !pane.vt.block_has_command_or_output(block.start_line) {
+            return None;
+        }
+        return pane
+            .vt
+            .block_text(block.start_line)
+            .filter(|text| !text.trim().is_empty())
+            .map(|text| (text, block.exit_code));
     }
     let recent = pane.vt.recent_text(Some(60));
     (!recent.trim().is_empty()).then_some((recent, None))
@@ -189,6 +211,7 @@ pub(crate) struct App {
     pub(crate) claude_text: String,
     pub(crate) claude_status: Option<ClaudeStatus>,
     pub(crate) claude_open: bool,
+    pub(crate) claude_compose: Option<ClaudeCompose>,
     pub(crate) branch_cache: crate::branch_cache::BranchCache,
     pub(crate) agents_open: bool,
     pub(crate) agents_dirty: bool,
@@ -322,6 +345,7 @@ impl App {
             claude_text: String::new(),
             claude_status: None,
             claude_open: false,
+            claude_compose: None,
             branch_cache: crate::branch_cache::BranchCache::default(),
             agents_open: false,
             agents_dirty: false,
@@ -909,6 +933,7 @@ impl App {
         let mut claude_model_text = self.config.claude.model.clone().unwrap_or_default();
         let mut claude_show_usage = self.config.claude.show_usage;
         let mut claude_enabled = self.config.claude.enabled;
+        let mut claude_confirm = self.config.claude.confirm_before_send;
         let mut claude_reply_language = self.config.claude.reply_language.clone();
         let mut should_close = false;
         let mut section = self.preferences_section;
@@ -1175,6 +1200,7 @@ impl App {
                                 ui.separator();
                                 ui.label("Ask Claude");
                                 ui.checkbox(&mut claude_enabled, "Enable Ask Claude");
+                                ui.checkbox(&mut claude_confirm, "Review and edit the question before sending");
                                 ui.small("Sends the last command and its output to the Claude CLI on your machine.");
                                 ui.horizontal(|ui| {
                                     ui.label("Model");
@@ -1554,6 +1580,9 @@ impl App {
         }
         if claude_show_usage != self.config.claude.show_usage {
             self.config.claude.show_usage = claude_show_usage;
+        }
+        if claude_confirm != self.config.claude.confirm_before_send {
+            self.config.claude.confirm_before_send = claude_confirm;
         }
         if claude_enabled != self.config.claude.enabled {
             self.config.claude.enabled = claude_enabled;
@@ -2581,6 +2610,7 @@ impl App {
         self.claude_started = None;
         self.claude_finished_ms = None;
         self.plugin_target = None;
+        self.claude_compose = None;
         if let Some(run) = self.claude_run.take() {
             run.cancel();
         }
@@ -2590,20 +2620,57 @@ impl App {
         }
         match claude_context_for(pane) {
             Some((text, exit_code)) => {
-                let prompt = monkeyshell_panel::build_prompt(&text, exit_code, &self.config.claude.reply_language);
-                self.claude_run = Some(monkeyshell_panel::ClaudeRun::start(
-                    &self.claude_binary,
-                    &prompt,
-                    self.config.claude.effective_model(),
-                ));
-                self.claude_started = Some(Instant::now());
-                self.claude_status = Some(ClaudeStatus::Running);
+                if self.config.claude.confirm_before_send {
+                    self.claude_compose = Some(ClaudeCompose {
+                        question: String::new(),
+                        text,
+                        exit_code,
+                        request_focus: true,
+                    });
+                } else {
+                    self.start_claude_run(&text, exit_code, "");
+                }
             }
             None => {
-                self.claude_status = Some(ClaudeStatus::Failed(
-                    "There is nothing in this pane to ask about yet.".to_string(),
-                ));
+                self.claude_status = Some(ClaudeStatus::Failed(CLAUDE_NOTHING_TO_EXPLAIN.to_string()));
             }
+        }
+    }
+
+    fn start_claude_run(&mut self, text: &str, exit_code: Option<i32>, question: &str) {
+        let prompt =
+            monkeyshell_panel::build_prompt(text, exit_code, &self.config.claude.reply_language, question);
+        self.claude_run = Some(monkeyshell_panel::ClaudeRun::start(
+            &self.claude_binary,
+            &prompt,
+            self.config.claude.effective_model(),
+        ));
+        self.claude_started = Some(Instant::now());
+        self.claude_status = Some(ClaudeStatus::Running);
+    }
+
+    pub(crate) fn send_claude_compose(&mut self) {
+        let Some(compose) = self.claude_compose.take() else {
+            return;
+        };
+        self.start_claude_run(&compose.text, compose.exit_code, &compose.question);
+        self.claude_dirty = true;
+    }
+
+    pub(crate) fn claude_compose_key(&mut self, key: &Key) -> bool {
+        if self.claude_compose.is_none() {
+            return false;
+        }
+        match key {
+            Key::Named(NamedKey::Enter) => {
+                self.send_claude_compose();
+                true
+            }
+            Key::Named(NamedKey::Escape) => {
+                self.close_claude_panel();
+                true
+            }
+            _ => false,
         }
     }
 
@@ -2630,6 +2697,7 @@ impl App {
             run.cancel();
         }
         self.claude_open = false;
+        self.claude_compose = None;
         self.claude_status = None;
         self.claude_dirty = true;
     }
@@ -2703,6 +2771,9 @@ impl App {
         );
         let mut close = false;
         let mut copy = false;
+        let mut send = false;
+        let mut compose_state = self.claude_compose.take();
+        let reply_language = self.config.claude.reply_language.clone();
         let full_output = ctx.run_pass(raw_input, |ctx| {
             egui::Window::new("monkeyshell-claude")
                 .title_bar(false)
@@ -2711,6 +2782,51 @@ impl App {
                 .fixed_size(egui::vec2(460.0, 360.0))
                 .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-16.0, 16.0))
                 .show(ctx, |ui| {
+                    if let Some(compose) = compose_state.as_mut() {
+                        ui.heading("Ask Claude");
+                        ui.label("Your question (optional). Leave it empty for an automatic explanation.");
+                        let field = ui.add(
+                            egui::TextEdit::singleline(&mut compose.question)
+                                .desired_width(f32::INFINITY)
+                                .char_limit(monkeyshell_panel::MAX_QUESTION_CHARS)
+                                .hint_text("e.g. why did this fail?"),
+                        );
+                        if compose.request_focus {
+                            field.request_focus();
+                            compose.request_focus = false;
+                        }
+                        let sent_chars = monkeyshell_panel::build_prompt(
+                            &compose.text,
+                            compose.exit_code,
+                            &reply_language,
+                            &compose.question,
+                        )
+                        .chars()
+                        .count();
+                        egui::CollapsingHeader::new(format!("Preview of what will be sent ({sent_chars} characters)"))
+                            .default_open(false)
+                            .show(ui, |ui| {
+                                let mut preview = claude_preview(&compose.text, compose.exit_code);
+                                egui::ScrollArea::vertical().max_height(200.0).show(ui, |ui| {
+                                    ui.add(
+                                        egui::TextEdit::multiline(&mut preview)
+                                            .interactive(false)
+                                            .desired_width(f32::INFINITY)
+                                            .font(egui::TextStyle::Monospace),
+                                    );
+                                });
+                            });
+                        ui.add_space(6.0);
+                        ui.horizontal(|ui| {
+                            if ui.button("Send (Enter)").clicked() {
+                                send = true;
+                            }
+                            if ui.button("Cancel (Esc)").clicked() {
+                                close = true;
+                            }
+                        });
+                        return;
+                    }
                     ui.horizontal(|ui| {
                         ui.heading(title.as_str());
                         ui.label(header.as_str());
@@ -2738,11 +2854,14 @@ impl App {
             });
         });
         renderer.egui_handle_platform_output(window, full_output.platform_output.clone());
+        self.claude_compose = compose_state;
         if copy {
             copy_to_clipboard(&mut self.clipboard, &self.claude_text);
         }
         if close {
             self.close_claude_panel();
+        } else if send {
+            self.send_claude_compose();
         } else {
             self.claude_dirty = true;
         }

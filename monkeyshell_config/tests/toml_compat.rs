@@ -146,6 +146,7 @@ long_command_seconds = 45
 model = "opus"
 show_usage = false
 enabled = true
+confirm_before_send = true
 
 [terminal]
 shell = ""

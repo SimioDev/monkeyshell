@@ -278,12 +278,16 @@ impl App {
             self.claude_dirty = true;
             if let WindowEvent::KeyboardInput { event: key_event, .. } = &event
                 && key_event.state == ElementState::Pressed
-                && matches!(key_event.logical_key, Key::Named(NamedKey::Escape))
             {
-                self.close_claude_panel();
-                return;
+                if self.claude_compose_key(&key_event.logical_key) {
+                    return;
+                }
+                if matches!(key_event.logical_key, Key::Named(NamedKey::Escape)) {
+                    self.close_claude_panel();
+                    return;
+                }
             }
-            if consumed {
+            if consumed || (self.claude_compose.is_some() && matches!(event, WindowEvent::KeyboardInput { .. })) {
                 return;
             }
         }

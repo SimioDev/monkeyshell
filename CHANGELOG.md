@@ -4,6 +4,9 @@ All notable changes to MonkeyShell are listed here. The project follows semantic
 
 ## Unreleased
 
+- Changed: Ask Claude opens a compose box first, with an optional question of your own and a read-only preview of exactly what will be sent (command, output, exit code, character count). Enter sends, Esc cancels, and an empty question sends the automatic explanation as before. Typing in the box never reaches the shell. New `[claude] confirm_before_send` (default `true`, also in Preferences); `false` keeps the immediate send.
+- Fixed: a block with no command and no output (just the prompt) is no longer sent to Claude; the panel shows "Nothing to explain yet: run a command first." and nothing is launched.
+- With an empty `reply_language` and a question, the prompt asks for the reply in the language of the question.
 - Added: MonkeyShell now answers the OSC 7501 Program Status Protocol probe (`ESC ] 7501 ; ? ST`), so programs that check for support first, such as Claude Code 2.1.295 or later, report their working, blocked and done state to the agents view, the tab dot and the control socket.
 - OSC 7501 reports now support `id=` child records (up to 64 per pane), `kind` and `app`, and `clear` with or without an id. Reports that break the protocol limits are discarded whole. Working and blocked fall back to idle at the next prompt (OSC 133 A) and when the foreground job ends.
 - New `[agents]` config table: `detect`, `heuristics`, `heuristics_output`, `launcher` and `[[agents.known]]` profiles merged by `id` over the built-in ones (Claude Code, Codex, Gemini CLI, Antigravity `agy`, OpenCode including `opencode-native`, Amp, Aider, Goose and Cursor CLI). `enabled = false` hides a built-in profile.
