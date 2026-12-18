@@ -1,6 +1,7 @@
 use monkeyshell_config::KeyAction;
 use monkeyshell_renderer::{menu_padding, menu_row_height, place_popup, tab_bar_height, ui_scale};
 use monkeyshell_ui::icons::Icon;
+use monkeyshell_ui::tr;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum MenuAction {
@@ -28,25 +29,25 @@ pub(crate) enum MenuAction {
 impl MenuAction {
     pub(crate) fn label(self) -> &'static str {
         match self {
-            MenuAction::Copy => "Copy",
-            MenuAction::Paste => "Paste",
-            MenuAction::SelectAll => "Select All",
-            MenuAction::ClearScrollback => "Clear Scrollback",
-            MenuAction::SplitHorizontal => "Split Horizontal",
-            MenuAction::SplitVertical => "Split Vertical",
-            MenuAction::ClosePane => "Close Pane",
-            MenuAction::NewTab => "New Tab",
-            MenuAction::NewAgentWorktree => "New Agent Worktree…",
-            MenuAction::AskClaude => "Ask Claude",
-            MenuAction::Preferences => "Preferences",
-            MenuAction::ToggleBroadcastGroupMember => "Broadcast Group Member",
-            MenuAction::RenameTab => "Rename Tab",
-            MenuAction::DuplicateTab => "Duplicate Tab",
-            MenuAction::CloseTab => "Close Tab",
-            MenuAction::CloseOtherTabs => "Close Other Tabs",
-            MenuAction::OpenLink => "Open Link",
-            MenuAction::CopyLink => "Copy Link",
-            MenuAction::PluginAction(_) => "Plugin",
+            MenuAction::Copy => tr("menu.copy"),
+            MenuAction::Paste => tr("menu.paste"),
+            MenuAction::SelectAll => tr("menu.select_all"),
+            MenuAction::ClearScrollback => tr("menu.clear_scrollback"),
+            MenuAction::SplitHorizontal => tr("menu.split_horizontal"),
+            MenuAction::SplitVertical => tr("menu.split_vertical"),
+            MenuAction::ClosePane => tr("menu.close_pane"),
+            MenuAction::NewTab => tr("menu.new_tab"),
+            MenuAction::NewAgentWorktree => tr("menu.new_agent_worktree"),
+            MenuAction::AskClaude => tr("menu.ask_claude"),
+            MenuAction::Preferences => tr("menu.preferences"),
+            MenuAction::ToggleBroadcastGroupMember => tr("menu.broadcast_member"),
+            MenuAction::RenameTab => tr("menu.rename_tab"),
+            MenuAction::DuplicateTab => tr("menu.duplicate_tab"),
+            MenuAction::CloseTab => tr("menu.close_tab"),
+            MenuAction::CloseOtherTabs => tr("menu.close_other_tabs"),
+            MenuAction::OpenLink => tr("menu.open_link"),
+            MenuAction::CopyLink => tr("menu.copy_link"),
+            MenuAction::PluginAction(_) => tr("menu.plugin"),
         }
     }
 
@@ -222,7 +223,7 @@ impl PluginEntry {
 impl ContextMenu {
     pub(crate) fn label_of(&self, action: MenuAction) -> &str {
         match action {
-            MenuAction::PluginAction(index) => self.plugin_entries.get(index).map_or("Plugin", |entry| entry.menu_label.as_str()),
+            MenuAction::PluginAction(index) => self.plugin_entries.get(index).map_or(tr("menu.plugin"), |entry| entry.menu_label.as_str()),
             other => other.label(),
         }
     }

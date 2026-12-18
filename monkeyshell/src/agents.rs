@@ -45,17 +45,17 @@ pub(crate) struct StatusCounts {
 
 pub(crate) fn status_label(status: AgentStatus) -> &'static str {
     match status {
-        AgentStatus::Blocked => "Blocked: needs you",
-        AgentStatus::Error => "Error",
-        AgentStatus::Working => "Working",
-        AgentStatus::Done => "Done",
-        AgentStatus::Idle => "Idle",
+        AgentStatus::Blocked => monkeyshell_ui::tr("agents.status.blocked"),
+        AgentStatus::Error => monkeyshell_ui::tr("agents.status.error"),
+        AgentStatus::Working => monkeyshell_ui::tr("agents.status.working"),
+        AgentStatus::Done => monkeyshell_ui::tr("agents.status.done"),
+        AgentStatus::Idle => monkeyshell_ui::tr("agents.status.idle"),
     }
 }
 
 pub(crate) fn status_label_for(status: AgentStatus, heuristic: bool) -> &'static str {
     if heuristic && status == AgentStatus::Done {
-        "Done or waiting"
+        monkeyshell_ui::tr("agents.status.done_or_waiting")
     } else {
         status_label(status)
     }

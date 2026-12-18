@@ -1,4 +1,9 @@
 use super::*;
+use monkeyshell_ui::{tr, tr_args};
+
+pub(crate) fn action_label(action: KeyAction) -> String {
+    monkeyshell_ui::i18n::tr_dyn(&format!("action.{}", action.config_key()), action.label())
+}
 
 const CONSECUTIVE_BONUS: i32 = 6;
 const WORD_START_BONUS: i32 = 8;
@@ -39,12 +44,12 @@ impl PaletteGroup {
 
     pub(crate) fn name(self) -> &'static str {
         match self {
-            PaletteGroup::Panes => "Panes",
-            PaletteGroup::Tabs => "Tabs",
-            PaletteGroup::Terminal => "Terminal",
-            PaletteGroup::Claude => "Claude",
-            PaletteGroup::Plugins => "Plugins",
-            PaletteGroup::App => "App",
+            PaletteGroup::Panes => tr("palette.group.panes"),
+            PaletteGroup::Tabs => tr("palette.group.tabs"),
+            PaletteGroup::Terminal => tr("palette.group.terminal"),
+            PaletteGroup::Claude => tr("palette.group.claude"),
+            PaletteGroup::Plugins => tr("palette.group.plugins"),
+            PaletteGroup::App => tr("palette.group.app"),
         }
     }
 
@@ -229,13 +234,13 @@ impl App {
             .filter(|action| *action != KeyAction::OpenPalette)
             .filter(|action| *action != KeyAction::AskClaude || self.config.claude.enabled)
             .map(|action| PaletteEntry {
-                label: action.label().to_string(),
+                label: action_label(action),
                 shortcut: Some(self.config.keybindings.get(action).format()),
                 command: PaletteCommand::Action(action),
             })
             .collect();
         entries.extend(self.plugin_menu_entries().into_iter().map(|entry| PaletteEntry {
-            label: format!("Plugin: {}", entry.label),
+            label: tr_args("palette.plugin_entry", &[("name", &entry.label)]),
             shortcut: entry.shortcut,
             command: PaletteCommand::Plugin {
                 plugin_id: entry.plugin_id,
@@ -349,6 +354,18 @@ mod tests {
 
     fn action_entry(label: &str, action: KeyAction) -> PaletteEntry {
         PaletteEntry { label: label.to_string(), shortcut: None, command: PaletteCommand::Action(action) }
+    }
+
+    #[test]
+    fn every_action_has_a_translation_in_both_languages() {
+        use monkeyshell_ui::i18n::{Lang, catalog};
+        for action in KeyAction::ALL {
+            let key = format!("action.{}", action.config_key());
+            for lang in Lang::ALL {
+                assert!(catalog(lang).contains_key(key.as_str()), "{key} missing in {}", lang.code());
+            }
+            assert_eq!(catalog(Lang::En)[key.as_str()], action.label());
+        }
     }
 
     #[test]

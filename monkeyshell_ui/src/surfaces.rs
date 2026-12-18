@@ -4,6 +4,7 @@ use egui::{
 };
 
 use crate::fonts;
+use crate::i18n::{tr, tr_args, tr_plural};
 use crate::icons::{self, Icon};
 use crate::metrics;
 use crate::overlay::{self, Elevation, Kind};
@@ -46,12 +47,12 @@ pub fn confirm(ctx: &egui::Context, spec: &ConfirmSpec, dont_ask: &mut bool) -> 
             command_chip(ui, command, &tokens);
         }
         ui.add_space(metrics::SPACE_4);
-        widgets::checkbox(ui, dont_ask, "Don't ask again");
+        widgets::checkbox(ui, dont_ask, tr("confirm.dont_ask"));
         ui.add_space(metrics::SPACE_4);
         right_row(ui, metrics::BUTTON_HEIGHT_DIALOG, |ui| {
             ui.spacing_mut().item_spacing.x = metrics::SPACE_2;
             let danger = widgets::button(ui, ButtonKind::Danger, spec.confirm_label);
-            let cancel = widgets::button(ui, ButtonKind::Secondary, "Cancel");
+            let cancel = widgets::button(ui, ButtonKind::Secondary, tr("common.cancel"));
             if !ui.memory(|m| m.focused().is_some()) {
                 cancel.request_focus();
             }
@@ -138,9 +139,9 @@ pub struct SearchView<'a> {
 
 pub fn search_count_text(match_count: usize, active: Option<usize>, has_query: bool) -> String {
     if match_count == 0 {
-        if has_query { "No matches".to_string() } else { String::new() }
+        if has_query { tr("search.none").to_string() } else { String::new() }
     } else {
-        format!("{} of {match_count}", active.map_or(1, |index| index + 1))
+        tr_args("search.count", &[("current", &active.map_or(1, |index| index + 1).to_string()), ("total", &match_count.to_string())])
     }
 }
 
@@ -176,7 +177,7 @@ pub fn search_pill(ctx: &egui::Context, view: SearchView) -> SearchOutput {
                         .font(fonts::body_sized(14.0))
                         .min_size(vec2(0.0, 24.0))
                         .align(egui::Align2::LEFT_CENTER)
-                        .hint_text(RichText::new("Find in pane").color(color(tokens.text3)))
+                        .hint_text(RichText::new(tr("search.placeholder")).color(color(tokens.text3)))
                         .desired_width((ui.available_width() - reserved).max(40.0)),
                 );
                 if request_focus {
@@ -185,13 +186,13 @@ pub fn search_pill(ctx: &egui::Context, view: SearchView) -> SearchOutput {
                 focused = field.has_focus();
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
-                    if widgets::icon_button(ui, Icon::X, "Close (Esc)").clicked() {
+                    if widgets::icon_button(ui, Icon::X, tr("search.close")).clicked() {
                         output.close = true;
                     }
-                    if widgets::icon_button(ui, Icon::ChevronDown, "Next match (Enter)").clicked() {
+                    if widgets::icon_button(ui, Icon::ChevronDown, tr("search.next")).clicked() {
                         output.next = true;
                     }
-                    if widgets::icon_button(ui, Icon::ChevronUp, "Previous match (Shift+Enter)").clicked() {
+                    if widgets::icon_button(ui, Icon::ChevronUp, tr("search.prev")).clicked() {
                         output.prev = true;
                     }
                     ui.add_space(metrics::SPACE_1);
@@ -312,19 +313,19 @@ pub fn rename_tab_inline(
                 ui.spacing_mut().item_spacing.x = metrics::SPACE_2;
                 ui.horizontal(|ui| {
                     ui.label(
-                        RichText::new("Rename tab")
+                        RichText::new(tr("rename_tab.title"))
                             .font(fonts::body())
                             .color(color(tokens.text2)),
                     );
                     icon_keycap(ui, Icon::Return);
                     ui.label(
-                        RichText::new("save")
+                        RichText::new(tr("rename.save"))
                             .font(fonts::body())
                             .color(color(tokens.text3)),
                     );
                     widgets::keycap(ui, "Esc");
                     ui.label(
-                        RichText::new("cancel")
+                        RichText::new(tr("rename.cancel"))
                             .font(fonts::body())
                             .color(color(tokens.text3)),
                     );
@@ -352,12 +353,12 @@ pub fn rename_pane_popover(
     let out = overlay::show(ctx, Id::unique("ms-rename-pane"), Kind::RenamePane { title }, |ui| {
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         ui.label(
-            RichText::new("Rename pane")
+            RichText::new(tr("rename_pane.title"))
                 .font(fonts::semibold(metrics::TEXT_BODY))
                 .color(color(tokens.text1)),
         );
         ui.add_space(metrics::SPACE_2);
-        let field = widgets::text_input(ui, text, "Pane name");
+        let field = widgets::text_input(ui, text, tr("rename_pane.placeholder"));
         if request_focus {
             field.request_focus();
             let end = text.chars().count();
@@ -371,17 +372,17 @@ pub fn rename_pane_popover(
         }
         ui.add_space(6.0);
         ui.label(
-            RichText::new("Leave empty to follow the running command.")
+            RichText::new(tr("rename_pane.note"))
                 .font(fonts::body_sized(metrics::TEXT_CAPTION))
                 .color(color(tokens.text3)),
         );
         ui.add_space(metrics::SPACE_3);
         right_row(ui, metrics::BUTTON_HEIGHT_DIALOG, |ui| {
             ui.spacing_mut().item_spacing.x = metrics::SPACE_2;
-            if widgets::button(ui, ButtonKind::Primary, "Rename").clicked() {
+            if widgets::button(ui, ButtonKind::Primary, tr("rename_pane.confirm")).clicked() {
                 outcome = RenameOutcome::Commit;
             }
-            if widgets::button(ui, ButtonKind::Ghost, "Cancel").clicked() {
+            if widgets::button(ui, ButtonKind::Ghost, tr("common.cancel")).clicked() {
                 outcome = RenameOutcome::Cancel;
             }
         });
@@ -513,7 +514,7 @@ pub fn palette(ctx: &egui::Context, view: PaletteView) -> PaletteOutput {
                         .font(fonts::body_sized(15.0))
                         .min_size(vec2(0.0, 28.0))
                         .align(egui::Align2::LEFT_CENTER)
-                        .hint_text(RichText::new("Type a command").color(color(tokens.text3)))
+                        .hint_text(RichText::new(tr("palette.placeholder")).color(color(tokens.text3)))
                         .desired_width(width - 16.0 - 18.0 - 12.0 - 52.0 - 16.0),
                 );
                 if request_focus {
@@ -533,14 +534,14 @@ pub fn palette(ctx: &egui::Context, view: PaletteView) -> PaletteOutput {
                 ui.painter().text(
                     rect.center() - vec2(0.0, 9.0),
                     egui::Align2::CENTER_CENTER,
-                    format!("No commands match \u{201c}{shown}\u{201d}"),
+                    tr_args("palette.no_match", &[("query", &shown)]),
                     fonts::body_sized(metrics::TEXT_HEADING),
                     color(tokens.text2),
                 );
                 ui.painter().text(
                     rect.center() + vec2(0.0, 12.0),
                     egui::Align2::CENTER_CENTER,
-                    "Press Esc to close or keep typing",
+                    tr("palette.no_match_hint"),
                     fonts::body_sized(metrics::TEXT_CAPTION),
                     color(tokens.text3),
                 );
@@ -586,21 +587,20 @@ pub fn palette(ctx: &egui::Context, view: PaletteView) -> PaletteOutput {
             icon_keycap(&mut child, Icon::ArrowUp);
             icon_keycap(&mut child, Icon::ArrowDown);
             child.label(
-                RichText::new("navigate")
+                RichText::new(tr("palette.navigate"))
                     .font(fonts::body_sized(metrics::TEXT_CAPTION))
                     .color(color(tokens.text2)),
             );
             child.add_space(metrics::SPACE_2);
             icon_keycap(&mut child, Icon::Return);
             child.label(
-                RichText::new("run")
+                RichText::new(tr("palette.run"))
                     .font(fonts::body_sized(metrics::TEXT_CAPTION))
                     .color(color(tokens.text2)),
             );
             child.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let noun = if rows.len() == 1 { "result" } else { "results" };
                 ui.label(
-                    RichText::new(format!("{} {noun}", rows.len()))
+                    RichText::new(tr_plural("palette.results", rows.len() as u64))
                         .font(fonts::body_sized(metrics::TEXT_CAPTION))
                         .color(color(tokens.text3)),
                 );

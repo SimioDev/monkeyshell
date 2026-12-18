@@ -235,6 +235,7 @@ pub enum Action {
     OpenUrl(String),
 }
 
+use crate::i18n::tr;
 use egui::{Align, Color32, CornerRadius, Layout, Sense, Stroke, Ui, text::LayoutJob, vec2};
 
 use crate::fonts;
@@ -336,12 +337,12 @@ fn show_code(ui: &mut Ui, lang: &str, text: &str, tokens: &UiTokens, actions: &m
         ui.painter().text(
             rect.left_center() + vec2(metrics::SPACE_3, 0.0),
             egui::Align2::LEFT_CENTER,
-            if lang.is_empty() { "code" } else { lang },
+            if lang.is_empty() { tr("code.label") } else { lang },
             fonts::body_sized(metrics::TEXT_CAPTION),
             color(tokens.text3),
         );
         let mut x = rect.right() - metrics::SPACE_2;
-        let buttons = [("Insert", Icon::Return, true), ("Copy", Icon::Copy, false)];
+        let buttons = [(tr("code.insert"), Icon::Return, true), (tr("code.copy"), Icon::Copy, false)];
         for (label, icon, is_insert) in buttons {
             let galley = ui.painter().layout_no_wrap(
                 label.to_string(),
@@ -392,9 +393,9 @@ fn show_code(ui: &mut Ui, lang: &str, text: &str, tokens: &UiTokens, actions: &m
                 });
             }
             response.on_hover_text(if is_insert {
-                "Type into the focused pane without pressing Enter"
+                tr("code.insert_tip")
             } else {
-                "Copy to the clipboard"
+                tr("code.copy_tip")
             });
             x -= width + 2.0;
         }

@@ -254,7 +254,9 @@ fn spawn_pty(
             let fallback = shell_spec(&fallback_shell, false, "").with_cwd(cwd.map(Path::to_path_buf));
             let pty = Pty::spawn_spec(rows, cols, &fallback)?;
             let notice = format!(
-                "\x1b[31mmonkeyshell: could not start the configured shell or command: {err}\x1b[0m\r\nmonkeyshell: using {fallback_shell} instead; check [terminal] in your config\r\n"
+                "\x1b[31m{}\x1b[0m\r\n{}\r\n",
+                monkeyshell_ui::tr_args("session.shell_failed", &[("error", &err.to_string())]),
+                monkeyshell_ui::tr_args("session.shell_fallback", &[("shell", &fallback_shell)])
             );
             Ok((pty, Some(notice)))
         }

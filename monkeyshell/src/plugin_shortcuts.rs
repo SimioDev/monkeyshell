@@ -27,8 +27,8 @@ pub(crate) enum ShortcutNote {
 impl ShortcutNote {
     pub(crate) fn describe(&self) -> String {
         match self {
-            ShortcutNote::Invalid(reason) => format!("shortcut ignored: {reason}"),
-            ShortcutNote::Conflict(owner) => format!("shortcut ignored: used by {owner}"),
+            ShortcutNote::Invalid(reason) => monkeyshell_ui::tr_args("plugin.shortcut_invalid", &[("reason", reason)]),
+            ShortcutNote::Conflict(owner) => monkeyshell_ui::tr_args("plugin.shortcut_conflict", &[("owner", owner)]),
         }
     }
 }

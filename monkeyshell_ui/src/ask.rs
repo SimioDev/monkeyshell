@@ -4,6 +4,7 @@ use egui::{
 };
 
 use crate::fonts;
+use crate::i18n::{tr, tr_args};
 use crate::icons::{self, Icon};
 use crate::markdown::{self, Block};
 use crate::metrics;
@@ -39,31 +40,31 @@ pub fn status_chip(phase: Phase, elapsed: Option<&str>) -> Option<(ChipKind, Str
         Phase::Waiting | Phase::Streaming => Some((
             ChipKind::Accent,
             match elapsed {
-                Some(time) => format!("Thinking {time}"),
-                None => "Thinking".to_string(),
+                Some(time) => tr_args("ask.thinking_for", &[("time", time)]),
+                None => tr("ask.thinking").to_string(),
             },
         )),
-        Phase::Done => Some((ChipKind::Success, "Done".to_string())),
-        Phase::Failed => Some((ChipKind::Danger, "Failed".to_string())),
+        Phase::Done => Some((ChipKind::Success, tr("ask.done").to_string())),
+        Phase::Failed => Some((ChipKind::Danger, tr("ask.failed").to_string())),
     }
 }
 
 pub fn failure_copy(message: &str, not_found: &str, nothing: &str) -> (String, String, bool) {
     if message == not_found {
         return (
-            "Claude CLI not found".to_string(),
-            "Install Claude Code, or turn off Ask Claude in Preferences > Features.".to_string(),
+            tr("ask.cli_missing.title").to_string(),
+            tr("ask.cli_missing.body").to_string(),
             true,
         );
     }
     if message == nothing {
         return (
-            "Nothing to explain yet".to_string(),
-            "Run a command in this pane first, then ask again.".to_string(),
+            tr("ask.nothing.title").to_string(),
+            tr("ask.nothing.body").to_string(),
             false,
         );
     }
-    ("Claude could not answer".to_string(), message.to_string(), false)
+    (tr("ask.error.title").to_string(), message.to_string(), false)
 }
 
 pub fn first_command_line(block: &str) -> Option<String> {
@@ -124,7 +125,7 @@ pub struct AskOutput {
 
 const HEADER_HEIGHT: f32 = 44.0;
 const FOOTER_HEIGHT: f32 = 52.0;
-const SUGGESTIONS: [&str; 3] = ["Explain the error", "Suggest the next command", "Summarize"];
+const SUGGESTIONS: [&str; 3] = ["ask.suggest.explain", "ask.suggest.next", "ask.suggest.summarize"];
 
 fn caption(text: impl Into<String>, tokens: &UiTokens) -> RichText {
     RichText::new(text)
@@ -185,7 +186,7 @@ pub fn show(ctx: &egui::Context, view: AskView) -> AskOutput {
             head.label(caption(model, &tokens));
         }
         head.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if widgets::icon_button(ui, Icon::X, "Close (Esc)").clicked() {
+            if widgets::icon_button(ui, Icon::X, tr("ask.close")).clicked() {
                 output.close = true;
             }
         });
@@ -245,7 +246,7 @@ fn compose_body(ui: &mut Ui, tokens: &UiTokens, view: ComposeView, output: &mut 
                                 widgets::chip(
                                     ui,
                                     if code == 0 { ChipKind::Success } else { ChipKind::Danger },
-                                    &format!("exit {code}"),
+                                    &tr_args("ask.exit_code", &[("code", &code.to_string())]),
                                 );
                             });
                         }
@@ -254,7 +255,7 @@ fn compose_body(ui: &mut Ui, tokens: &UiTokens, view: ComposeView, output: &mut 
             ui.add_space(metrics::SPACE_3);
         }
         ui.add_enabled_ui(has_block, |ui| {
-            widgets::checkbox(ui, include_last, "Include the last command and its output");
+            widgets::checkbox(ui, include_last, tr("ask.include_last"));
         });
         ui.add_space(metrics::SPACE_2);
         preview_row(ui, tokens, preview, sent_chars);
@@ -274,7 +275,7 @@ fn compose_body(ui: &mut Ui, tokens: &UiTokens, view: ComposeView, output: &mut 
                     .desired_width(f32::INFINITY)
                     .char_limit(max_question_chars)
                     .font(fonts::body_sized(13.5))
-                    .hint_text(RichText::new("Ask about this output (optional), e.g. why did this fail?").color(color(tokens.text3))),
+                    .hint_text(RichText::new(tr("ask.hint")).color(color(tokens.text3))),
             )
         };
         if request_focus {
@@ -287,11 +288,12 @@ fn compose_body(ui: &mut Ui, tokens: &UiTokens, view: ComposeView, output: &mut 
         };
         prepared.end(ui);
         ui.add_space(6.0);
-        ui.label(caption("Enter to send, Shift+Enter for a new line", tokens));
+        ui.label(caption(tr("ask.keys_hint"), tokens));
         ui.add_space(metrics::SPACE_3);
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
-            for suggestion in SUGGESTIONS {
+            for key in SUGGESTIONS {
+                let suggestion = tr(key);
                 if suggestion_chip(ui, tokens, suggestion).clicked() {
                     *question = suggestion.to_string();
                     response.request_focus();
@@ -300,7 +302,7 @@ fn compose_body(ui: &mut Ui, tokens: &UiTokens, view: ComposeView, output: &mut 
         });
         ui.add_space(metrics::SPACE_3);
         ui.label(caption(
-            "Sent through your local claude CLI. No tools, no file access.",
+            tr("ask.privacy"),
             tokens,
         ));
         ui.add_space(metrics::SPACE_3);
@@ -311,11 +313,11 @@ fn compose_body(ui: &mut Ui, tokens: &UiTokens, view: ComposeView, output: &mut 
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = metrics::SPACE_2;
                 ui.add_enabled_ui(can_send, |ui| {
-                    if widgets::button(ui, ButtonKind::Primary, "Send (Enter)").clicked() {
+                    if widgets::button(ui, ButtonKind::Primary, tr("ask.send")).clicked() {
                         output.send = true;
                     }
                 });
-                if widgets::button(ui, ButtonKind::Ghost, "Cancel (Esc)").clicked() {
+                if widgets::button(ui, ButtonKind::Ghost, tr("ask.cancel_esc")).clicked() {
                     output.close = true;
                 }
             });
@@ -369,14 +371,14 @@ fn preview_row(ui: &mut Ui, tokens: &UiTokens, preview: &str, sent_chars: usize)
     ui.painter().text(
         pos2(rect.left() + 22.0, rect.center().y),
         egui::Align2::LEFT_CENTER,
-        "Preview what will be sent",
+        tr("ask.preview"),
         fonts::body_sized(metrics::TEXT_SMALL),
         color(ink),
     );
     ui.painter().text(
         pos2(rect.right(), rect.center().y),
         egui::Align2::RIGHT_CENTER,
-        format!("{sent_chars} characters"),
+        tr_args("ask.characters", &[("count", &sent_chars.to_string())]),
         fonts::body_sized(metrics::TEXT_CAPTION),
         color(tokens.text3),
     );
@@ -476,15 +478,15 @@ fn footer_row(
         ui.spacing_mut().item_spacing.x = metrics::SPACE_2;
         match phase {
             Phase::Done => {
-                if widgets::button(ui, ButtonKind::Ghost, "Ask again").clicked() {
+                if widgets::button(ui, ButtonKind::Ghost, tr("ask.ask_again")).clicked() {
                     output.ask_again = true;
                 }
-                if widgets::button_with_icon(ui, ButtonKind::Secondary, Some(Icon::Copy), "Copy answer").clicked() {
+                if widgets::button_with_icon(ui, ButtonKind::Secondary, Some(Icon::Copy), tr("ask.copy_answer")).clicked() {
                     output.copy_answer = true;
                 }
             }
             _ => {
-                if widgets::button(ui, ButtonKind::Secondary, "Cancel").clicked() {
+                if widgets::button(ui, ButtonKind::Secondary, tr("ask.cancel")).clicked() {
                     output.close = true;
                 }
             }
@@ -522,15 +524,15 @@ fn failed_body(ui: &mut Ui, tokens: &UiTokens, failure: FailureView, width: f32,
             .layout(Layout::right_to_left(Align::Center)),
     );
     row.spacing_mut().item_spacing.x = metrics::SPACE_2;
-    if widgets::button(&mut row, ButtonKind::Primary, "Retry").clicked() {
+    if widgets::button(&mut row, ButtonKind::Primary, tr("ask.retry")).clicked() {
         output.ask_again = true;
     }
     if failure.offer_settings
-        && widgets::button(&mut row, ButtonKind::Secondary, "Open Features settings").clicked()
+        && widgets::button(&mut row, ButtonKind::Secondary, tr("ask.open_features")).clicked()
     {
         output.open_settings = true;
     }
-    if widgets::button(&mut row, ButtonKind::Ghost, "Close").clicked() {
+    if widgets::button(&mut row, ButtonKind::Ghost, tr("ask.close_button")).clicked() {
         output.close = true;
     }
 }

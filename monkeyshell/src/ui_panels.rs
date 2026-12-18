@@ -1,8 +1,9 @@
 use super::*;
 use crate::app::{
-    CLAUDE_NOT_FOUND_MESSAGE, CLAUDE_NOTHING_TO_EXPLAIN, CLAUDE_SEND_HINT, ClaudeStatus, CloseRequest, claude_preview,
+    CLAUDE_NOT_FOUND_MESSAGE, CLAUDE_NOTHING_TO_EXPLAIN, ClaudeStatus, CloseRequest, claude_preview,
 };
 
+use monkeyshell_ui::{tr, tr_args};
 use monkeyshell_ui::ask::{self, AskView, Body, ComposeView, FailureView};
 use monkeyshell_ui::markdown;
 use monkeyshell_ui::surfaces::{self, ConfirmOutcome, ConfirmSpec, PaletteRow, PaletteView, RenameOutcome, SearchView};
@@ -61,7 +62,7 @@ pub(crate) fn claude_footer(
             parts.push(cost);
         }
         if let Some(percent) = usage.context_percent() {
-            parts.push(format!("{percent:.0}% ctx"));
+            parts.push(tr_args("ask.ctx", &[("percent", &format!("{percent:.0}"))]));
         }
     }
     let footer = (!parts.is_empty()).then(|| parts.join(" \u{b7} "));
@@ -72,7 +73,7 @@ pub(crate) fn claude_footer(
         }
         if usage.input_tokens.is_some() || usage.output_tokens.is_some() {
             let tokens = |n: Option<u64>| n.map(monkeyshell_panel::format_tokens).unwrap_or_else(|| "?".to_string());
-            lines.push(format!("{} in / {} out", tokens(usage.input_tokens), tokens(usage.output_tokens)));
+            lines.push(tr_args("ask.tokens", &[("input", &tokens(usage.input_tokens)), ("output", &tokens(usage.output_tokens))]));
         }
         (!lines.is_empty()).then(|| lines.join("\n"))
     });
@@ -102,24 +103,24 @@ fn sanitize_process_name(raw: &str) -> Option<String> {
 pub(crate) fn confirm_copy(request: CloseRequest) -> (&'static str, &'static str, &'static str) {
     match request {
         CloseRequest::Pane(_) => (
-            "Close this pane?",
-            "A command is still running in this pane. Closing it will stop it.",
-            "Close pane",
+            tr("confirm.pane.title"),
+            tr("confirm.pane.body"),
+            tr("confirm.pane.button"),
         ),
         CloseRequest::Tab(_) => (
-            "Close this tab?",
-            "A command is still running in this tab. Closing it will stop it.",
-            "Close tab",
+            tr("confirm.tab.title"),
+            tr("confirm.tab.body"),
+            tr("confirm.tab.button"),
         ),
         CloseRequest::OtherTabs(_) => (
-            "Close the other tabs?",
-            "Commands are still running in the other tabs. Closing them will stop them.",
-            "Close tabs",
+            tr("confirm.others.title"),
+            tr("confirm.others.body"),
+            tr("confirm.others.button"),
         ),
         CloseRequest::Window => (
-            "Quit MonkeyShell?",
-            "Commands are still running in this window. Quitting will stop them.",
-            "Quit",
+            tr("confirm.window.title"),
+            tr("confirm.window.body"),
+            tr("confirm.window.button"),
         ),
     }
 }
@@ -497,7 +498,7 @@ impl App {
         let composing = self.claude_compose.is_some();
         let phase = ask::phase_of(composing, running, failure.is_some(), !self.claude_text.is_empty());
         let blocks = markdown::parse(&self.claude_text);
-        let title = if self.claude_title == "Claude" { "Ask Claude".to_string() } else { self.claude_title.clone() };
+        let title = if self.claude_title == "Claude" { tr("ask.title").to_string() } else { self.claude_title.clone() };
         let chip_elapsed = elapsed_ms.map(monkeyshell_panel::format_elapsed_ms);
         let model = if show_usage {
             self.claude_usage
@@ -544,7 +545,7 @@ impl App {
                     preview: &preview,
                     sent_chars,
                     can_send,
-                    send_hint: CLAUDE_SEND_HINT,
+                    send_hint: tr("ask.send_hint"),
                     max_question_chars: monkeyshell_panel::MAX_QUESTION_CHARS,
                 })
             } else if let Some((title, text, offer_settings)) = failure_copy.as_ref() {
@@ -565,7 +566,7 @@ impl App {
             match action {
                 markdown::Action::Copy(text) => {
                     copy_to_clipboard(&mut self.clipboard, &text);
-                    self.push_toast(ToastKind::Success, "Copied code", None, None);
+                    self.push_toast(ToastKind::Success, tr("toast.copied_code"), None, None);
                 }
                 markdown::Action::Insert(text) => self.insert_into_focused(&text),
                 markdown::Action::OpenUrl(url) => open_url_in_browser(&url),
@@ -573,7 +574,7 @@ impl App {
         }
         if result.copy_answer {
             copy_to_clipboard(&mut self.clipboard, &self.claude_text);
-            self.push_toast(ToastKind::Success, "Copied answer", None, None);
+            self.push_toast(ToastKind::Success, tr("toast.copied_answer"), None, None);
         }
         if result.open_settings {
             self.close_claude_panel();

@@ -90,7 +90,7 @@ pub(crate) struct BranchInfo {
 impl BranchInfo {
     pub(crate) fn summary(&self) -> String {
         let mut text = if self.head.is_empty() {
-            "(unknown)".to_string()
+            monkeyshell_ui::tr("changes.unknown_branch").to_string()
         } else {
             self.head.clone()
         };
@@ -125,12 +125,12 @@ impl fmt::Display for ChangesError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ChangesError::NoDirectory => {
-                write!(f, "This pane has no known working directory, so there are no changes to show.")
+                write!(f, "{}", monkeyshell_ui::tr("changes.err.no_directory"))
             }
-            ChangesError::NotARepo(dir) => write!(f, "{dir} is not inside a git repository."),
-            ChangesError::GitUnavailable => write!(f, "git could not be started. Is it installed and on PATH?"),
-            ChangesError::TimedOut => write!(f, "git took longer than {} seconds to answer.", GIT_TIMEOUT.as_secs()),
-            ChangesError::Failed(message) => write!(f, "git failed: {message}"),
+            ChangesError::NotARepo(dir) => write!(f, "{}", monkeyshell_ui::tr_args("changes.err.not_a_repo", &[("dir", dir)])),
+            ChangesError::GitUnavailable => write!(f, "{}", monkeyshell_ui::tr("changes.err.git_unavailable")),
+            ChangesError::TimedOut => write!(f, "{}", monkeyshell_ui::tr_args("changes.err.timed_out", &[("seconds", &GIT_TIMEOUT.as_secs().to_string())])),
+            ChangesError::Failed(message) => write!(f, "{}", monkeyshell_ui::tr_args("changes.err.failed", &[("message", message)])),
         }
     }
 }

@@ -50,23 +50,24 @@ pub(crate) fn sanitize_command_for_notification(command: &str) -> String {
 }
 
 pub(crate) struct LongCommandNotice {
+    pub failed: bool,
     pub title: String,
     pub body: String,
 }
 
 pub(crate) fn build_notice(command: Option<&str>, exit_code: Option<i32>, duration: Duration) -> LongCommandNotice {
+    let failed = matches!(exit_code, Some(code) if code != 0);
     let outcome = match exit_code {
-        Some(0) => "Command finished".to_string(),
-        Some(code) => format!("Command failed (exit {code})"),
-        None => "Command finished".to_string(),
+        Some(code) if code != 0 => monkeyshell_ui::tr_args("command.failed", &[("code", &code.to_string())]),
+        _ => monkeyshell_ui::tr("command.finished").to_string(),
     };
     let command = command.map(sanitize_command_for_notification).filter(|c| !c.is_empty());
-    let took = format!("took {}", format_duration(duration));
+    let took = monkeyshell_ui::tr_args("command.took", &[("duration", &format_duration(duration))]);
     let body = match command {
         Some(command) => format!("{command}\n{took}"),
         None => took,
     };
-    LongCommandNotice { title: outcome, body }
+    LongCommandNotice { failed, title: outcome, body }
 }
 
 pub(crate) fn send_notice(notice: &LongCommandNotice) {

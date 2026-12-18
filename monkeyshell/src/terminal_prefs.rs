@@ -10,22 +10,17 @@ pub fn validate(settings: &TerminalSettings) -> Vec<String> {
     if !shell.is_empty() {
         let path_var = std::env::var_os("PATH");
         if find_executable(&OsString::from(shell), path_var.as_ref()).is_none() {
-            issues.push(format!(
-                "Shell \"{shell}\" was not found or is not executable; new panes will use $SHELL or /bin/sh and show a warning."
-            ));
+            issues.push(monkeyshell_ui::tr_args("prefs.shell_not_found", &[("shell", shell)]));
         }
     }
     let home = std::env::var_os("HOME").map(PathBuf::from);
     if let Some(dir) = expand_working_directory(&settings.working_directory, home.as_deref())
         && !dir.is_dir()
     {
-        issues.push(format!(
-            "Folder \"{}\" does not exist; new tabs will start in your home folder.",
-            settings.working_directory.trim()
-        ));
+        issues.push(monkeyshell_ui::tr_args("prefs.folder_missing", &[("folder", settings.working_directory.trim())]));
     }
     if settings.login_shell && !settings.command.trim().is_empty() {
-        issues.push("Login shell is on: the command runs as `shell -c command` with a login argv0.".to_string());
+        issues.push(monkeyshell_ui::tr("prefs.login_shell_note").to_string());
     }
     issues
 }

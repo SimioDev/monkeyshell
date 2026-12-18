@@ -1,5 +1,6 @@
 use super::*;
 use monkeyshell_ui::toast::ToastKind;
+use monkeyshell_ui::{tr, tr_args};
 
 const AUTOSCROLL_LINES_PER_SEC: f64 = 20.0;
 
@@ -23,8 +24,6 @@ pub(crate) struct ClaudeCompose {
     pub(crate) include_last: bool,
 }
 
-pub(crate) const CLAUDE_SEND_HINT: &str = "Type a question or include the last command.";
-
 impl ClaudeCompose {
     pub(crate) fn block_included(&self) -> bool {
         self.include_last && !self.text.trim().is_empty()
@@ -45,7 +44,7 @@ pub(crate) fn claude_preview(text: &str, exit_code: Option<i32>, question: &str,
             monkeyshell_panel::exit_status_sentence(exit_code)
         )
     } else {
-        "No terminal output will be sent.".to_string()
+        tr("ask.nothing_sent").to_string()
     }
 }
 
@@ -78,8 +77,8 @@ pub(crate) enum CloseRequest {
 pub(crate) fn broadcast_title_suffix(mode: BroadcastMode) -> &'static str {
     match mode {
         BroadcastMode::Off => "",
-        BroadcastMode::All => " [broadcast: all panes]",
-        BroadcastMode::Group => " [broadcast: group]",
+        BroadcastMode::All => tr("broadcast.suffix_all"),
+        BroadcastMode::Group => tr("broadcast.suffix_group"),
     }
 }
 
@@ -960,7 +959,8 @@ close_dont_ask_again: false,
         let about_icon_size = about_icon_texture.size_vec2();
 
         let full_output = ctx.run_pass(raw_input, |ctx| {
-            egui::Window::new("Preferences")
+            egui::Window::new(tr("prefs.preferences"))
+                .id(egui::Id::unique("preferences_window"))
                 .collapsible(false)
                 .resizable(false)
                 .default_size([560.0, 420.0])
@@ -976,53 +976,53 @@ close_dont_ask_again: false,
                     egui::CentralPanel::default().show(ui, |ui| {
                         match section {
                             PreferencesSection::Global => {
-                                ui.heading("Global");
+                                ui.heading(tr("prefs.global"));
                                 if let Some(notice) = config_notice.as_ref() {
                                     ui.colored_label(
                                         ui.visuals().warn_fg_color,
-                                        format!("Config problem: {notice}. A copy of the broken file was kept next to it as .broken."),
+                                        tr_args("prefs.config_problem", &[("notice", notice)]),
                                     );
                                     ui.add_space(4.0);
                                 }
-                                ui.label("Font, transparency, and the colors MonkeyShell draws with.");
+                                ui.label(tr("prefs.font_transparency_and_the_colors_monkeyshell"));
                                 ui.add_space(8.0);
 
-                                ui.label(egui::RichText::new("Font").strong());
+                                ui.label(egui::RichText::new(tr("prefs.font")).strong());
                                 ui.add(
                                     egui::Slider::new(
                                         &mut font_size,
                                         monkeyshell_config::MIN_FONT_SIZE
                                             ..=monkeyshell_config::MAX_FONT_SIZE,
                                     )
-                                    .text("Font size"),
+                                    .text(tr("prefs.font_size")),
                                 );
                                 ui.add(
                                     egui::Slider::new(&mut opacity, 0.0..=1.0)
-                                        .text("Background opacity"),
+                                        .text(tr("prefs.background_opacity")),
                                 );
 
                                 ui.add_space(10.0);
                                 ui.separator();
                                 ui.add_space(6.0);
-                                ui.label(egui::RichText::new("Colors").strong());
+                                ui.label(egui::RichText::new(tr("prefs.colors")).strong());
                                 ui.horizontal(|ui| {
-                                    ui.label("Foreground");
+                                    ui.label(tr("prefs.foreground"));
                                     ui.color_edit_button_srgb(&mut foreground);
                                 });
                                 ui.horizontal(|ui| {
-                                    ui.label("Background");
+                                    ui.label(tr("prefs.background"));
                                     ui.color_edit_button_srgb(&mut background);
                                 });
                                 ui.horizontal(|ui| {
-                                    ui.label("Divider");
+                                    ui.label(tr("prefs.divider"));
                                     ui.color_edit_button_srgb(&mut divider);
                                 });
                                 ui.horizontal(|ui| {
-                                    ui.label("Focus border");
+                                    ui.label(tr("prefs.focus_border"));
                                     ui.color_edit_button_srgb(&mut focus_border);
                                 });
                                 ui.horizontal(|ui| {
-                                    ui.checkbox(&mut selection_enabled, "Custom selection color");
+                                    ui.checkbox(&mut selection_enabled, tr("prefs.custom_selection_color"));
                                     if selection_enabled {
                                         ui.color_edit_button_srgb(&mut selection);
                                     }
@@ -1033,95 +1033,91 @@ close_dont_ask_again: false,
                             }
                             PreferencesSection::Terminal => {
                                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                                    ui.heading("Terminal");
-                                    ui.label("Shell, startup and behaviour. Changes to the shell apply to new panes.");
+                                    ui.heading(tr("prefs.terminal"));
+                                    ui.label(tr("prefs.shell_startup_and_behaviour_changes_to"));
                                     ui.add_space(8.0);
-                                    ui.label(egui::RichText::new("Shell and command").strong());
+                                    ui.label(egui::RichText::new(tr("prefs.shell_and_command")).strong());
                                     ui.horizontal(|ui| {
-                                        ui.label("Shell");
+                                        ui.label(tr("prefs.shell"));
                                         ui.add(
                                             egui::TextEdit::singleline(&mut terminal.shell)
-                                                .hint_text("empty = $SHELL, then /bin/sh")
+                                                .hint_text(tr("prefs.empty_shell_then_bin_sh"))
                                                 .desired_width(260.0),
                                         );
                                     });
-                                    ui.checkbox(&mut terminal.login_shell, "Run the shell as a login shell");
+                                    ui.checkbox(&mut terminal.login_shell, tr("prefs.run_the_shell_as_a_login"));
                                     ui.horizontal(|ui| {
-                                        ui.label("Command");
+                                        ui.label(tr("prefs.command"));
                                         ui.add(
                                             egui::TextEdit::singleline(&mut terminal.command)
-                                                .hint_text("empty = interactive shell")
+                                                .hint_text(tr("prefs.empty_interactive_shell"))
                                                 .desired_width(260.0),
                                         );
                                     });
-                                    ui.label("A command runs as: shell -c \"command\", passed as one argument with no substitution by MonkeyShell.");
+                                    ui.label(tr("prefs.a_command_runs_as_shell_c"));
                                     ui.horizontal(|ui| {
-                                        ui.label("Start folder");
+                                        ui.label(tr("prefs.start_folder"));
                                         ui.add(
                                             egui::TextEdit::singleline(&mut terminal.working_directory)
-                                                .hint_text("empty = same folder as the focused pane")
+                                                .hint_text(tr("prefs.empty_same_folder_as_the_focused"))
                                                 .desired_width(260.0),
                                         );
                                     });
                                     ui.add_space(8.0);
                                     ui.separator();
-                                    ui.label(egui::RichText::new("Scrollback").strong());
+                                    ui.label(egui::RichText::new(tr("prefs.scrollback")).strong());
                                     ui.horizontal(|ui| {
-                                        ui.label("History lines");
+                                        ui.label(tr("prefs.history_lines"));
                                         ui.add(
                                             egui::DragValue::new(&mut terminal.scrollback_lines)
                                                 .range(0..=monkeyshell_config::MAX_SCROLLBACK_LINES)
                                                 .speed(100.0),
                                         );
-                                        ui.label(format!(
-                                            "0 = no history, maximum {}",
-                                            monkeyshell_config::MAX_SCROLLBACK_LINES
-                                        ));
+                                        ui.label(tr_args("prefs.history_hint", &[("max", &monkeyshell_config::MAX_SCROLLBACK_LINES.to_string())]));
                                     });
-                                    ui.checkbox(&mut terminal.scroll_on_output, "Scroll to the bottom on new output");
-                                    ui.checkbox(&mut terminal.scroll_on_keystroke, "Scroll to the bottom on keystroke");
+                                    ui.checkbox(&mut terminal.scroll_on_output, tr("prefs.scroll_to_the_bottom_on_new"));
+                                    ui.checkbox(&mut terminal.scroll_on_keystroke, tr("prefs.scroll_to_the_bottom_on_keystroke"));
                                     ui.add_space(8.0);
                                     ui.separator();
-                                    ui.label(egui::RichText::new("When the shell exits").strong());
+                                    ui.label(egui::RichText::new(tr("prefs.when_the_shell_exits")).strong());
                                     egui::ComboBox::from_id_salt("terminal_exit_action")
-                                        .selected_text(terminal.exit_action.label())
+                                        .selected_text(crate::labels::exit_action_text(terminal.exit_action))
                                         .show_ui(ui, |ui| {
                                             for action in monkeyshell_config::ExitAction::ALL {
-                                                ui.selectable_value(&mut terminal.exit_action, action, action.label());
+                                                ui.selectable_value(&mut terminal.exit_action, action, crate::labels::exit_action_text(action));
                                             }
                                         });
                                     ui.label(
-                                        "Keep open shows the exit code until you press Enter. Restart relaunches \
-                                         the shell, and stops after 3 exits in under 2 s.",
+                                        tr("prefs.keep_open_shows_the_exit_code"),
                                     );
                                     ui.add_space(8.0);
                                     ui.separator();
-                                    ui.label(egui::RichText::new("Bell").strong());
-                                    ui.checkbox(&mut terminal.bell.visual, "Visual flash");
-                                    ui.checkbox(&mut terminal.bell.audible, "Play the system bell sound");
-                                    ui.checkbox(&mut terminal.bell.urgent, "Flag the window as urgent while unfocused");
+                                    ui.label(egui::RichText::new(tr("prefs.bell")).strong());
+                                    ui.checkbox(&mut terminal.bell.visual, tr("prefs.visual_flash"));
+                                    ui.checkbox(&mut terminal.bell.audible, tr("prefs.play_the_system_bell_sound"));
+                                    ui.checkbox(&mut terminal.bell.urgent, tr("prefs.flag_the_window_as_urgent_while"));
                                     ui.add_space(8.0);
                                     ui.separator();
-                                    ui.label(egui::RichText::new("Copy and paste").strong());
-                                    ui.checkbox(&mut terminal.copy_on_selection, "Copy to the clipboard when a selection is made");
-                                    ui.label("The selection is always copied to the primary selection (middle-click paste).");
-                                    ui.checkbox(&mut terminal.smart_copy, "Ctrl+C copies the selection when there is one");
-                                    ui.checkbox(&mut terminal.disable_mouse_paste, "Disable middle-click paste");
+                                    ui.label(egui::RichText::new(tr("prefs.copy_and_paste")).strong());
+                                    ui.checkbox(&mut terminal.copy_on_selection, tr("prefs.copy_to_the_clipboard_when_a"));
+                                    ui.label(tr("prefs.the_selection_is_always_copied_to"));
+                                    ui.checkbox(&mut terminal.smart_copy, tr("prefs.ctrl_c_copies_the_selection_when"));
+                                    ui.checkbox(&mut terminal.disable_mouse_paste, tr("prefs.disable_middle_click_paste"));
                                     ui.add_space(8.0);
                                     ui.separator();
-                                    ui.label(egui::RichText::new("Closing").strong());
+                                    ui.label(egui::RichText::new(tr("prefs.closing")).strong());
                                     ui.checkbox(
                                         &mut terminal.confirm_close_running,
-                                        "Ask before closing a pane or tab with a running command",
+                                        tr("prefs.ask_before_closing_a_pane_or"),
                                     );
                                     ui.horizontal(|ui| {
-                                        ui.label("Word characters");
+                                        ui.label(tr("prefs.word_characters"));
                                         ui.add(
                                             egui::TextEdit::singleline(&mut terminal.word_chars)
-                                                .hint_text("kept inside a word on double-click")
+                                                .hint_text(tr("prefs.kept_inside_a_word_on_double"))
                                                 .desired_width(200.0),
                                         );
-                                        if ui.button("Reset").clicked() {
+                                        if ui.button(tr("prefs.reset")).clicked() {
                                             terminal.word_chars = monkeyshell_config::DEFAULT_WORD_CHARS.to_string();
                                         }
                                     });
@@ -1131,20 +1127,20 @@ close_dont_ask_again: false,
                                 });
                             }
                             PreferencesSection::Features => {
-                                ui.heading("Features");
+                                ui.heading(tr("prefs.features"));
                                 ui.checkbox(
                                     &mut features.agent_status_indicator,
-                                    "Agent status indicator",
+                                    tr("prefs.agent_status_indicator"),
                                 );
-                                ui.checkbox(&mut features.external_input_flash, "External input flash");
+                                ui.checkbox(&mut features.external_input_flash, tr("prefs.external_input_flash"));
                                 ui.checkbox(
                                     &mut features.agent_notifications,
-                                    "Desktop notifications on agent status change",
+                                    tr("prefs.desktop_notifications_on_agent_status_change"),
                                 );
                                 ui.horizontal(|ui| {
                                     ui.checkbox(
                                         &mut features.long_command_notifications,
-                                        "Notify when a command longer than",
+                                        tr("prefs.notify_when_a_command_longer_than"),
                                     );
                                     ui.add_enabled(
                                         features.long_command_notifications,
@@ -1155,52 +1151,49 @@ close_dont_ask_again: false,
                                             )
                                             .suffix(" s"),
                                     );
-                                    ui.label("finishes in the background");
+                                    ui.label(tr("prefs.finishes_in_the_background"));
                                 });
-                                ui.checkbox(&mut features.clickable_urls, "Clickable URLs (Ctrl+click)");
-                                ui.checkbox(&mut features.pane_titlebar, "Title bar on every pane");
-                                ui.checkbox(&mut features.pane_branch, "Git branch in the pane title");
+                                ui.checkbox(&mut features.clickable_urls, tr("prefs.clickable_urls_ctrl_click"));
+                                ui.checkbox(&mut features.pane_titlebar, tr("prefs.title_bar_on_every_pane"));
+                                ui.checkbox(&mut features.pane_branch, tr("prefs.git_branch_in_the_pane_title"));
                                 ui.add_space(8.0);
                                 ui.separator();
-                                ui.checkbox(&mut features.control_socket, "Control socket");
+                                ui.checkbox(&mut features.control_socket, tr("prefs.control_socket"));
                                 ui.label(
-                                    "Lets other processes running as you read/write panes over \
-                                     a local Unix socket (same-user only). Takes effect on the \
-                                     next restart.",
+                                    tr("prefs.lets_other_processes_running_as_you"),
                                 );
                                 ui.add_space(8.0);
                                 ui.separator();
-                                ui.label("Ask Claude");
-                                ui.checkbox(&mut claude_enabled, "Enable Ask Claude");
-                                ui.checkbox(&mut claude_confirm, "Review and edit the question before sending");
-                                ui.small("Sends the last command and its output to the Claude CLI on your machine.");
+                                ui.label(tr("prefs.ask_claude"));
+                                ui.checkbox(&mut claude_enabled, tr("prefs.enable_ask_claude"));
+                                ui.checkbox(&mut claude_confirm, tr("prefs.review_and_edit_the_question_before"));
+                                ui.small(tr("prefs.sends_the_last_command_and_its"));
                                 ui.horizontal(|ui| {
-                                    ui.label("Model");
+                                    ui.label(tr("prefs.model"));
                                     ui.add(
                                         egui::TextEdit::singleline(&mut claude_model_text)
-                                            .hint_text("CLI default"),
+                                            .hint_text(tr("prefs.cli_default")),
                                     );
                                 });
                                 ui.horizontal(|ui| {
-                                    ui.label("Reply language");
+                                    ui.label(tr("prefs.reply_language"));
                                     ui.add(
                                         egui::TextEdit::singleline(&mut claude_reply_language)
                                             .char_limit(40)
-                                            .hint_text("e.g. Spanish; empty = automatic"),
+                                            .hint_text(tr("prefs.e_g_spanish_empty_automatic")),
                                     );
                                 });
-                                ui.checkbox(&mut claude_show_usage, "Show model, tokens, cost and context use");
+                                ui.checkbox(&mut claude_show_usage, tr("prefs.show_model_tokens_cost_and_context"));
                             }
                             PreferencesSection::Profiles => {
-                                ui.heading("Profiles");
+                                ui.heading(tr("prefs.profiles"));
                                 ui.label(
-                                    "Save the current font/color setup under a name and \
-                                     switch between saved setups any time.",
+                                    tr("prefs.save_the_current_font_color_setup"),
                                 );
                                 ui.add_space(8.0);
 
                                 if profiles.is_empty() {
-                                    ui.label("No saved profiles yet.");
+                                    ui.label(tr("prefs.no_saved_profiles_yet"));
                                 }
                                 for name in &profiles {
                                     let is_active = active_profile.as_deref() == Some(name.as_str());
@@ -1208,31 +1201,31 @@ close_dont_ask_again: false,
                                     ui.horizontal(|ui| {
                                         if is_renaming {
                                             ui.text_edit_singleline(&mut profile_rename_name);
-                                            if ui.button("Save").clicked() {
+                                            if ui.button(tr("prefs.save")).clicked() {
                                                 profile_action = Some(ProfileAction::Rename {
                                                     from: name.clone(),
                                                     to: profile_rename_name.clone(),
                                                 });
                                                 profile_rename_target = None;
                                             }
-                                            if ui.button("Cancel").clicked() {
+                                            if ui.button(tr("prefs.cancel")).clicked() {
                                                 profile_rename_target = None;
                                             }
                                         } else {
                                             let label = if is_active {
-                                                format!("{name} (active)")
+                                                tr_args("prefs.profile_active", &[("name", name)])
                                             } else {
                                                 name.clone()
                                             };
                                             ui.label(label);
-                                            if !is_active && ui.button("Activate").clicked() {
+                                            if !is_active && ui.button(tr("prefs.activate")).clicked() {
                                                 profile_action = Some(ProfileAction::Activate(name.clone()));
                                             }
-                                            if ui.button("Rename").clicked() {
+                                            if ui.button(tr("prefs.rename")).clicked() {
                                                 profile_rename_target = Some(name.clone());
                                                 profile_rename_name = name.clone();
                                             }
-                                            if ui.button("Delete").clicked() {
+                                            if ui.button(tr("prefs.delete")).clicked() {
                                                 profile_action = Some(ProfileAction::Delete(name.clone()));
                                             }
                                         }
@@ -1244,7 +1237,7 @@ close_dont_ask_again: false,
                                 ui.horizontal(|ui| {
                                     ui.text_edit_singleline(&mut profile_new_name);
                                     let can_create = !profile_new_name.trim().is_empty();
-                                    if ui.add_enabled(can_create, egui::Button::new("Save as new profile")).clicked()
+                                    if ui.add_enabled(can_create, egui::Button::new(tr("prefs.save_as_new_profile"))).clicked()
                                     {
                                         profile_action = Some(ProfileAction::Create(profile_new_name.clone()));
                                         profile_new_name.clear();
@@ -1252,20 +1245,16 @@ close_dont_ask_again: false,
                                 });
                             }
                             PreferencesSection::Layouts => {
-                                ui.heading("Layouts");
+                                ui.heading(tr("prefs.layouts"));
                                 ui.label(
-                                    "Saves the structure of your tabs and splits, and each \
-                                     pane's working directory. Loading a layout opens it as \
-                                     new tabs - it cannot restore shell history or a running \
-                                     program, only where things were and what was divided \
-                                     how.",
+                                    tr("prefs.saves_the_structure_of_your_tabs"),
                                 );
                                 ui.horizontal(|ui| {
-                                    ui.label("Name");
+                                    ui.label(tr("prefs.name"));
                                     ui.text_edit_singleline(&mut layout_name_input);
                                     let can_save = !layout_name_input.trim().is_empty();
                                     if ui
-                                        .add_enabled(can_save, egui::Button::new("Save current layout"))
+                                        .add_enabled(can_save, egui::Button::new(tr("prefs.save_current_layout")))
                                         .clicked()
                                     {
                                         save_layout_requested = true;
@@ -1273,12 +1262,12 @@ close_dont_ask_again: false,
                                 });
                                 ui.separator();
                                 if saved_layout_names.is_empty() {
-                                    ui.label("No saved layouts yet.");
+                                    ui.label(tr("prefs.no_saved_layouts_yet"));
                                 } else {
                                     for name in &saved_layout_names {
                                         ui.horizontal(|ui| {
                                             ui.label(name);
-                                            if ui.button("Load").clicked() {
+                                            if ui.button(tr("prefs.load")).clicked() {
                                                 load_layout_requested = Some(name.clone());
                                             }
                                         });
@@ -1286,37 +1275,34 @@ close_dont_ask_again: false,
                                 }
                             }
                             PreferencesSection::Agents => {
-                                ui.heading("Agents");
+                                ui.heading(tr("prefs.agents"));
                                 ui.label(
-                                    "Creates a git worktree for a new branch, then opens a new \
-                                     tab in it. With a task description, types (but does not \
-                                     run) `claude \"...\"` in that tab so you can review it \
-                                     before pressing Enter.",
+                                    tr("prefs.creates_a_git_worktree_for_a"),
                                 );
                                 ui.add_space(8.0);
                                 ui.horizontal(|ui| {
-                                    ui.label("Branch");
+                                    ui.label(tr("prefs.branch"));
                                     ui.text_edit_singleline(&mut agent_branch_input);
                                 });
                                 ui.horizontal(|ui| {
-                                    ui.label("Task (optional)");
+                                    ui.label(tr("prefs.task_optional"));
                                     ui.text_edit_singleline(&mut agent_task_input);
                                 });
                                 let can_create = !agent_branch_input.trim().is_empty();
                                 if ui
-                                    .add_enabled(can_create, egui::Button::new("Create worktree + pane"))
+                                    .add_enabled(can_create, egui::Button::new(tr("prefs.create_worktree_pane")))
                                     .clicked()
                                 {
                                     agent_create_requested = true;
                                 }
                                 if let Some(err) = &agent_worktree_error {
-                                    ui.label(format!("Error: {err}"));
+                                    ui.label(tr_args("prefs.error_prefix", &[("error", err)]));
                                 }
                                 ui.separator();
                                 if agent_repo_root.is_none() {
-                                    ui.label("The focused pane is not inside a git repository.");
+                                    ui.label(tr("prefs.the_focused_pane_is_not_inside"));
                                 } else if agent_worktrees.is_empty() {
-                                    ui.label("No agent worktrees created yet.");
+                                    ui.label(tr("prefs.no_agent_worktrees_created_yet"));
                                 } else {
                                     for entry in &agent_worktrees {
                                         ui.horizontal(|ui| {
@@ -1325,7 +1311,7 @@ close_dont_ask_again: false,
                                                 None => entry.path.display().to_string(),
                                             };
                                             ui.label(label);
-                                            if ui.button("Open pane here").clicked() {
+                                            if ui.button(tr("prefs.open_pane_here")).clicked() {
                                                 agent_open_requested = Some(entry.path.clone());
                                             }
                                         });
@@ -1333,10 +1319,9 @@ close_dont_ask_again: false,
                                 }
                             }
                             PreferencesSection::Keybindings => {
-                                ui.heading("Keybindings");
+                                ui.heading(tr("prefs.keybindings"));
                                 ui.label(
-                                    "Click a shortcut, then press the new key combination \
-                                     (Ctrl/Shift + a letter or digit).",
+                                    tr("prefs.click_a_shortcut_then_press_the"),
                                 );
                                 ui.add_space(4.0);
                                 egui::Grid::new("keybindings_grid")
@@ -1344,10 +1329,10 @@ close_dont_ask_again: false,
                                     .striped(true)
                                     .show(ui, |ui| {
                                         for action in KeyAction::ALL {
-                                            ui.label(action.label());
+                                            ui.label(crate::palette::action_label(action));
                                             let is_capturing = keybinding_capture == Some(action);
                                             let button_label = if is_capturing {
-                                                "Press a key…".to_string()
+                                                tr("prefs.press_a_key").to_string()
                                             } else {
                                                 keybindings_draft.get(action).format()
                                             };
@@ -1361,10 +1346,7 @@ close_dont_ask_again: false,
                                     });
                                 if let Some(action) = keybinding_capture {
                                     ui.add_space(4.0);
-                                    ui.label(format!(
-                                        "Waiting for a new shortcut for \"{}\" - Esc cancels.",
-                                        action.label()
-                                    ));
+                                    ui.label(tr_args("prefs.waiting_shortcut", &[("action", &crate::palette::action_label(action))]));
                                     let events = ctx.input(|input| input.events.clone());
                                     for event in &events {
                                         if let egui::Event::Key {
@@ -1395,48 +1377,46 @@ close_dont_ask_again: false,
                                     }
                                 } else if let Some((remapped, displaced)) = keybinding_last_swap {
                                     ui.add_space(4.0);
-                                    ui.label(format!(
-                                        "Swapped shortcuts: \"{}\" and \"{}\" traded bindings.",
-                                        remapped.label(),
-                                        displaced.label()
+                                    ui.label(tr_args(
+                                        "prefs.swapped_shortcuts",
+                                        &[("first", &crate::palette::action_label(remapped)), ("second", &crate::palette::action_label(displaced))],
                                     ));
                                 }
                             }
                             PreferencesSection::Plugins => {
-                                ui.heading("Plugins");
+                                ui.heading(tr("prefs.plugins"));
                                 ui.label(
-                                    "A plugin adds actions to the right-click menu. Each action runs a command \
-                                     on your machine with your own permissions, so only enable plugins you trust.",
+                                    tr("prefs.a_plugin_adds_actions_to_the"),
                                 );
                                 ui.add_space(6.0);
                                 if let Some(pending) = &plugin_pending {
                                     ui.group(|ui| {
-                                        ui.strong(format!("Review before enabling: {} {}", pending.name, pending.version));
+                                        ui.strong(tr_args("prefs.review_before_enabling", &[("name", &pending.name), ("version", &pending.version)]));
                                         if !pending.author.is_empty() {
-                                            ui.label(format!("By {}", pending.author));
+                                            ui.label(tr_args("prefs.by_author", &[("author", &pending.author)]));
                                         }
                                         if !pending.description.is_empty() {
                                             ui.label(&pending.description);
                                         }
                                         ui.add_space(4.0);
-                                        ui.label("It asks to:");
+                                        ui.label(tr("prefs.it_asks_to"));
                                         if pending.permissions.is_empty() {
-                                            ui.label("  - nothing beyond running its own commands");
+                                            ui.label(tr("prefs.nothing_beyond_running_its_own_commands"));
                                         }
                                         for permission in &pending.permissions {
-                                            ui.label(format!("  - {}", permission.describe()));
+                                            ui.label(format!("  - {}", crate::labels::permission_text(*permission)));
                                         }
                                         ui.add_space(4.0);
-                                        ui.label("Commands it can run:");
+                                        ui.label(tr("prefs.commands_it_can_run"));
                                         for action in &pending.actions {
                                             ui.label(format!("  - {}: {}", action.label, action.command.join(" ")));
                                         }
                                         ui.add_space(6.0);
                                         ui.horizontal(|ui| {
-                                            if ui.button("Trust and enable").clicked() {
+                                            if ui.button(tr("prefs.trust_and_enable")).clicked() {
                                                 plugin_confirm = true;
                                             }
-                                            if ui.button("Cancel and remove").clicked() {
+                                            if ui.button(tr("prefs.cancel_and_remove")).clicked() {
                                                 plugin_cancel = true;
                                             }
                                         });
@@ -1448,27 +1428,27 @@ close_dont_ask_again: false,
                                     ui.add_space(4.0);
                                 }
                                 ui.horizontal(|ui| {
-                                    ui.label("Import:");
+                                    ui.label(tr("prefs.import"));
                                     ui.add(
                                         egui::TextEdit::singleline(&mut plugin_import_path)
-                                            .hint_text("path to a .mcplugin file or plugin folder (or drop one on the window)")
+                                            .hint_text(tr("prefs.path_to_a_mcplugin_file_or"))
                                             .desired_width(340.0),
                                     );
-                                    if ui.button("Import").clicked() {
+                                    if ui.button(tr("prefs.import_2")).clicked() {
                                         plugin_import_requested = true;
                                     }
                                 });
                                 ui.horizontal(|ui| {
-                                    ui.label("Export to:");
+                                    ui.label(tr("prefs.export_to"));
                                     ui.add(
                                         egui::TextEdit::singleline(&mut plugin_export_path)
-                                            .hint_text("file path, empty means your home folder")
+                                            .hint_text(tr("prefs.file_path_empty_means_your_home"))
                                             .desired_width(340.0),
                                     );
                                 });
                                 ui.separator();
                                 if plugins_list.is_empty() {
-                                    ui.label("No plugins installed.");
+                                    ui.label(tr("prefs.no_plugins_installed"));
                                 }
                                 for plugin in &plugins_list {
                                     ui.group(|ui| {
@@ -1479,7 +1459,7 @@ close_dont_ask_again: false,
                                             }
                                             ui.strong(format!("{} {}", plugin.manifest.name, plugin.manifest.version));
                                             if !plugin.confirmed {
-                                                ui.colored_label(ui.visuals().warn_fg_color, "needs review");
+                                                ui.colored_label(ui.visuals().warn_fg_color, tr("prefs.needs_review"));
                                             }
                                         });
                                         if !plugin.manifest.description.is_empty() {
@@ -1492,10 +1472,10 @@ close_dont_ask_again: false,
                                             };
                                         }
                                         ui.horizontal(|ui| {
-                                            if ui.button("Export").clicked() {
+                                            if ui.button(tr("prefs.export")).clicked() {
                                                 plugin_export = Some(plugin.manifest.id.clone());
                                             }
-                                            if ui.button("Remove").clicked() {
+                                            if ui.button(tr("prefs.remove")).clicked() {
                                                 plugin_remove = Some(plugin.manifest.id.clone());
                                             }
                                         });
@@ -1506,22 +1486,20 @@ close_dont_ask_again: false,
                                 ui.horizontal(|ui| {
                                     ui.image((about_icon_id, about_icon_size));
                                     ui.vertical(|ui| {
-                                        ui.heading("MonkeyShell");
+                                        ui.heading(tr("prefs.monkeyshell"));
                                         ui.label(about_version_label());
                                     });
                                 });
                                 ui.separator();
                                 ui.label(
-                                    "GPU-accelerated terminal emulator for Linux/GNOME/Wayland, \
-                                     built in Rust on top of alacritty_terminal, wgpu and \
-                                     glyphon.",
+                                    tr("prefs.gpu_accelerated_terminal_emulator_for_linux"),
                                 );
                                 ui.add_space(8.0);
-                                ui.label(format!("Repository: {ABOUT_REPOSITORY}"));
+                                ui.label(tr_args("prefs.repository", &[("url", ABOUT_REPOSITORY)]));
                             }
                         }
                         ui.separator();
-                        if ui.button("Close").clicked() {
+                        if ui.button(tr("prefs.close")).clicked() {
                             should_close = true;
                         }
                     });
@@ -2486,9 +2464,9 @@ close_dont_ask_again: false,
                     self.claude_status = Some(if success {
                         ClaudeStatus::Done
                     } else if from_plugin {
-                        ClaudeStatus::Failed("The command exited with an error.".to_string())
+                        ClaudeStatus::Failed(tr("ask.failed_plugin").to_string())
                     } else {
-                        ClaudeStatus::Failed("Claude exited with an error.".to_string())
+                        ClaudeStatus::Failed(tr("ask.failed_claude").to_string())
                     });
                     if success {
                         self.deliver_plugin_output();
@@ -2729,7 +2707,7 @@ close_dont_ask_again: false,
             .unwrap_or((24, 80));
         let Ok(mut new_pane) = Pane::spawn_in(rows, cols, &self.config, Some(worktree_path.as_path())) else {
             self.agent_worktree_error =
-                Some(format!("failed to open a pane in {}", worktree_path.display()));
+                Some(tr_args("agents.open_pane_failed", &[("path", &worktree_path.display().to_string())]));
             return;
         };
         new_pane.font_size = self.config.font_size;
@@ -2869,18 +2847,18 @@ close_dont_ask_again: false,
             }
         }
         for (title, status) in agent_notices {
-            let name = title.clone().unwrap_or_else(|| "Pane".to_string());
-            let body = format!("{name} is now {}", agent_status_label(status));
+            let name = title.clone().unwrap_or_else(|| monkeyshell_ui::tr("agent.pane_fallback").to_string());
+            let body = monkeyshell_ui::tr_args("agent.notice.body", &[("name", &name), ("status", agent_status_text(status))]);
             let kind = match status {
                 AgentStatus::Blocked => ToastKind::Warning,
                 AgentStatus::Error => ToastKind::Error,
                 AgentStatus::Done => ToastKind::Success,
                 _ => ToastKind::Info,
             };
-            self.notify(kind, "Agent status changed", &body, || notify_agent_status_change(title.as_deref(), status));
+            self.notify(kind, monkeyshell_ui::tr("agent.notice.title"), &body, || notify_agent_status_change(title.as_deref(), status));
         }
         for notice in &long_command_notices {
-            let kind = if notice.title.starts_with("Command failed") { ToastKind::Error } else { ToastKind::Success };
+            let kind = if notice.failed { ToastKind::Error } else { ToastKind::Success };
             self.notify(kind, &notice.title, &notice.body, || crate::long_command::send_notice(notice));
         }
         if let Some(text) = osc52_clipboard_copy {
@@ -3430,10 +3408,10 @@ close_dont_ask_again: false,
             .map(|(button, shortcut)| {
                 use crate::tab_bar::ToolbarAction;
                 let (icon, tooltip) = match button.action {
-                    ToolbarAction::Agents => (monkeyshell_ui::icons::Icon::Pulse, "Agents"),
-                    ToolbarAction::Changes => (monkeyshell_ui::icons::Icon::File, "Changes"),
-                    ToolbarAction::AskClaude => (monkeyshell_ui::icons::Icon::Sparkle, "Ask Claude"),
-                    ToolbarAction::Preferences => (monkeyshell_ui::icons::Icon::Sliders, "Preferences"),
+                    ToolbarAction::Agents => (monkeyshell_ui::icons::Icon::Pulse, tr("toolbar.agents")),
+                    ToolbarAction::Changes => (monkeyshell_ui::icons::Icon::File, tr("toolbar.changes")),
+                    ToolbarAction::AskClaude => (monkeyshell_ui::icons::Icon::Sparkle, tr("toolbar.ask_claude")),
+                    ToolbarAction::Preferences => (monkeyshell_ui::icons::Icon::Sliders, tr("toolbar.preferences")),
                 };
                 monkeyshell_renderer::ToolbarIconView {
                     icon,
@@ -3607,7 +3585,7 @@ mod resize_tests {
 pub(crate) const ABOUT_REPOSITORY: &str = "github.com/SimioDev/monkeyshell";
 
 pub(crate) fn about_version_label() -> String {
-    format!("Version {}", env!("CARGO_PKG_VERSION"))
+    monkeyshell_ui::tr_args("prefs.version", &[("version", env!("CARGO_PKG_VERSION"))])
 }
 
 #[cfg(test)]

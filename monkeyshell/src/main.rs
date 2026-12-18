@@ -14,6 +14,7 @@ mod changes_panel;
 mod event_handler;
 mod git_changes;
 mod key_input;
+mod labels;
 mod kitty_keyboard;
 mod layout;
 mod layout_sync;
@@ -94,6 +95,16 @@ fn agent_status_label(status: AgentStatus) -> &'static str {
         AgentStatus::Blocked => "blocked",
         AgentStatus::Error => "error",
     }
+}
+
+fn agent_status_text(status: AgentStatus) -> &'static str {
+    monkeyshell_ui::tr(match status {
+        AgentStatus::Idle => "agent.status.idle",
+        AgentStatus::Working => "agent.status.working",
+        AgentStatus::Done => "agent.status.done",
+        AgentStatus::Blocked => "agent.status.blocked",
+        AgentStatus::Error => "agent.status.error",
+    })
 }
 
 fn finished_block_count(blocks: &[Block]) -> usize {
@@ -289,13 +300,13 @@ fn col_in_any_span(col: u16, spans: &[(u16, u16)]) -> bool {
 }
 
 fn notify_agent_status_change(pane_title: Option<&str>, status: AgentStatus) {
-    let title = pane_title.unwrap_or("Pane");
-    let body = format!("{title} is now {}", agent_status_label(status));
+    let title = pane_title.unwrap_or(monkeyshell_ui::tr("agent.pane_fallback"));
+    let body = monkeyshell_ui::tr_args("agent.notice.body", &[("name", title), ("status", agent_status_text(status))]);
     let _ = std::process::Command::new("notify-send")
         .arg("-a")
         .arg("MonkeyShell")
         .arg("--")
-        .arg("Agent status changed")
+        .arg(monkeyshell_ui::tr("agent.notice.title"))
         .arg(body)
         .spawn();
 }
@@ -465,16 +476,16 @@ impl PreferencesSection {
 
     fn label(self) -> &'static str {
         match self {
-            PreferencesSection::Global => "Global",
-            PreferencesSection::Appearance => "Appearance",
-            PreferencesSection::Terminal => "Terminal",
-            PreferencesSection::Features => "Features",
-            PreferencesSection::Profiles => "Profiles",
-            PreferencesSection::Layouts => "Layouts",
-            PreferencesSection::Agents => "Agents",
-            PreferencesSection::Keybindings => "Keybindings",
-            PreferencesSection::Plugins => "Plugins",
-            PreferencesSection::About => "About",
+            PreferencesSection::Global => monkeyshell_ui::tr("section.global"),
+            PreferencesSection::Appearance => monkeyshell_ui::tr("section.appearance"),
+            PreferencesSection::Terminal => monkeyshell_ui::tr("section.terminal"),
+            PreferencesSection::Features => monkeyshell_ui::tr("section.features"),
+            PreferencesSection::Profiles => monkeyshell_ui::tr("section.profiles"),
+            PreferencesSection::Layouts => monkeyshell_ui::tr("section.layouts"),
+            PreferencesSection::Agents => monkeyshell_ui::tr("section.agents"),
+            PreferencesSection::Keybindings => monkeyshell_ui::tr("section.keybindings"),
+            PreferencesSection::Plugins => monkeyshell_ui::tr("section.plugins"),
+            PreferencesSection::About => monkeyshell_ui::tr("section.about"),
         }
     }
 }
@@ -771,9 +782,9 @@ fn main() {
     if let Some(issue) = app.config_notice.clone() {
         app.push_toast(
             monkeyshell_ui::toast::ToastKind::Error,
-            "Config problem",
+            monkeyshell_ui::tr("toast.config_problem"),
             Some(&issue),
-            Some(("Reveal file", "reveal")),
+            Some((monkeyshell_ui::tr("toast.reveal_file"), "reveal")),
         );
     }
     event_loop.run_app(&mut app).expect("event loop failed");
@@ -3094,8 +3105,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert!(!std::path::Path::new(&format!("{base}.ran")).exists());
         app.claude_compose.as_mut().unwrap().question = "hi".to_string();
         assert!(app.claude_compose.as_ref().unwrap().can_send());
-        assert_eq!(app::CLAUDE_SEND_HINT, "Type a question or include the last command.");
-    }
+            }
 
     #[test]
     fn the_checkbox_starts_checked_on_every_open() {

@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use crate::app::App;
+use monkeyshell_ui::{tr, tr_plural};
 use crate::git_changes::{ChangeKind, ChangesLoad, DiffLineKind, FileChange, classify_diff_line};
 
 fn kind_color(kind: Option<ChangeKind>, staged: bool, tokens: &monkeyshell_ui::UiTokens) -> egui::Color32 {
@@ -113,25 +114,25 @@ impl App {
                 .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
                 .show(ctx, |ui| {
                     ui.horizontal(|ui| {
-                        ui.heading("Changes");
+                        ui.heading(tr("changes.title"));
                         match &state.load {
                             ChangesLoad::Ready(snapshot) => {
                                 ui.monospace(snapshot.branch.summary());
-                                ui.label(format!("{} files", snapshot.files.len()));
+                                ui.label(tr_plural("changes.files", snapshot.files.len() as u64));
                                 if snapshot.files_truncated {
-                                    ui.colored_label(ui.visuals().warn_fg_color, "(list truncated)");
+                                    ui.colored_label(ui.visuals().warn_fg_color, tr("changes.truncated"));
                                 }
                             }
                             ChangesLoad::Loading | ChangesLoad::Idle => {
-                                ui.label("Loading...");
+                                ui.label(tr("changes.loading"));
                             }
                             ChangesLoad::Failed(_) => {}
                         }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.button("Close").clicked() {
+                            if ui.button(tr("changes.close")).clicked() {
                                 close = true;
                             }
-                            if ui.button("Refresh (R)").clicked() {
+                            if ui.button(tr("changes.refresh")).clicked() {
                                 refresh = true;
                             }
                         });
@@ -140,13 +141,13 @@ impl App {
                     let body_height = (size.y - 70.0).max(100.0);
                     match &state.load {
                         ChangesLoad::Idle | ChangesLoad::Loading => {
-                            ui.label("Loading...");
+                            ui.label(tr("changes.loading"));
                         }
                         ChangesLoad::Failed(error) => {
                             ui.colored_label(ui.visuals().error_fg_color, error.to_string());
                         }
                         ChangesLoad::Ready(snapshot) if snapshot.files.is_empty() => {
-                            ui.label("Working tree clean. Nothing to show.");
+                            ui.label(tr("changes.clean"));
                         }
                         ChangesLoad::Ready(snapshot) => {
                             let left_width = (size.x * 0.34).clamp(180.0, 420.0);
@@ -188,7 +189,7 @@ impl App {
                                     };
                                     match state.diffs.get(&change.path) {
                                         None => {
-                                            ui.label("Loading...");
+                                            ui.label(tr("changes.loading"));
                                         }
                                         Some(Err(error)) => {
                                             ui.colored_label(ui.visuals().error_fg_color, error.to_string());
@@ -213,7 +214,7 @@ impl App {
                                             if diff.truncated {
                                                 ui.colored_label(
                                                     ui.visuals().warn_fg_color,
-                                                    "Output truncated.",
+                                                    tr("changes.output_truncated"),
                                                 );
                                             }
                                         }

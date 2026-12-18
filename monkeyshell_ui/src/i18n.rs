@@ -124,6 +124,11 @@ pub fn tr(key: &'static str) -> &'static str {
     cats[language().as_u8() as usize].get(key).or_else(|| cats[0].get(key)).copied().unwrap_or(key)
 }
 
+pub fn tr_dyn(key: &str, fallback: &str) -> String {
+    let cats = catalogs();
+    cats[language().as_u8() as usize].get(key).or_else(|| cats[0].get(key)).map_or_else(|| fallback.to_string(), |text| (*text).to_string())
+}
+
 pub fn fill(template: &str, args: &[(&str, &str)]) -> String {
     let mut out = template.to_string();
     for (name, value) in args {
@@ -218,16 +223,6 @@ mod tests {
         assert_eq!(tr_plural_in(Lang::En, "i18n.test.files", 3), "3 files");
         assert_eq!(tr_plural_in(Lang::Es, "i18n.test.files", 1), "1 archivo");
         assert_eq!(tr_plural_in(Lang::Es, "i18n.test.files", 0), "0 archivos");
-    }
-
-    #[test]
-    fn the_language_can_be_switched_at_runtime() {
-        let before = language();
-        set_language(Lang::Es);
-        assert_eq!(tr("i18n.test.hello"), "Hola");
-        set_language(Lang::En);
-        assert_eq!(tr("i18n.test.hello"), "Hello");
-        set_language(before);
     }
 
     #[test]

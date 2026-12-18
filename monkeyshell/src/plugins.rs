@@ -28,9 +28,9 @@ pub(crate) fn plugin_input_for(pane: &Pane, input: Input) -> Option<String> {
 
 fn missing_input_message(input: Input) -> &'static str {
     match input {
-        Input::Selection => "Select some text in the pane first, then run this action again.",
-        Input::LastBlock => "There is no finished command in this pane yet.",
-        Input::Screen => "There is nothing on screen to send yet.",
+        Input::Selection => monkeyshell_ui::tr("plugin.missing_selection"),
+        Input::LastBlock => monkeyshell_ui::tr("plugin.missing_last_block"),
+        Input::Screen => monkeyshell_ui::tr("plugin.missing_screen"),
         Input::None => "",
     }
 }
@@ -52,7 +52,7 @@ pub(crate) fn resolve_shortcuts(
         .collect();
     let owners: Vec<(String, KeyCombo)> = keybindings
         .iter()
-        .map(|(action, combo)| (action.label().to_string(), combo.clone()))
+        .map(|(action, combo)| (crate::palette::action_label(action), combo.clone()))
         .collect();
     resolve_plugin_shortcuts(&candidates, &owners)
 }
@@ -67,11 +67,11 @@ pub(crate) fn shortcut_status_line(
         return Some(ShortcutNote::Invalid(reason).describe());
     }
     if !plugin.enabled {
-        return Some(format!("shortcut {raw} is inactive until the plugin is enabled"));
+        return Some(monkeyshell_ui::tr_args("plugin.shortcut_inactive", &[("shortcut", raw)]));
     }
     match resolution.note_of(&plugin.manifest.id, &action.id) {
         Some(note) => Some(note.describe()),
-        None => Some(format!("shortcut {}", resolution.shortcut_of(&plugin.manifest.id, &action.id)?)),
+        None => Some(monkeyshell_ui::tr_args("plugin.shortcut", &[("shortcut", &resolution.shortcut_of(&plugin.manifest.id, &action.id)?)])),
     }
 }
 
@@ -221,7 +221,7 @@ impl App {
             return;
         };
         self.plugin_message = Some(match self.plugin_store.confirm(&manifest.id) {
-            Ok(()) => format!("`{}` is installed and enabled.", manifest.name),
+            Ok(()) => monkeyshell_ui::tr_args("plugin.installed", &[("name", &manifest.name)]),
             Err(err) => err.to_string(),
         });
         self.preferences_dirty = true;
@@ -230,7 +230,7 @@ impl App {
     pub(crate) fn cancel_pending_plugin(&mut self) {
         if let Some(manifest) = self.plugin_pending.take() {
             let _ = self.plugin_store.remove(&manifest.id);
-            self.plugin_message = Some(format!("Import of `{}` cancelled.", manifest.name));
+            self.plugin_message = Some(monkeyshell_ui::tr_args("plugin.import_cancelled", &[("name", &manifest.name)]));
             self.preferences_dirty = true;
         }
     }
@@ -244,7 +244,7 @@ impl App {
 
     pub(crate) fn remove_plugin(&mut self, id: &str) {
         self.plugin_message = Some(match self.plugin_store.remove(id) {
-            Ok(()) => format!("`{id}` removed."),
+            Ok(()) => monkeyshell_ui::tr_args("plugin.removed", &[("id", id)]),
             Err(err) => err.to_string(),
         });
         self.preferences_dirty = true;
@@ -261,7 +261,7 @@ impl App {
             PathBuf::from(trimmed)
         };
         self.plugin_message = Some(match self.plugin_store.export(id, &target) {
-            Ok(()) => format!("Exported to {}", target.display()),
+            Ok(()) => monkeyshell_ui::tr_args("plugin.exported", &[("path", &target.display().to_string())]),
             Err(err) => err.to_string(),
         });
         self.preferences_dirty = true;

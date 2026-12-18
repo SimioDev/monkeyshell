@@ -1,5 +1,6 @@
 use std::time::Instant;
 
+use monkeyshell_ui::{tr, tr_plural};
 use monkeyshell_vt::AgentStatus;
 
 use crate::agents::{
@@ -147,8 +148,8 @@ impl App {
                 .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
                 .show(ctx, |ui| {
                     ui.horizontal(|ui| {
-                        ui.heading("Agents");
-                        ui.label(format!("{} panes", rows.len()));
+                        ui.heading(tr("agents.title"));
+                        ui.label(tr_plural("agents.panes", rows.len() as u64));
                         for (status, count) in [
                             (AgentStatus::Blocked, counts.blocked),
                             (AgentStatus::Error, counts.error),
@@ -160,12 +161,12 @@ impl App {
                                 ui.horizontal(|ui| {
                                     ui.spacing_mut().item_spacing.x = 4.0;
                                     monkeyshell_ui::widgets::status_dot(ui, monkeyshell_renderer::agent_status_color(status));
-                                    ui.colored_label(status_color(status), format!("{count} {}", short_label(status)));
+                                    ui.colored_label(status_color(status), format!("{count} {}", crate::agent_status_text(status)));
                                 });
                             }
                         }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.button("Close").clicked() {
+                            if ui.button(tr("agents.close")).clicked() {
                                 close = true;
                             }
                         });
@@ -173,7 +174,7 @@ impl App {
                     ui.separator();
                     let body_height = (size.y - 80.0).max(120.0);
                     if rows.is_empty() {
-                        ui.label("No panes.");
+                        ui.label(tr("agents.empty"));
                     }
                     egui::ScrollArea::vertical().id_salt("agents-rows").max_height(body_height).auto_shrink([false, false]).show(
                         ui,
@@ -191,7 +192,7 @@ impl App {
                         },
                     );
                     ui.separator();
-                    ui.weak("Up/Down select, Enter or click to jump, Esc to close");
+                    ui.weak(tr("agents.hint"));
                 });
         });
 
@@ -206,16 +207,6 @@ impl App {
             self.agents_dirty = true;
         }
         Some(full_output)
-    }
-}
-
-fn short_label(status: AgentStatus) -> &'static str {
-    match status {
-        AgentStatus::Blocked => "blocked",
-        AgentStatus::Error => "error",
-        AgentStatus::Working => "working",
-        AgentStatus::Done => "done",
-        AgentStatus::Idle => "idle",
     }
 }
 
