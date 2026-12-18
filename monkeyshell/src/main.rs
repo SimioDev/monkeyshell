@@ -3053,6 +3053,84 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
     }
 
     #[test]
+    fn the_prompt_always_carries_the_no_tools_notice() {
+        let (mut app, base) = open_compose("claude-notools", FAILED_BLOCK);
+        app.ui_key("enter", &[], None, None);
+        wait_for_claude(&mut app);
+        let prompt = std::fs::read_to_string(format!("{base}.prompt")).unwrap();
+        assert!(prompt.contains(monkeyshell_panel::NO_TOOLS_NOTICE), "{prompt}");
+    }
+
+    #[test]
+    fn unchecking_the_block_sends_only_the_question_and_shrinks_the_count() {
+        let (mut app, base) = open_compose("claude-nobloc", FAILED_BLOCK);
+        let compose = app.claude_compose.as_mut().unwrap();
+        assert!(compose.include_last);
+        compose.question = "dollar price today?".to_string();
+        let with = app::claude_preview(&compose.text, compose.exit_code, &compose.question, true);
+        let without = app::claude_preview(&compose.text, compose.exit_code, &compose.question, false);
+        assert!(with.contains("ls /nope"));
+        assert!(!without.contains("ls /nope"));
+        let count = |include: bool| {
+            monkeyshell_panel::build_prompt(&compose.text, compose.exit_code, "", &compose.question, include)
+                .chars()
+                .count()
+        };
+        assert!(count(false) < count(true));
+        compose.include_last = false;
+        app.ui_key("enter", &[], None, None);
+        assert!(app.claude_compose.is_none());
+        wait_for_claude(&mut app);
+        let prompt = std::fs::read_to_string(format!("{base}.prompt")).unwrap();
+        assert!(prompt.contains("The user asks: dollar price today?"), "{prompt}");
+        assert!(!prompt.contains("ls /nope"), "{prompt}");
+    }
+
+    #[test]
+    fn send_is_inactive_without_a_question_and_without_the_block() {
+        let (mut app, base) = open_compose("claude-nosend", FAILED_BLOCK);
+        app.claude_compose.as_mut().unwrap().include_last = false;
+        assert!(!app.claude_compose.as_ref().unwrap().can_send());
+        app.ui_key("enter", &[], None, None);
+        assert!(app.claude_compose.is_some());
+        assert!(app.claude_run.is_none());
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(!std::path::Path::new(&format!("{base}.ran")).exists());
+        app.claude_compose.as_mut().unwrap().question = "hi".to_string();
+        assert!(app.claude_compose.as_ref().unwrap().can_send());
+        assert_eq!(app::CLAUDE_SEND_HINT, "Type a question or include the last command.");
+    }
+
+    #[test]
+    fn the_checkbox_starts_checked_on_every_open() {
+        let (mut app, _base) = open_compose("claude-reopen", FAILED_BLOCK);
+        app.claude_compose.as_mut().unwrap().include_last = false;
+        app.close_claude_panel();
+        app.ask_claude();
+        assert!(app.claude_compose.as_ref().unwrap().include_last);
+    }
+
+    #[test]
+    fn an_empty_block_still_lets_a_typed_question_be_sent() {
+        let mut app = test_support::test_app("claude-empty-q");
+        app.config.claude.enabled = true;
+        let (binary, base) = recording_claude("empty-q");
+        app.claude_binary = binary;
+        let pane_id = app.tabs[0].focused;
+        app.panes.get_mut(&pane_id).unwrap().vt.feed(b"\x1b]133;A\x07~ \x1b]133;B\x07\r\n\x1b]133;C\x07\x1b]133;D;0\x07");
+        app.ask_claude();
+        assert!(app.claude_compose.is_some());
+        assert!(!app.claude_compose.as_ref().unwrap().can_send());
+        app.claude_compose.as_mut().unwrap().question = "dollar price today?".to_string();
+        app.ui_key("enter", &[], None, None);
+        assert!(app.claude_run.is_some());
+        wait_for_claude(&mut app);
+        let prompt = std::fs::read_to_string(format!("{base}.prompt")).unwrap();
+        assert!(prompt.contains("The user asks: dollar price today?"), "{prompt}");
+        assert!(!prompt.contains("terminal block"), "{prompt}");
+    }
+
+    #[test]
     fn escape_cancels_the_compose_without_launching_claude() {
         let (mut app, base) = open_compose("claude-esc", FAILED_BLOCK);
         app.ui_key("escape", &[], None, None);

@@ -72,14 +72,33 @@ pub(crate) struct ClaudeCompose {
     pub(crate) text: String,
     pub(crate) exit_code: Option<i32>,
     pub(crate) request_focus: bool,
+    pub(crate) include_last: bool,
 }
 
-pub(crate) fn claude_preview(text: &str, exit_code: Option<i32>) -> String {
-    format!(
-        "{}\n\n{}",
-        monkeyshell_panel::block_body(text),
-        monkeyshell_panel::exit_status_sentence(exit_code)
-    )
+pub(crate) const CLAUDE_SEND_HINT: &str = "Type a question or include the last command.";
+
+impl ClaudeCompose {
+    pub(crate) fn block_included(&self) -> bool {
+        self.include_last && !self.text.trim().is_empty()
+    }
+
+    pub(crate) fn can_send(&self) -> bool {
+        self.block_included() || monkeyshell_panel::sanitize_question(&self.question).is_some()
+    }
+}
+
+pub(crate) fn claude_preview(text: &str, exit_code: Option<i32>, question: &str, include_last: bool) -> String {
+    let included = include_last && !text.trim().is_empty();
+    let has_question = monkeyshell_panel::sanitize_question(question).is_some();
+    if included || !has_question {
+        format!(
+            "{}\n\n{}",
+            monkeyshell_panel::block_body(text),
+            monkeyshell_panel::exit_status_sentence(exit_code)
+        )
+    } else {
+        "No terminal output will be sent.".to_string()
+    }
 }
 
 pub(crate) fn claude_context_for(pane: &Pane) -> Option<(String, Option<i32>)> {
@@ -2640,10 +2659,20 @@ close_dont_ask_again: false,
                         text,
                         exit_code,
                         request_focus: true,
+                        include_last: true,
                     });
                 } else {
-                    self.start_claude_run(&text, exit_code, "");
+                    self.start_claude_run(&text, exit_code, "", true);
                 }
+            }
+            None if self.config.claude.confirm_before_send => {
+                self.claude_compose = Some(ClaudeCompose {
+                    question: String::new(),
+                    text: String::new(),
+                    exit_code: None,
+                    request_focus: true,
+                    include_last: true,
+                });
             }
             None => {
                 self.claude_status = Some(ClaudeStatus::Failed(CLAUDE_NOTHING_TO_EXPLAIN.to_string()));
@@ -2651,9 +2680,14 @@ close_dont_ask_again: false,
         }
     }
 
-    fn start_claude_run(&mut self, text: &str, exit_code: Option<i32>, question: &str) {
-        let prompt =
-            monkeyshell_panel::build_prompt(text, exit_code, &self.config.claude.reply_language, question);
+    fn start_claude_run(&mut self, text: &str, exit_code: Option<i32>, question: &str, include_block: bool) {
+        let prompt = monkeyshell_panel::build_prompt(
+            text,
+            exit_code,
+            &self.config.claude.reply_language,
+            question,
+            include_block,
+        );
         self.claude_run = Some(monkeyshell_panel::ClaudeRun::start(
             &self.claude_binary,
             &prompt,
@@ -2664,10 +2698,13 @@ close_dont_ask_again: false,
     }
 
     pub(crate) fn send_claude_compose(&mut self) {
+        if !self.claude_compose.as_ref().is_some_and(ClaudeCompose::can_send) {
+            return;
+        }
         let Some(compose) = self.claude_compose.take() else {
             return;
         };
-        self.start_claude_run(&compose.text, compose.exit_code, &compose.question);
+        self.start_claude_run(&compose.text, compose.exit_code, &compose.question, compose.include_last);
         self.claude_dirty = true;
     }
 
@@ -2814,13 +2851,23 @@ close_dont_ask_again: false,
                             compose.exit_code,
                             &reply_language,
                             &compose.question,
+                            compose.include_last,
                         )
                         .chars()
                         .count();
+                        ui.add_enabled(
+                            !compose.text.trim().is_empty(),
+                            egui::Checkbox::new(&mut compose.include_last, "Include the last command and its output"),
+                        );
                         egui::CollapsingHeader::new(format!("Preview of what will be sent ({sent_chars} characters)"))
                             .default_open(false)
                             .show(ui, |ui| {
-                                let mut preview = claude_preview(&compose.text, compose.exit_code);
+                                let mut preview = claude_preview(
+                                    &compose.text,
+                                    compose.exit_code,
+                                    &compose.question,
+                                    compose.include_last,
+                                );
                                 egui::ScrollArea::vertical().max_height(200.0).show(ui, |ui| {
                                     ui.add(
                                         egui::TextEdit::multiline(&mut preview)
@@ -2832,11 +2879,15 @@ close_dont_ask_again: false,
                             });
                         ui.add_space(6.0);
                         ui.horizontal(|ui| {
-                            if ui.button("Send (Enter)").clicked() {
+                            let can_send = compose.can_send();
+                            if ui.add_enabled(can_send, egui::Button::new("Send (Enter)")).clicked() {
                                 send = true;
                             }
                             if ui.button("Cancel (Esc)").clicked() {
                                 close = true;
+                            }
+                            if !can_send {
+                                ui.label(CLAUDE_SEND_HINT);
                             }
                         });
                         return;

@@ -4,6 +4,7 @@ All notable changes to MonkeyShell are listed here. The project follows semantic
 
 ## Unreleased
 
+- Fixed/Changed: Ask Claude no longer offers to run commands; the last command is optional context when you type a question. The prompt now tells Claude it has no tools or internet, a typed question comes first with the last command as secondary context, and the compose box has an "Include the last command and its output" checkbox (checked by default). With it unchecked and a question typed, only the question is sent; with no question and it unchecked, Send stays inactive. An empty block no longer stops you from sending a typed question.
 - Added: `[terminal] confirm_close_running` (default `true`, also in Preferences > Terminal). With `false`, closing a pane, tab, the other tabs or the window with a command running no longer asks. The confirmation dialog has a "Don't ask again" checkbox that sets it to `false` when you confirm Close.
 - Changed: Ask Claude opens a compose box first, with an optional question of your own and a read-only preview of exactly what will be sent (command, output, exit code, character count). Enter sends, Esc cancels, and an empty question sends the automatic explanation as before. Typing in the box never reaches the shell. New `[claude] confirm_before_send` (default `true`, also in Preferences); `false` keeps the immediate send.
 - Fixed: a block with no command and no output (just the prompt) is no longer sent to Claude; the panel shows "Nothing to explain yet: run a command first." and nothing is launched.
