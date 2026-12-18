@@ -85,6 +85,22 @@ python3 tools/soak.py --replay soak-out/seed4-default-800x600-fail.json --minimi
 `--minimize` delta-debugs the action list (at most ~30 replays) and writes
 `...-fail-min.json`.
 
+## Capture recipe
+
+`docs/design/capture/capture.py` takes the overlay screenshots used by the
+redesign: it builds its own fake `claude` and a demo git repository in a temp
+dir, opens a headless instance and saves one PNG per state.
+
+```sh
+BIN=$PWD/target/debug/monkeyshell OUT=/tmp/caps python3 docs/design/capture/capture.py 1280 800 ctx,palette,prefs
+```
+
+States: `ctx,rename,palette,search,changes,agents,claude,closeconfirm,prefs,agentsrun`
+(default all). `NX`, `NAVY0` and `NAVDY` place the Preferences navigation
+clicks (the window position and the nav pitch change between releases and
+sizes). Frames are about 3 MB, quantize them before committing. The latest
+set is in `docs/design/after-step3/`, the starting point in `docs/design/before/`.
+
 ## Limits
 
 - Screenshots come from the frame MonkeyShell presents to the compositor, so

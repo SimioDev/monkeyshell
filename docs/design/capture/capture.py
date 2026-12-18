@@ -1,4 +1,4 @@
-"""Usage: python3 capture.py WIDTH HEIGHT [states]. Needs a fake claude in $S/bin/claude and a git repo in $S/demo; see docs/ui-testing.md for the harness."""
+"""Usage: [BIN=path] [OUT=dir] python3 capture.py WIDTH HEIGHT [states]. Builds its own fake claude and demo git repo in a temp dir; see docs/ui-testing.md for the harness."""
 import os
 import sys, json, time, os, shutil
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","..","..","tools"))
@@ -7,8 +7,27 @@ R=os.path.abspath(os.path.join(os.path.dirname(__file__),"..","..",".."))
 import tempfile
 S=tempfile.mkdtemp(prefix="mscap-")
 os.makedirs(S+"/bin",exist_ok=True); os.makedirs(S+"/agentbin",exist_ok=True); os.makedirs(S+"/demo",exist_ok=True)
-OUT=S+"/raw"
+OUT=os.environ.get("OUT",S+"/raw")
 os.makedirs(OUT, exist_ok=True)
+BIN=os.environ.get("BIN",R+"/target/release/monkeyshell")
+FAKE_CLAUDE = r"""#!/bin/sh
+sleep 1.5
+printf '%s\n' '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"The build failed because the manifest is missing. "}}}'
+sleep 3
+printf '%s\n' '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"Run `cargo init` first:\n\n```bash\ncargo init --bin demo\n```\n\nThen build again."}}}'
+sleep 2
+printf '%s\n' '{"type":"result","subtype":"success","is_error":false,"result":"The build failed because the manifest is missing. Run `cargo init` first:\n\n```bash\ncargo init --bin demo\n```\n\nThen build again.","duration_ms":4200,"total_cost_usd":0.021,"usage":{"input_tokens":1800,"output_tokens":240},"modelUsage":{"claude-sonnet-5-5":{"contextWindow":200000}}}'
+"""
+with open(S+"/bin/claude","w") as f: f.write(FAKE_CLAUDE)
+os.chmod(S+"/bin/claude",0o755)
+with open(S+"/agentbin/claude","w") as f: f.write("#!/bin/sh\nexec -a claude sleep \"$1\"\n")
+os.chmod(S+"/agentbin/claude",0o755)
+import subprocess
+def sh(*a): subprocess.run(a,cwd=S+"/demo",check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+sh("git","init","-q","-b","main"); sh("git","config","user.email","demo@example.com"); sh("git","config","user.name","Demo")
+open(S+"/demo/main.py","w").write("print('hello')\n# demo\n"); open(S+"/demo/notes.txt","w").write("one\ntwo\nthree\n"); open(S+"/demo/old.txt","w").write("gone\n")
+sh("git","add","."); sh("git","commit","-q","-m","initial")
+open(S+"/demo/main.py","w").write("print('hello, world')\nprint('changed')\n"); open(S+"/demo/notes.txt","w").write("one\nTWO\nthree\nfour\n"); os.remove(S+"/demo/old.txt"); open(S+"/demo/new.txt","w").write("fresh\n")
 W,H = int(sys.argv[1]), int(sys.argv[2])
 tag=f"{W}x{H}"
 only = sys.argv[3].split(",") if len(sys.argv)>3 else None
@@ -22,7 +41,7 @@ cfg="[terminal]\nconfirm_close_running = true\n[claude]\nconfirm_before_send = t
 env={"MONKEYSHELL_CLAUDE_BIN":os.environ.get("CB",S+"/bin/claude"),"PATH":S+"/agentbin:"+os.environ["PATH"]}
 wd=S+"/wd"; shutil.rmtree(wd,ignore_errors=True); os.makedirs(wd+"/plugins")
 for p in ("explain-with-claude","copy-as-markdown"): shutil.copytree(f"{R}/examples/plugins/{p}", f"{wd}/plugins/{p}")
-with MonkeyShell(binary=R+"/target/release/monkeyshell", headless=True, headless_size="1600x1000", size=(W,H), config_text=cfg, env=env, workdir=wd) as ms:
+with MonkeyShell(binary=BIN, headless=True, headless_size="1600x1000", size=(W,H), config_text=cfg, env=env, workdir=wd) as ms:
     def ty(t,w=0.5): ms.type_text(t); ms.sync(); time.sleep(w)
     print("window", ms.state()["window"]["width"], ms.state()["window"]["height"])
     ty(f"cd {S}/demo && clear\n")
@@ -82,7 +101,7 @@ with MonkeyShell(binary=R+"/target/release/monkeyshell", headless=True, headless
         names=["global","appearance","terminal","features","profiles","layouts","agents","keybindings","plugins","about"]
         shot(ms,"19-prefs-open")
         for k,n in enumerate(names):
-            NX=int(os.environ.get("NX","70")); ms.move(NX,96+37*k-16); ms.sync(); ms.move(NX+.5,96+37*k-15); ms.sync(); ms.click(NX,96+37*k-16)
+            NX=int(os.environ.get("NX","70")); NY=int(os.environ.get("NAVY0","80"))+int(os.environ.get("NAVDY","37"))*k; ms.move(NX,NY); ms.sync(); ms.move(NX+.5,NY+1); ms.sync(); ms.click(NX,NY)
             time.sleep(0.4); shot(ms,f"{20+k}-prefs-{n}")
         esc(ms)
     if want("agentsrun"):
@@ -91,3 +110,5 @@ with MonkeyShell(binary=R+"/target/release/monkeyshell", headless=True, headless
         ms.action("show_agents"); time.sleep(1.5); shot(ms,"09b-agents-detected"); esc(ms)
         ms.key("c",modifiers=["ctrl"]); time.sleep(0.4)
     print("done",tag)
+print("out",OUT)
+if not OUT.startswith(S): shutil.rmtree(S,ignore_errors=True)
