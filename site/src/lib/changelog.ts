@@ -26,6 +26,7 @@ const RELEASE_DATES: Record<string, string> = {
   '0.4.0': '2026-12-17',
   '0.5.0': '2026-12-18',
   '0.5.1': '2026-12-18',
+  '0.6.0': '2026-12-18',
 };
 const ASSET_PREFIX: Record<string, string> = { '0.1.0': 'monkeycode' };
 const REPO = 'https://github.com/SimioDev/monkeyshell';

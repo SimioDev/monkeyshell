@@ -33,7 +33,7 @@
     "lede": "MonkeyShell es un emulador de terminal para Linux, dibujado sobre wgpu. Paneles divididos con barra de título, paleta de comandos, vista de diferencias de git, plugins y un panel de Claude que no envía nada hasta que se lo pides. Un solo proceso, sin GTK.",
     "build": "Compila en modo release, unos minutos.",
     "binary": "¿Prefieres un binario?",
-    "download": "Descargar v0.5.1",
+    "download": "Descargar v0.6.0",
     "source": "Ver el código",
     "copyLabel": "Copiar los comandos de instalación",
     "meta": [
@@ -327,7 +327,7 @@
     "items": [
       {
         "small": "Última versión",
-        "h": "v0.5.1",
+        "h": "v0.6.0",
         "p": "Estado de agentes para Claude Code, Codex, OpenCode y otros, con detección y respuesta a la sonda, el comando agent-status, un cuadro de Ask Claude con tu propia pregunta y vista previa de lo que se envía, y una casilla para no volver a preguntar al cerrar un pane ocupado."
       },
       {
@@ -415,7 +415,7 @@
       "rows": [
         {
           "k": "Versión",
-          "v": "0.5.1"
+          "v": "0.6.0"
         },
         {
           "k": "Licencia",

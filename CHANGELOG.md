@@ -2,7 +2,7 @@
 
 All notable changes to MonkeyShell are listed here. The project follows semantic versioning while it is below 1.0: minor versions may change behavior.
 
-## Unreleased
+## 0.6.0 - 2026-12-18
 
 - Changed: Preferences is a fixed modal (840 x 620, shrinking with a margin in small windows so the close button and the content stay reachable at 800x600) with a sidebar of ten pages with icons (icon-only below 720 px), a settings search at the top of the sidebar that filters rows by text in the current language and jumps to their page (Ctrl+F or the initial focus; Esc clears it, then closes), page switching with Ctrl+Tab, Ctrl+Shift+Tab or the Up/Down keys, a fixed page header with title and subtitle, rows of label, description and a right-aligned control grouped in cards, sliders with a numeric value, colors as swatches with an editable hex value, the 16 palette colors as two rows of swatches, a shortcut table with key caps and a clear "press a shortcut" recording state, plugin cards (permissions, status, enable, export, remove with inline confirmation) with an import zone that also accepts a dropped file, lists with actions for profiles, layouts and agent worktrees, an About page with logo and links, and the version at the bottom of the sidebar. A config problem is a banner at the top of the page. There are no Close buttons per page: the header button and Esc close it.
 - Changed: the Changes view (Ctrl+Shift+J) lists files grouped as conflicts, staged, unstaged and untracked with a status badge each and shows the diff with old and new line numbers, tinted added and removed lines, highlighted changed words in paired lines, translated section titles, loading, error and clean states and a footer with its shortcuts (Up/Down, R, Esc).
