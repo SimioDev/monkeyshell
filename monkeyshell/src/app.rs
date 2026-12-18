@@ -172,7 +172,7 @@ pub(crate) struct App {
     pub(crate) control_socket: Option<ControlSocketServer>,
     pub(crate) control_subscriptions: Vec<ControlSubscription>,
     pub(crate) activity_log: VecDeque<ActivityLogEntry>,
-    pub(crate) config_notice: Option<String>,
+    pub(crate) config_notice: Option<monkeyshell_config::LoadIssue>,
     pub(crate) touch_tracker: TouchTracker,
     pub(crate) touch_pressed: bool,
     pub(crate) touch_scrolling: bool,
@@ -888,7 +888,7 @@ close_dont_ask_again: false,
         let mut selection_enabled = self.config.colors.selection_background.is_some();
         let fallback_selection = self.config.colors.selection_background.unwrap_or(self.config.colors.foreground);
         let mut selection = [fallback_selection.r, fallback_selection.g, fallback_selection.b];
-        let config_notice = self.config_notice.clone();
+        let config_notice = self.config_notice.as_ref().map(crate::config_issue_text);
         let mut features = self.config.features;
         let mut terminal = self.config.terminal.clone();
         let mut appearance = self.config.appearance;
@@ -900,6 +900,7 @@ close_dont_ask_again: false,
         let mut claude_confirm = self.config.claude.confirm_before_send;
         let mut claude_reply_language = self.config.claude.reply_language.clone();
         let mut should_close = false;
+        let mut ui_language = self.config.ui.language;
         let mut section = self.preferences_section;
         let plugins_list = self.plugin_store.list();
         let plugin_shortcuts = crate::plugins::resolve_shortcuts(&plugins_list, &self.config.keybindings);
@@ -986,6 +987,19 @@ close_dont_ask_again: false,
                                 }
                                 ui.label(tr("prefs.font_transparency_and_the_colors_monkeyshell"));
                                 ui.add_space(8.0);
+
+                                ui.label(egui::RichText::new(tr("prefs.language")).strong());
+                                egui::ComboBox::from_id_salt("ui_language")
+                                    .selected_text(crate::labels::language_text(ui_language))
+                                    .show_ui(ui, |ui| {
+                                        for candidate in monkeyshell_config::UiLanguage::ALL {
+                                            ui.selectable_value(&mut ui_language, candidate, crate::labels::language_text(candidate));
+                                        }
+                                    });
+                                ui.label(tr("prefs.language_note"));
+                                ui.add_space(8.0);
+                                ui.separator();
+                                ui.add_space(6.0);
 
                                 ui.label(egui::RichText::new(tr("prefs.font")).strong());
                                 ui.add(
@@ -1632,6 +1646,9 @@ close_dont_ask_again: false,
         if let Some(action) = profile_action {
             self.handle_profile_action(action);
         }
+        if ui_language != self.config.ui.language {
+            self.set_ui_language(ui_language);
+        }
 
         if should_close {
             self.close_preferences();
@@ -1741,6 +1758,20 @@ close_dont_ask_again: false,
             return false;
         };
         crate::appearance::blink_active(pane.vt.cursor_blinking(), pane.vt.cursor_visible(), self.window_focused)
+    }
+
+    pub(crate) fn set_ui_language(&mut self, setting: monkeyshell_config::UiLanguage) {
+        self.config.ui.language = setting;
+        monkeyshell_ui::i18n::set_language(monkeyshell_ui::i18n::system_language(setting));
+        self.context_menu = None;
+        self.context_menu_dirty = true;
+        self.preferences_dirty = true;
+        self.layout_dirty = true;
+        self.search_dirty = true;
+        self.agents_dirty = true;
+        self.claude_dirty = true;
+        self.changes_dirty = true;
+        let _ = self.config.save(&self.config_path);
     }
 
     pub(crate) fn apply_appearance_change(&mut self) {

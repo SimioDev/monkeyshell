@@ -53,9 +53,9 @@ impl ShortcutResolution {
 }
 
 pub(crate) fn parse_plugin_shortcut(raw: &str) -> Result<KeyCombo, String> {
-    let combo = KeyCombo::parse(raw).ok_or_else(|| format!("`{raw}` is not a valid shortcut"))?;
+    let combo = KeyCombo::parse(raw).ok_or_else(|| monkeyshell_ui::tr_args("plugin.err.invalid", &[("raw", raw)]))?;
     if !combo.ctrl || !combo.shift {
-        return Err(format!("`{raw}` must include both ctrl and shift"));
+        return Err(monkeyshell_ui::tr_args("plugin.err.ctrl_shift", &[("raw", raw)]));
     }
     let key = combo.key.as_str();
     let single = key.chars().count() == 1 && key.chars().all(|c| c.is_alphanumeric());
@@ -64,7 +64,7 @@ pub(crate) fn parse_plugin_shortcut(raw: &str) -> Result<KeyCombo, String> {
         .and_then(|digits| digits.parse::<u8>().ok())
         .is_some_and(|number| (1..=12).contains(&number));
     if !(single || function_key || NAMED_KEYS.contains(&key) || RESERVED.iter().any(|(name, _)| *name == key)) {
-        return Err(format!("`{raw}` uses a key plugins cannot bind"));
+        return Err(monkeyshell_ui::tr_args("plugin.err.unbindable", &[("raw", raw)]));
     }
     Ok(combo)
 }
@@ -73,7 +73,7 @@ fn reserved_owner(combo: &KeyCombo) -> Option<&'static str> {
     if !(combo.ctrl && combo.shift) {
         return None;
     }
-    RESERVED.iter().find(|(name, _)| *name == combo.key).map(|(_, owner)| *owner)
+    RESERVED.iter().find(|(name, _)| *name == combo.key).map(|_| monkeyshell_ui::tr("plugin.reserved_resize"))
 }
 
 pub(crate) fn resolve_plugin_shortcuts(

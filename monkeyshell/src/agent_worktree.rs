@@ -20,14 +20,14 @@ impl fmt::Display for WorktreeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             WorktreeError::NotAGitRepository => {
-                write!(f, "the current pane is not inside a git repository")
+                write!(f, "{}", monkeyshell_ui::tr("worktree.err.not_a_repo"))
             }
-            WorktreeError::InvalidBranchName => write!(f, "invalid branch name"),
+            WorktreeError::InvalidBranchName => write!(f, "{}", monkeyshell_ui::tr("worktree.err.invalid_branch")),
             WorktreeError::PathExistsAndIsNotAWorktree(path) => {
-                write!(f, "{} already exists and is not a MonkeyShell agent worktree", path.display())
+                write!(f, "{}", monkeyshell_ui::tr_args("worktree.err.path_exists", &[("path", &path.display().to_string())]))
             }
             WorktreeError::GitCommandFailed(message) => {
-                write!(f, "git worktree add failed: {message}")
+                write!(f, "{}", monkeyshell_ui::tr_args("worktree.err.git_failed", &[("message", message)]))
             }
         }
     }

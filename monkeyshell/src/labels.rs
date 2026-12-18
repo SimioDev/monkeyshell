@@ -25,6 +25,15 @@ pub(crate) fn unfocused_cursor_text(mode: UnfocusedCursor) -> &'static str {
     })
 }
 
+pub(crate) fn language_text(setting: monkeyshell_config::UiLanguage) -> &'static str {
+    use monkeyshell_config::UiLanguage;
+    match setting {
+        UiLanguage::Auto => tr("prefs.language_auto"),
+        UiLanguage::En => monkeyshell_ui::i18n::Lang::En.native_name(),
+        UiLanguage::Es => monkeyshell_ui::i18n::Lang::Es.native_name(),
+    }
+}
+
 pub(crate) fn permission_text(permission: monkeyshell_plugin::Permission) -> &'static str {
     use monkeyshell_plugin::Permission;
     tr(match permission {
@@ -52,6 +61,30 @@ mod tests {
         for mode in UnfocusedCursor::ALL {
             assert_eq!(unfocused_cursor_text(mode), mode.label());
         }
+    }
+
+    #[test]
+    fn switching_the_language_updates_the_config_clears_the_menu_and_persists() {
+        let mut app = crate::test_support::test_app("lang-switch");
+        app.config.ui.language = monkeyshell_config::UiLanguage::Es;
+        app.config_path = std::env::temp_dir().join(format!("ms_lang_switch_{}.toml", std::process::id()));
+        app.context_menu = Some(crate::context_menu::build_tab_context_menu(5.0, 5.0, 0, 9.0, 18.0, 800.0, 600.0));
+        app.set_ui_language(monkeyshell_config::UiLanguage::En);
+        assert_eq!(app.config.ui.language, monkeyshell_config::UiLanguage::En);
+        assert!(app.context_menu.is_none());
+        assert!(app.preferences_dirty && app.layout_dirty);
+        let saved = std::fs::read_to_string(&app.config_path).unwrap();
+        assert!(saved.contains("language = \"en\""), "{saved}");
+        app.set_ui_language(monkeyshell_config::UiLanguage::En);
+        std::fs::remove_file(&app.config_path).ok();
+    }
+
+    #[test]
+    fn the_language_selector_names_each_language_in_its_own_language() {
+        assert_eq!(language_text(monkeyshell_config::UiLanguage::En), "English");
+        assert_eq!(language_text(monkeyshell_config::UiLanguage::Es), "Español");
+        assert_eq!(language_text(monkeyshell_config::UiLanguage::Auto), "Automatic (system)");
+        assert_eq!(monkeyshell_ui::i18n::tr_in(monkeyshell_ui::i18n::Lang::Es, "prefs.language_auto"), "Automático (sistema)");
     }
 
     #[test]

@@ -11,6 +11,23 @@ mod appearance;
 mod terminal;
 mod ui;
 pub use ui::{UiLanguage, UiSettings};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LoadIssue {
+    Unreadable { path: String, error: String },
+    InvalidToml { path: String, detail: String },
+    InvalidValue { path: String },
+}
+
+impl std::fmt::Display for LoadIssue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            LoadIssue::Unreadable { path, error } => write!(f, "could not read {path}: {error}"),
+            LoadIssue::InvalidToml { path, detail } => write!(f, "{path} is not valid TOML ({detail}); using defaults"),
+            LoadIssue::InvalidValue { path } => write!(f, "{path} has an invalid value (e.g. a bad color); using defaults"),
+        }
+    }
+}
 use ui::RawUi;
 pub use appearance::{
     Appearance, CursorSettings, CursorShapeSetting, DEFAULT_BLINK_INTERVAL_MS, MAX_BLINK_INTERVAL_MS,
@@ -668,11 +685,17 @@ impl Config {
     /// defaults were used when the file existed and couldn't be applied. A
     /// missing file is the normal first-run case and reports nothing.
     pub fn load_with_status(path: &Path) -> (Config, Option<String>) {
+        let (config, issue) = Config::load_with_issue(path);
+        (config, issue.map(|issue| issue.to_string()))
+    }
+
+    pub fn load_with_issue(path: &Path) -> (Config, Option<LoadIssue>) {
+        let shown = path.display().to_string();
         let text = match std::fs::read_to_string(path) {
             Ok(text) => text,
             Err(err) if err.kind() == io::ErrorKind::NotFound => return (Config::default(), None),
             Err(err) => {
-                return (Config::default(), Some(format!("could not read {}: {err}", path.display())));
+                return (Config::default(), Some(LoadIssue::Unreadable { path: shown, error: err.to_string() }));
             }
         };
         let raw = match toml::from_str::<RawConfig>(&text) {
@@ -680,16 +703,13 @@ impl Config {
             Err(err) => {
                 return (
                     Config::default(),
-                    Some(format!("{} is not valid TOML ({}); using defaults", path.display(), err.message())),
+                    Some(LoadIssue::InvalidToml { path: shown, detail: err.message().to_string() }),
                 );
             }
         };
         match Config::try_from(raw) {
             Ok(config) => (config, None),
-            Err(_) => (
-                Config::default(),
-                Some(format!("{} has an invalid value (e.g. a bad color); using defaults", path.display())),
-            ),
+            Err(_) => (Config::default(), Some(LoadIssue::InvalidValue { path: shown })),
         }
     }
 

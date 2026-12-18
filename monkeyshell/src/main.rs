@@ -107,6 +107,16 @@ fn agent_status_text(status: AgentStatus) -> &'static str {
     })
 }
 
+fn config_issue_text(issue: &monkeyshell_config::LoadIssue) -> String {
+    use monkeyshell_config::LoadIssue;
+    use monkeyshell_ui::tr_args;
+    match issue {
+        LoadIssue::Unreadable { path, error } => tr_args("config.issue.unreadable", &[("path", path), ("error", error)]),
+        LoadIssue::InvalidToml { path, detail } => tr_args("config.issue.invalid_toml", &[("path", path), ("detail", detail)]),
+        LoadIssue::InvalidValue { path } => tr_args("config.issue.invalid_value", &[("path", path)]),
+    }
+}
+
 fn finished_block_count(blocks: &[Block]) -> usize {
     if blocks.last().is_some_and(|block| block.in_progress) {
         blocks.len() - 1
@@ -766,7 +776,8 @@ fn main() {
     let config_path = std::env::var_os("MONKEYSHELL_CONFIG")
         .map(PathBuf::from)
         .unwrap_or_else(|| dirs_config_path().unwrap_or_else(|| PathBuf::from("monkeyshell.toml")));
-    let (config, config_issue) = Config::load_with_status(&config_path);
+    let (config, config_issue) = Config::load_with_issue(&config_path);
+    monkeyshell_ui::i18n::set_language(monkeyshell_ui::i18n::system_language(config.ui.language));
     if let Some(issue) = config_issue.as_ref() {
         eprintln!("monkeyshell: {issue}");
         let mut backup = config_path.clone().into_os_string();
@@ -779,7 +790,7 @@ fn main() {
 
     let mut app = App::new(config, config_path);
     app.config_notice = config_issue;
-    if let Some(issue) = app.config_notice.clone() {
+    if let Some(issue) = app.config_notice.as_ref().map(config_issue_text) {
         app.push_toast(
             monkeyshell_ui::toast::ToastKind::Error,
             monkeyshell_ui::tr("toast.config_problem"),
