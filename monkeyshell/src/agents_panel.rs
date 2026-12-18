@@ -1,18 +1,19 @@
 use std::time::Instant;
 
-use monkeyshell_ui::{tr, tr_plural};
+use monkeyshell_ui::icons::Icon;
+use monkeyshell_ui::modal::{self, KeyCap};
+use monkeyshell_ui::overlay::ModalKind;
+use monkeyshell_ui::since::format_since;
+use monkeyshell_ui::widgets::{self, ButtonKind, ChipKind};
+use monkeyshell_ui::{fonts, metrics, tr, tr_plural};
 use monkeyshell_vt::AgentStatus;
 
 use crate::agents::{
-    AgentRow, PaneSnapshot, build_agent_rows, count_by_status, refresh_due, selected_index, status_label_for, step_selection,
+    AgentGroup, AgentRow, PaneSnapshot, build_agent_rows, count_by_status, group_of, has_activity, refresh_due,
+    selected_index, status_label_for, step_selection,
 };
 use crate::app::App;
 use crate::layout::PaneId;
-
-fn status_color(status: AgentStatus) -> egui::Color32 {
-    let rgb = monkeyshell_renderer::agent_status_color(status);
-    egui::Color32::from_rgb(rgb.r, rgb.g, rgb.b)
-}
 
 impl App {
     pub(crate) fn agent_snapshots(&self) -> Vec<PaneSnapshot> {
@@ -33,6 +34,8 @@ impl App {
                     cwd: pane.vt.cwd().map(str::to_string),
                     agent_label: pane.agent().map(|agent| agent.label.clone()),
                     agent_color: pane.agent().and_then(|agent| agent.color),
+                    since_secs: (pane.agent_status() != AgentStatus::Idle || pane.agent().is_some())
+                        .then(|| pane.agent_status_since.elapsed().as_secs()),
                 });
             }
         }
@@ -108,28 +111,29 @@ impl App {
         let renderer = self.renderer.as_mut()?;
         let ctx = renderer.egui_context();
 
-        let screen = ctx.content_rect().size();
-        let size = egui::vec2((screen.x - 48.0).clamp(420.0, 1100.0), (screen.y - 72.0).clamp(260.0, 760.0));
         let counts = count_by_status(&rows);
+        let activity = has_activity(&rows);
         let mut selected = self.agents_selected;
         let mut close = false;
+        let mut new_worktree = false;
         let mut jump: Option<PaneId> = None;
 
         let full_output = ctx.run_pass(raw_input, |ctx| {
             let mut step: isize = 0;
             let mut enter = false;
-            ctx.input(|input| {
-                if input.key_pressed(egui::Key::Escape) {
-                    close = true;
-                }
-                if input.key_pressed(egui::Key::ArrowDown) {
+            let mut key_new = false;
+            ctx.input_mut(|input| {
+                if input.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown) {
                     step += 1;
                 }
-                if input.key_pressed(egui::Key::ArrowUp) {
+                if input.consume_key(egui::Modifiers::NONE, egui::Key::ArrowUp) {
                     step -= 1;
                 }
-                if input.key_pressed(egui::Key::Enter) {
+                if input.consume_key(egui::Modifiers::NONE, egui::Key::Enter) {
                     enter = true;
+                }
+                if input.consume_key(egui::Modifiers::NONE, egui::Key::N) {
+                    key_new = true;
                 }
             });
             if step != 0 {
@@ -139,66 +143,90 @@ impl App {
             if enter && let Some(index) = current {
                 jump = Some(rows[index].pane);
             }
-
-            egui::Window::new("monkeyshell-agents")
-                .title_bar(false)
-                .collapsible(false)
-                .resizable(false)
-                .fixed_size(size)
-                .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-                .show(ctx, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.heading(tr("agents.title"));
-                        ui.label(tr_plural("agents.panes", rows.len() as u64));
-                        for (status, count) in [
-                            (AgentStatus::Blocked, counts.blocked),
-                            (AgentStatus::Error, counts.error),
-                            (AgentStatus::Working, counts.working),
-                            (AgentStatus::Done, counts.done),
-                            (AgentStatus::Idle, counts.idle),
+            if key_new {
+                new_worktree = true;
+            }
+            let tokens = monkeyshell_ui::theme::tokens(ctx);
+            let status_width = status_chip_width(ctx);
+            let out = modal::show(ctx, egui::Id::NULL.with("ms-agents"), ModalKind::Agents, |ui, inner| {
+                let width = inner.x;
+                let closed = modal::header(
+                    ui,
+                    width,
+                    Icon::Pulse,
+                    tr("agents.title"),
+                    |ui| {
+                        ui.add_space(metrics::SPACE_1);
+                        for (key, kind, count) in [
+                            ("agents.chip.attention", ChipKind::Warning, counts.blocked + counts.error),
+                            ("agents.chip.working", ChipKind::Info, counts.working),
+                            ("agents.chip.done", ChipKind::Success, counts.done),
+                            ("agents.chip.idle", ChipKind::Neutral, counts.idle),
                         ] {
                             if count > 0 {
-                                ui.horizontal(|ui| {
-                                    ui.spacing_mut().item_spacing.x = 4.0;
-                                    monkeyshell_ui::widgets::status_dot(ui, monkeyshell_renderer::agent_status_color(status));
-                                    ui.colored_label(status_color(status), format!("{count} {}", crate::agent_status_text(status)));
-                                });
+                                widgets::chip(ui, kind, &tr_plural(key, count as u64));
                             }
                         }
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.button(tr("agents.close")).clicked() {
-                                close = true;
+                    },
+                    |ui| {
+                        if widgets::button_with_icon(ui, ButtonKind::Secondary, Some(Icon::Worktree), tr("agents.new_worktree"))
+                            .clicked()
+                        {
+                            new_worktree = true;
+                        }
+                    },
+                );
+                if closed {
+                    close = true;
+                }
+                let body = modal::body_height(inner.y, true, true);
+                egui::ScrollArea::vertical()
+                    .id_salt("ms-agents-rows")
+                    .max_height(body)
+                    .min_scrolled_height(body)
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        ui.set_width(width);
+                        ui.spacing_mut().item_spacing = egui::Vec2::ZERO;
+                        if !activity {
+                            empty_state(ui, width, &tokens);
+                        }
+                        let mut last: Option<AgentGroup> = None;
+                        for (index, row) in rows.iter().enumerate() {
+                            let group = group_of(row.status);
+                            if last != Some(group) {
+                                last = Some(group);
+                                group_label(ui, width, group, rows.iter().filter(|r| group_of(r.status) == group).count(), &tokens);
                             }
-                        });
+                            let is_selected = current == Some(index);
+                            let response = draw_row(ui, row, is_selected, width, status_width, &tokens);
+                            if is_selected && step != 0 {
+                                response.scroll_to_me(None);
+                            }
+                            if response.clicked() {
+                                jump = Some(row.pane);
+                            }
+                        }
+                        ui.add_space(metrics::SPACE_2);
                     });
-                    ui.separator();
-                    let body_height = (size.y - 80.0).max(120.0);
-                    if rows.is_empty() {
-                        ui.label(tr("agents.empty"));
-                    }
-                    egui::ScrollArea::vertical().id_salt("agents-rows").max_height(body_height).auto_shrink([false, false]).show(
-                        ui,
-                        |ui| {
-                            for (index, row) in rows.iter().enumerate() {
-                                let is_selected = current == Some(index);
-                                let response = draw_row(ui, row, is_selected);
-                                if is_selected && step != 0 {
-                                    response.scroll_to_me(None);
-                                }
-                                if response.clicked() {
-                                    jump = Some(row.pane);
-                                }
-                            }
-                        },
-                    );
-                    ui.separator();
-                    ui.weak(tr("agents.hint"));
+                modal::footer(ui, width, |ui| {
+                    modal::key_hint(ui, &[KeyCap::Icon(Icon::ArrowUp), KeyCap::Icon(Icon::ArrowDown)], tr("agents.hint_select"));
+                    modal::key_hint(ui, &[KeyCap::Icon(Icon::Return)], tr("agents.hint_jump"));
+                    modal::key_hint(ui, &[KeyCap::Text("N")], tr("agents.hint_new"));
+                    modal::key_hint(ui, &[KeyCap::Text("Esc")], tr("hint.close"));
                 });
+            });
+            if out.dismissed {
+                close = true;
+            }
         });
 
         renderer.egui_handle_platform_output(window, full_output.platform_output.clone());
         self.agents_selected = selected;
-        if let Some(pane) = jump {
+        if new_worktree {
+            self.close_agents();
+            self.open_agent_worktrees();
+        } else if let Some(pane) = jump {
             self.close_agents();
             self.focus_pane_anywhere(pane);
         } else if close {
@@ -210,67 +238,236 @@ impl App {
     }
 }
 
-fn draw_row(ui: &mut egui::Ui, row: &AgentRow, selected: bool) -> egui::Response {
-    let width = ui.available_width();
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 26.0), egui::Sense::click());
-    if !ui.is_rect_visible(rect) {
-        return response;
+const ROW_HEIGHT: f32 = 52.0;
+const TIME_WIDTH: f32 = 72.0;
+const KEY_SLOT: f32 = 28.0;
+
+fn status_chip_kind(status: AgentStatus) -> ChipKind {
+    match status {
+        AgentStatus::Blocked => ChipKind::Warning,
+        AgentStatus::Error => ChipKind::Danger,
+        AgentStatus::Working => ChipKind::Info,
+        AgentStatus::Done => ChipKind::Success,
+        AgentStatus::Idle => ChipKind::Neutral,
     }
-    let painter = ui.painter();
-    if selected {
-        painter.rect_filled(rect, 4.0, ui.visuals().selection.bg_fill);
-    } else if response.hovered() {
-        painter.rect_filled(rect, 4.0, ui.visuals().widgets.hovered.weak_bg_fill);
+}
+
+fn status_chip_width(ctx: &egui::Context) -> f32 {
+    let widest = [
+        status_label_for(AgentStatus::Blocked, false),
+        status_label_for(AgentStatus::Error, false),
+        status_label_for(AgentStatus::Working, false),
+        status_label_for(AgentStatus::Done, true),
+        status_label_for(AgentStatus::Done, false),
+        status_label_for(AgentStatus::Idle, false),
+    ]
+    .iter()
+    .map(|label| text_width(ctx, label, fonts::medium(11.5)))
+    .fold(0.0_f32, f32::max);
+    widest + 16.0
+}
+
+fn text_width(ctx: &egui::Context, text: &str, font: egui::FontId) -> f32 {
+    ctx.fonts_mut(|fonts| fonts.layout_no_wrap(text.to_string(), font, egui::Color32::WHITE).size().x)
+}
+
+fn paint_chip(
+    ui: &egui::Ui,
+    rect: egui::Rect,
+    kind: ChipKind,
+    text: &str,
+    tokens: &monkeyshell_ui::UiTokens,
+) {
+    let colors = widgets::chip_colors(kind, tokens);
+    let radius = egui::CornerRadius::same(metrics::RADIUS_CHIP);
+    if let Some(fill) = colors.fill {
+        ui.painter().rect_filled(rect, radius, monkeyshell_ui::theme::color(fill));
     }
-    let color = status_color(row.status);
-    let center_y = rect.center().y;
-    painter.circle_filled(egui::pos2(rect.left() + 12.0, center_y), 5.0, color);
-    let text_color = ui.visuals().text_color();
-    let weak = ui.visuals().weak_text_color();
-    let body = egui::FontId::proportional(14.0);
-    let mono = egui::FontId::monospace(13.0);
-    let status_w = 150.0_f32.min(width * 0.25);
-    let agent_w = 110.0_f32.min(width * 0.15);
-    let tab_w = 130.0_f32.min(width * 0.2);
-    let rest = (width - 24.0 - status_w - agent_w - tab_w).max(60.0);
-    let title_w = rest * 0.4;
-    let folder_w = rest * 0.35;
-    let branch_w =
-        (rect.right() - (rect.left() + 24.0 + status_w + agent_w + tab_w + title_w + folder_w)).max(20.0);
-    let mut x = rect.left() + 24.0;
-    let mut cell = |text: &str, w: f32, font: &egui::FontId, color: egui::Color32| {
-        let clip = egui::Rect::from_min_size(egui::pos2(x, rect.top()), egui::vec2(w - 6.0, rect.height()));
-        painter.with_clip_rect(clip.intersect(rect)).text(
-            egui::pos2(x, center_y),
-            egui::Align2::LEFT_CENTER,
-            text,
-            font.clone(),
-            color,
+    if let Some(stroke) = colors.stroke {
+        ui.painter().rect_stroke(
+            rect,
+            radius,
+            egui::Stroke::new(1.0, monkeyshell_ui::theme::color(stroke)),
+            egui::StrokeKind::Inside,
         );
-        x += w;
+    }
+    ui.painter().text(
+        rect.center(),
+        egui::Align2::CENTER_CENTER,
+        text,
+        fonts::medium(11.5),
+        monkeyshell_ui::theme::color(colors.text),
+    );
+}
+
+fn group_label(ui: &mut egui::Ui, width: f32, group: AgentGroup, count: usize, tokens: &monkeyshell_ui::UiTokens) {
+    let key = match group {
+        AgentGroup::Attention => tr("agents.group.attention"),
+        AgentGroup::Working => tr("agents.group.working"),
+        AgentGroup::Done => tr("agents.group.done"),
+        AgentGroup::Idle => tr("agents.group.idle"),
     };
-    cell(status_label_for(row.status, row.status_heuristic), status_w, &body, color);
-    let agent_color = row.agent_color.map_or(weak, |rgb| egui::Color32::from_rgb(rgb.r, rgb.g, rgb.b));
-    cell(row.agent_label.as_deref().unwrap_or(""), agent_w, &body, agent_color);
-    cell(&row.tab_name, tab_w, &body, weak);
-    cell(&row.title, title_w, &body, text_color);
-    cell(row.folder.as_deref().unwrap_or(""), folder_w, &mono, weak);
-    let branch_x = rect.left() + 24.0 + status_w + agent_w + tab_w + title_w + folder_w;
-    if let Some(branch) = row.branch.as_deref() {
-        let icon_rect = egui::Rect::from_min_size(egui::pos2(branch_x, center_y - 7.0), egui::vec2(14.0, 14.0));
-        monkeyshell_ui::icons::paint_in(&painter.with_clip_rect(rect), icon_rect, monkeyshell_ui::icons::Icon::Branch, weak);
-        let clip = egui::Rect::from_min_size(
-            egui::pos2(branch_x + 18.0, rect.top()),
-            egui::vec2((branch_w - 24.0).max(10.0), rect.height()),
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 34.0), egui::Sense::hover());
+    let text = format!("{}   {count}", key.to_uppercase());
+    ui.painter().text(
+        rect.left_center() + egui::vec2(20.0, 4.0),
+        egui::Align2::LEFT_CENTER,
+        text,
+        fonts::medium(11.5),
+        monkeyshell_ui::theme::color(tokens.text3),
+    );
+}
+
+fn empty_state(ui: &mut egui::Ui, width: f32, tokens: &monkeyshell_ui::UiTokens) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 92.0), egui::Sense::hover());
+    let center = egui::pos2(rect.center().x, rect.top() + 26.0);
+    ui.painter().circle_filled(center, 16.0, monkeyshell_ui::theme::color(tokens.s3));
+    monkeyshell_ui::icons::paint_in(
+        ui.painter(),
+        egui::Rect::from_center_size(center, egui::vec2(16.0, 16.0)),
+        Icon::Pulse,
+        monkeyshell_ui::theme::color(tokens.text2),
+    );
+    ui.painter().text(
+        egui::pos2(rect.center().x, rect.top() + 56.0),
+        egui::Align2::CENTER_CENTER,
+        tr("agents.empty_title"),
+        fonts::medium(metrics::TEXT_HEADING),
+        monkeyshell_ui::theme::color(tokens.text1),
+    );
+    let hint = modal::truncate_to_width(ui, tr("agents.empty_hint"), fonts::body_sized(metrics::TEXT_SMALL), width - 48.0);
+    ui.painter().text(
+        egui::pos2(rect.center().x, rect.top() + 76.0),
+        egui::Align2::CENTER_CENTER,
+        hint,
+        fonts::body_sized(metrics::TEXT_SMALL),
+        monkeyshell_ui::theme::color(tokens.text2),
+    );
+}
+
+fn draw_row(
+    ui: &mut egui::Ui,
+    row: &AgentRow,
+    selected: bool,
+    width: f32,
+    status_width: f32,
+    tokens: &monkeyshell_ui::UiTokens,
+) -> egui::Response {
+    let (outer, response) = ui.allocate_exact_size(egui::vec2(width, ROW_HEIGHT), egui::Sense::click());
+    let rect = outer.shrink2(egui::vec2(8.0, 2.0));
+    let color = monkeyshell_ui::theme::color;
+    let radius = egui::CornerRadius::same(metrics::RADIUS_CONTROL);
+    if selected {
+        ui.painter().rect_filled(rect, radius, color(tokens.accent_soft));
+    } else if response.hovered() {
+        ui.painter().rect_filled(rect, radius, color(tokens.s3));
+    }
+    let center_y = rect.center().y;
+    let dot = monkeyshell_renderer::agent_status_color(row.status);
+    ui.painter().circle_filled(egui::pos2(rect.left() + 18.0, center_y), 5.0, egui::Color32::from_rgb(dot.r, dot.g, dot.b));
+
+    let mut right = rect.right() - 10.0;
+    if selected {
+        let cap = egui::Rect::from_center_size(egui::pos2(right - KEY_SLOT / 2.0, center_y), egui::vec2(22.0, 20.0));
+        ui.painter().rect_filled(cap, egui::CornerRadius::same(metrics::RADIUS_CHIP), color(tokens.s3));
+        ui.painter().rect_stroke(
+            cap,
+            egui::CornerRadius::same(metrics::RADIUS_CHIP),
+            egui::Stroke::new(1.0, color(tokens.line2)),
+            egui::StrokeKind::Inside,
         );
-        painter.with_clip_rect(clip.intersect(rect)).text(
-            egui::pos2(branch_x + 18.0, center_y),
-            egui::Align2::LEFT_CENTER,
-            branch,
-            mono.clone(),
-            weak,
+        monkeyshell_ui::icons::paint_in(
+            ui.painter(),
+            egui::Rect::from_center_size(cap.center(), egui::vec2(12.0, 12.0)),
+            Icon::Return,
+            color(tokens.text2),
         );
     }
+    right -= KEY_SLOT + 6.0;
+    let since = row.since_secs.map(format_since).unwrap_or_default();
+    ui.painter().text(
+        egui::pos2(right, center_y),
+        egui::Align2::RIGHT_CENTER,
+        &since,
+        fonts::body_sized(metrics::TEXT_CAPTION),
+        color(tokens.text3),
+    );
+    right -= TIME_WIDTH + 6.0;
+    let status_rect = egui::Rect::from_center_size(
+        egui::pos2(right - status_width / 2.0, center_y),
+        egui::vec2(status_width, metrics::CHIP_HEIGHT + 2.0),
+    );
+    paint_chip(ui, status_rect, status_chip_kind(row.status), status_label_for(row.status, row.status_heuristic), tokens);
+    right -= status_width + 8.0;
+
+    let left = rect.left() + 38.0;
+    let avail_all = (right - left - 8.0).max(60.0);
+    let branch_text = row.branch.as_deref().filter(|_| avail_all > 280.0).map(|branch| {
+        modal::truncate_to_width(ui, branch, fonts::medium(11.5), 120.0)
+    });
+    let mut avail = avail_all;
+    if let Some(branch) = &branch_text {
+        let galley = ui.painter().layout_no_wrap(branch.clone(), fonts::medium(11.5), color(tokens.text2));
+        let chip_w = galley.size().x + 28.0;
+        let chip = egui::Rect::from_center_size(egui::pos2(right - chip_w / 2.0, center_y), egui::vec2(chip_w, metrics::CHIP_HEIGHT + 2.0));
+        ui.painter().rect_filled(chip, egui::CornerRadius::same(metrics::RADIUS_CHIP), color(tokens.s3));
+        monkeyshell_ui::icons::paint_in(
+            ui.painter(),
+            egui::Rect::from_center_size(egui::pos2(chip.left() + 11.0, center_y), egui::vec2(12.0, 12.0)),
+            Icon::Branch,
+            color(tokens.text2),
+        );
+        ui.painter().galley(egui::pos2(chip.left() + 20.0, center_y - galley.size().y / 2.0), galley, color(tokens.text2));
+        avail = (right - chip_w - 12.0 - left).max(60.0);
+    }
+
+    let title_font = fonts::medium(metrics::TEXT_HEADING);
+    let agent_w = row
+        .agent_label
+        .as_deref()
+        .map(|label| text_width(ui.ctx(), label, fonts::medium(11.0)) + 14.0);
+    let title_max = avail - agent_w.map_or(0.0, |w| w + 8.0);
+    let title = modal::truncate_to_width(ui, &row.title, title_font.clone(), title_max.max(40.0));
+    let title_w = text_width(ui.ctx(), &title, title_font.clone());
+    ui.painter().text(
+        egui::pos2(left, rect.top() + 15.0),
+        egui::Align2::LEFT_CENTER,
+        &title,
+        title_font,
+        color(tokens.text1),
+    );
+    if let (Some(label), Some(w)) = (row.agent_label.as_deref(), agent_w) {
+        let chip = egui::Rect::from_min_size(egui::pos2(left + title_w + 8.0, rect.top() + 15.0 - 9.0), egui::vec2(w, 18.0));
+        let tint = row.agent_color.unwrap_or(tokens.text2);
+        ui.painter().rect_stroke(
+            chip,
+            egui::CornerRadius::same(metrics::RADIUS_CHIP),
+            egui::Stroke::new(1.0, color(tokens.line2)),
+            egui::StrokeKind::Inside,
+        );
+        ui.painter().text(
+            chip.center(),
+            egui::Align2::CENTER_CENTER,
+            label,
+            fonts::medium(11.0),
+            color(tint),
+        );
+    }
+    let mut detail = row.folder.clone().unwrap_or_default();
+    if !row.tab_name.is_empty() && row.tab_name != row.title {
+        if !detail.is_empty() {
+            detail.push_str("  \u{b7}  ");
+        }
+        detail.push_str(&row.tab_name);
+    }
+    let detail = modal::truncate_to_width(ui, &detail, egui::FontId::monospace(12.0), avail);
+    ui.painter().text(
+        egui::pos2(left, rect.top() + 34.0),
+        egui::Align2::LEFT_CENTER,
+        detail,
+        egui::FontId::monospace(12.0),
+        color(tokens.text3),
+    );
     response
 }
 

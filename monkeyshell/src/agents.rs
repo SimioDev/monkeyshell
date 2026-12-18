@@ -18,6 +18,7 @@ pub(crate) struct PaneSnapshot {
     pub(crate) cwd: Option<String>,
     pub(crate) agent_label: Option<String>,
     pub(crate) agent_color: Option<Rgb>,
+    pub(crate) since_secs: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,6 +33,7 @@ pub(crate) struct AgentRow {
     pub(crate) branch: Option<String>,
     pub(crate) agent_label: Option<String>,
     pub(crate) agent_color: Option<Rgb>,
+    pub(crate) since_secs: Option<u64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -94,6 +96,7 @@ pub(crate) fn build_agent_rows(
                 branch: cwd.and_then(&mut branch_of),
                 agent_label: snapshot.agent_label.clone(),
                 agent_color: snapshot.agent_color,
+                since_secs: snapshot.since_secs,
             }
         })
         .collect();
@@ -113,6 +116,27 @@ pub(crate) fn count_by_status(rows: &[AgentRow]) -> StatusCounts {
         }
     }
     counts
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AgentGroup {
+    Attention,
+    Working,
+    Done,
+    Idle,
+}
+
+pub(crate) fn group_of(status: AgentStatus) -> AgentGroup {
+    match status {
+        AgentStatus::Blocked | AgentStatus::Error => AgentGroup::Attention,
+        AgentStatus::Working => AgentGroup::Working,
+        AgentStatus::Done => AgentGroup::Done,
+        AgentStatus::Idle => AgentGroup::Idle,
+    }
+}
+
+pub(crate) fn has_activity(rows: &[AgentRow]) -> bool {
+    rows.iter().any(|row| row.agent_label.is_some() || row.status != AgentStatus::Idle)
 }
 
 pub(crate) fn selected_index(rows: &[AgentRow], selected: Option<PaneId>) -> Option<usize> {
@@ -195,6 +219,7 @@ mod tests {
             cwd: cwd.map(str::to_string),
             agent_label: None,
             agent_color: None,
+            since_secs: None,
         }
     }
 
@@ -322,5 +347,44 @@ mod tests {
         assert_eq!(built[0].agent_color, Some(Rgb { r: 1, g: 2, b: 3 }));
         assert_eq!(built[1].agent_label, None);
         assert_eq!(built[1].agent_color, None);
+    }
+
+    #[test]
+    fn groups_split_urgent_from_the_rest_and_follow_the_row_order() {
+        use AgentStatus::*;
+        assert_eq!(group_of(Blocked), AgentGroup::Attention);
+        assert_eq!(group_of(Error), AgentGroup::Attention);
+        assert_eq!(group_of(Working), AgentGroup::Working);
+        assert_eq!(group_of(Done), AgentGroup::Done);
+        assert_eq!(group_of(Idle), AgentGroup::Idle);
+        let built = rows(&[
+            snap(0, 1, Idle, None),
+            snap(0, 2, Done, None),
+            snap(1, 3, Working, None),
+            snap(0, 4, Error, None),
+            snap(0, 5, Blocked, None),
+        ]);
+        let groups: Vec<_> = built.iter().map(|row| group_of(row.status)).collect();
+        assert_eq!(
+            groups,
+            vec![AgentGroup::Attention, AgentGroup::Attention, AgentGroup::Working, AgentGroup::Done, AgentGroup::Idle]
+        );
+    }
+
+    #[test]
+    fn activity_needs_a_detected_agent_or_a_non_idle_state() {
+        assert!(!has_activity(&rows(&[snap(0, 1, AgentStatus::Idle, None)])));
+        assert!(!has_activity(&[]));
+        assert!(has_activity(&rows(&[snap(0, 1, AgentStatus::Done, None)])));
+        let mut with_agent = snap(0, 1, AgentStatus::Idle, None);
+        with_agent.agent_label = Some("Claude Code".to_string());
+        assert!(has_activity(&rows(&[with_agent])));
+    }
+
+    #[test]
+    fn the_time_since_the_last_change_travels_into_the_row() {
+        let mut snapshot = snap(0, 1, AgentStatus::Working, None);
+        snapshot.since_secs = Some(42);
+        assert_eq!(rows(&[snapshot])[0].since_secs, Some(42));
     }
 }

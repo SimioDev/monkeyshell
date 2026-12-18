@@ -2041,6 +2041,9 @@ close_dont_ask_again: false,
         }
     }
 
+            if status != pane.last_notified_agent_status {
+                pane.agent_status_since = Instant::now();
+            }
     pub(crate) fn pane_id_at(&self, x: f64, y: f64, width: f32, height: f32) -> Option<PaneId> {
         let rects = self.pane_rects_for_active_tab(width, height);
         layout::hit_test_pane(&rects, x as f32, y as f32)
