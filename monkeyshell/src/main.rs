@@ -7,9 +7,11 @@ mod agents;
 mod agents_panel;
 mod app;
 mod bell;
+mod cli;
 mod branch_cache;
 mod context_menu;
 mod control_socket;
+mod open_request;
 mod changes_panel;
 mod event_handler;
 mod git_changes;
@@ -23,6 +25,7 @@ mod pane_arrange;
 mod pane_titles;
 mod palette;
 mod preferences_panel;
+mod single_instance;
 mod plugin_shortcuts;
 mod plugins;
 mod saved_layouts;
@@ -66,7 +69,7 @@ use control_socket::{ControlRequest, ControlSocketServer};
 use kitty_keyboard::{KittyEventType, kitty_key_event_to_bytes};
 use layout::{PaneId, PixelRect, compute_rects, inset_rect};
 use palette::PaletteEntry;
-use session::{Pane, Tab};
+use session::{Pane, PaneLaunch, Tab};
 use tab_bar::{
     build_tab_bar_with_status, tab_bar_close_button_hit_test, tab_bar_height,
     tab_bar_new_tab_button_hit_test, tab_bar_tab_hit_test,
@@ -746,39 +749,131 @@ type PanelRenderData = (
 );
 
 
-fn cli_informational_output(args: &[String]) -> Option<String> {
-    for arg in args {
-        match arg.as_str() {
-            "--version" | "-V" => {
-                return Some(format!("monkeyshell {}", env!("CARGO_PKG_VERSION")));
-            }
-            "--help" | "-h" => {
-                return Some(format!(
-                    "monkeyshell {}\nGPU-accelerated terminal emulator for Linux Wayland\n\nUsage: monkeyshell [OPTIONS]\n       monkeyshell agent-status <idle|working|done|blocked|error|clear> [--kind permission|question|auth] [--app ID] [--msg TEXT] [--json-ok] [--tty PATH]\n\nOptions:\n  -h, --help     Print this help\n  -V, --version  Print the version\n\nConfiguration: ~/.config/monkeyshell/monkeyshell.toml",
-                    env!("CARGO_PKG_VERSION")
-                ));
-            }
-            _ => {}
-        }
+enum ReplyAction {
+    Exit { code: i32, messages: Vec<String> },
+    NewInstance,
+}
+
+fn interpret_reply(reply: &Value) -> ReplyAction {
+    if reply.get("ok").and_then(Value::as_bool) == Some(true) {
+        let messages = reply
+            .pointer("/result/warnings")
+            .and_then(Value::as_array)
+            .map(|items| items.iter().filter_map(Value::as_str).map(str::to_string).collect())
+            .unwrap_or_default();
+        return ReplyAction::Exit { code: 0, messages };
     }
-    None
+    if reply.get("code").and_then(Value::as_i64) == Some(single_instance::CODE_NEW_INSTANCE) {
+        return ReplyAction::NewInstance;
+    }
+    let error = reply.get("error").and_then(Value::as_str).unwrap_or("");
+    ReplyAction::Exit {
+        code: 4,
+        messages: vec![monkeyshell_ui::tr_args("cli.rejected", &[("error", error)])],
+    }
+}
+
+fn apply_profile(config: &mut Config, profiles_dir: &std::path::Path, name: &str) -> bool {
+    let Some(profile) = monkeyshell_config::load_profile(profiles_dir, name) else {
+        return false;
+    };
+    config.font_family = profile.font_family;
+    config.font_size = monkeyshell_config::clamp_font_size(profile.font_size);
+    config.colors = profile.colors;
+    config.appearance = profile.appearance;
+    config.active_profile = monkeyshell_config::sanitize_profile_name(name);
+    true
+}
+
+fn config_path_from_env() -> PathBuf {
+    std::env::var_os("MONKEYSHELL_CONFIG")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| dirs_config_path().unwrap_or_else(|| PathBuf::from("monkeyshell.toml")))
+}
+
+fn list_output_for(config_path: &std::path::Path, profiles: bool, layouts: bool) -> String {
+    let mut names = Vec::new();
+    if profiles {
+        names.extend(monkeyshell_config::list_profiles(&monkeyshell_config::profiles_dir(config_path)));
+    }
+    if layouts {
+        names.extend(saved_layouts::list_layout_names(&layouts_dir_for(config_path)));
+    }
+    cli::list_output(&names)
 }
 
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.first().map(String::as_str) == Some("agent-status") {
-        agent_status_cmd::run(&args[1..]);
-        return;
+    let code = run();
+    if code != 0 {
+        std::process::exit(code);
     }
-    if let Some(output) = cli_informational_output(&args) {
-        println!("{output}");
-        return;
+}
+
+fn run() -> i32 {
+    let cli = match cli::parse_from(std::env::args_os()) {
+        Ok(cli) => cli,
+        Err(error) => {
+            let code = cli::exit_code_for_clap_error(&error);
+            let _ = error.print();
+            return code;
+        }
+    };
+    if let Some(cli::Command::AgentStatus { args }) = cli.command {
+        agent_status_cmd::run(&args);
+        return 0;
     }
-    let config_path = std::env::var_os("MONKEYSHELL_CONFIG")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| dirs_config_path().unwrap_or_else(|| PathBuf::from("monkeyshell.toml")));
-    let (config, config_issue) = Config::load_with_issue(&config_path);
+    let config_path = config_path_from_env();
+    if cli.list_profiles || cli.list_layouts {
+        let text = list_output_for(&config_path, cli.list_profiles, cli.list_layouts);
+        if !text.is_empty() {
+            println!("{text}");
+        }
+        return 0;
+    }
+    let (mut config, config_issue) = Config::load_with_issue(&config_path);
     monkeyshell_ui::i18n::set_language(monkeyshell_ui::i18n::system_language(config.ui.language));
+
+    let new_instance = cli.new_instance;
+    let request = cli.into_launch();
+    let rendezvous = single_instance::Rendezvous::new(single_instance::default_dir());
+    let mut instance = None;
+    if new_instance {
+        instance = rendezvous.claim().ok();
+    } else {
+        match rendezvous.join(&request) {
+            single_instance::Outcome::Forwarded(reply) => match interpret_reply(&reply) {
+                ReplyAction::Exit { code, messages } => {
+                    for message in messages {
+                        eprintln!("monkeyshell: {message}");
+                    }
+                    return code;
+                }
+                ReplyAction::NewInstance => {
+                    if let Some(name) = request.profile.as_deref() {
+                        eprintln!(
+                            "monkeyshell: {}",
+                            monkeyshell_ui::tr_args("cli.profile_new_instance", &[("name", name)])
+                        );
+                    }
+                }
+            },
+            single_instance::Outcome::Primary(primary) => instance = Some(primary),
+            single_instance::Outcome::Independent(single_instance::Reason::Busy) => {
+                eprintln!("monkeyshell: {}", monkeyshell_ui::tr("cli.lock_busy"));
+            }
+            single_instance::Outcome::Independent(single_instance::Reason::Silent) => {
+                eprintln!("monkeyshell: {}", monkeyshell_ui::tr("cli.primary_silent"));
+            }
+            single_instance::Outcome::Independent(_) => {}
+        }
+    }
+
+    if let Some(name) = request.profile.as_deref()
+        && !apply_profile(&mut config, &monkeyshell_config::profiles_dir(&config_path), name)
+    {
+        eprintln!("monkeyshell: {}", monkeyshell_ui::tr_args("cli.profile_missing", &[("name", name)]));
+        return 2;
+    }
     if let Some(issue) = config_issue.as_ref() {
         eprintln!("monkeyshell: {issue}");
         let mut backup = config_path.clone().into_os_string();
@@ -786,10 +881,26 @@ fn main() {
         let _ = std::fs::copy(&config_path, PathBuf::from(backup));
     }
 
-    let event_loop = EventLoop::new().expect("failed to create event loop");
+    let event_loop = match EventLoop::new() {
+        Ok(event_loop) => event_loop,
+        Err(err) => {
+            eprintln!("monkeyshell: {}", monkeyshell_ui::tr_args("cli.startup_failed", &[("error", &err.to_string())]));
+            return 1;
+        }
+    };
     event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now()));
 
-    let mut app = App::new(config, config_path);
+    let (mut app, warnings) = match App::with_launch(config, config_path, &request) {
+        Ok(started) => started,
+        Err(message) => {
+            eprintln!("monkeyshell: {message}");
+            return 4;
+        }
+    };
+    for warning in warnings {
+        eprintln!("monkeyshell: {warning}");
+    }
+    app.single_instance = instance;
     app.config_notice = config_issue;
     if let Some(issue) = app.config_notice.as_ref().map(config_issue_text) {
         app.push_toast(
@@ -799,7 +910,11 @@ fn main() {
             Some((monkeyshell_ui::tr("toast.reveal_file"), "reveal")),
         );
     }
-    event_loop.run_app(&mut app).expect("event loop failed");
+    if let Err(err) = event_loop.run_app(&mut app) {
+        eprintln!("monkeyshell: {}", monkeyshell_ui::tr_args("cli.startup_failed", &[("error", &err.to_string())]));
+        return 1;
+    }
+    0
 }
 
 fn dirs_config_path() -> Option<PathBuf> {
@@ -1377,34 +1492,83 @@ mod link_open_tests {
 }
 
 #[cfg(test)]
-mod cli_informational_tests {
+mod cli_flow_tests {
     use super::*;
-
-    fn args(list: &[&str]) -> Vec<String> {
-        list.iter().map(|s| s.to_string()).collect()
-    }
+    use crate::test_support::TestDir;
+    use serde_json::json;
 
     #[test]
-    fn version_flags_print_the_crate_version() {
-        let expected = format!("monkeyshell {}", env!("CARGO_PKG_VERSION"));
-        assert_eq!(cli_informational_output(&args(&["--version"])), Some(expected.clone()));
-        assert_eq!(cli_informational_output(&args(&["-V"])), Some(expected));
-    }
-
-    #[test]
-    fn help_flags_print_usage() {
+    fn version_and_help_still_print_without_starting_anything() {
+        let version = cli::parse_from(["monkeyshell", "--version"]).unwrap_err();
+        assert_eq!(version.to_string().trim(), format!("monkeyshell {}", env!("CARGO_PKG_VERSION")));
+        let short = cli::parse_from(["monkeyshell", "-V"]).unwrap_err();
+        assert_eq!(short.to_string().trim(), version.to_string().trim());
         for flag in ["--help", "-h"] {
-            let output = cli_informational_output(&args(&[flag])).unwrap();
-            assert!(output.contains("Usage: monkeyshell"));
-            assert!(output.contains("--version"));
-            assert!(output.contains("agent-status"));
+            let help = cli::parse_from(["monkeyshell", flag]).unwrap_err().to_string();
+            assert!(help.contains("Usage: monkeyshell"));
+            assert!(help.contains("--version"));
+            assert!(help.contains("agent-status"));
         }
     }
 
     #[test]
-    fn no_arguments_or_unknown_arguments_start_the_app_normally() {
-        assert_eq!(cli_informational_output(&[]), None);
-        assert_eq!(cli_informational_output(&args(&["file:///tmp/x", "--whatever"])), None);
+    fn no_arguments_start_the_app_and_unknown_arguments_are_usage_errors() {
+        assert!(cli::parse_from(["monkeyshell"]).is_ok());
+        let error = cli::parse_from(["monkeyshell", "file:///tmp/x", "--whatever"]).unwrap_err();
+        assert_eq!(cli::exit_code_for_clap_error(&error), 2);
+    }
+
+    #[test]
+    fn list_output_names_profiles_and_layouts_one_per_line() {
+        let dir = TestDir::new("list");
+        let config_path = dir.config_path();
+        assert_eq!(list_output_for(&config_path, true, true), "");
+        let config = Config::default();
+        monkeyshell_config::save_profile(&monkeyshell_config::profiles_dir(&config_path), "work", &config).unwrap();
+        monkeyshell_config::save_profile(&monkeyshell_config::profiles_dir(&config_path), "home", &config).unwrap();
+        let layout = saved_layouts::SavedLayout { name: "dev".into(), tabs: Vec::new() };
+        saved_layouts::save_layout(&layouts_dir_for(&config_path), &layout).unwrap();
+        assert_eq!(list_output_for(&config_path, true, false), "home\nwork");
+        assert_eq!(list_output_for(&config_path, false, true), "dev");
+        assert_eq!(list_output_for(&config_path, true, true), "home\nwork\ndev");
+    }
+
+    #[test]
+    fn a_profile_is_applied_to_the_config_and_marked_active() {
+        let dir = TestDir::new("profile");
+        let profiles = monkeyshell_config::profiles_dir(&dir.config_path());
+        let source = Config { font_size: 19.0, ..Config::default() };
+        monkeyshell_config::save_profile(&profiles, "big", &source).unwrap();
+        let mut config = Config::default();
+        assert!(apply_profile(&mut config, &profiles, "big"));
+        assert_eq!(config.font_size, 19.0);
+        assert_eq!(config.active_profile.as_deref(), Some("big"));
+        assert!(!apply_profile(&mut config, &profiles, "missing"));
+        assert!(!apply_profile(&mut config, &profiles, "../etc/passwd"));
+        assert_eq!(config.active_profile.as_deref(), Some("big"));
+    }
+
+    #[test]
+    fn replies_map_to_exit_codes_and_messages() {
+        let ok = json!({"v": 1, "ok": true, "result": {"tab_id": 1, "warnings": ["careful"]}});
+        match interpret_reply(&ok) {
+            ReplyAction::Exit { code, messages } => {
+                assert_eq!(code, 0);
+                assert_eq!(messages, ["careful"]);
+            }
+            ReplyAction::NewInstance => panic!(),
+        }
+        let new_instance = json!({"v": 1, "ok": false, "error": "x", "code": 5});
+        assert!(matches!(interpret_reply(&new_instance), ReplyAction::NewInstance));
+        let rejected = json!({"v": 1, "ok": false, "error": "no layout", "code": 4});
+        match interpret_reply(&rejected) {
+            ReplyAction::Exit { code, messages } => {
+                assert_eq!(code, 4);
+                assert!(messages[0].contains("no layout"));
+            }
+            ReplyAction::NewInstance => panic!(),
+        }
+        assert!(matches!(interpret_reply(&json!({})), ReplyAction::Exit { code: 4, .. }));
     }
 }
 

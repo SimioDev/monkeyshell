@@ -214,12 +214,57 @@ pub(crate) close_dont_ask_again: bool,
     pub(crate) palette_preset_selected: usize,
     pub(crate) ui_control_enabled: bool,
     pub(crate) ui_waiters: Vec<crate::ui_control::UiWaiter>,
+    pub(crate) single_instance: Option<crate::single_instance::SingleInstance>,
 }
 
 type TitleRenderData = (PixelRect, String, Option<String>, bool, bool, Option<AgentStatus>, PaneId);
 
 impl App {
+    #[cfg(test)]
     pub(crate) fn new(config: Config, config_path: PathBuf) -> App {
+        let pane = Pane::spawn(24, 80, &config).expect("failed to spawn shell in pty");
+        App::with_first_pane(config, config_path, pane)
+    }
+
+    pub(crate) fn with_launch(
+        config: Config,
+        config_path: PathBuf,
+        request: &crate::cli::LaunchRequest,
+    ) -> Result<(App, Vec<String>), String> {
+        let default_cwd = crate::session::configured_working_directory(&config.terminal);
+        let env_shell = std::env::var("SHELL").ok();
+        let plan = PaneLaunch::from_request(request, &config, default_cwd, env_shell.as_deref())?;
+        let mut warnings = plan.warnings;
+        let layout = match request.layout.as_deref() {
+            Some(_) if plan.launch.spec.is_some() => {
+                warnings.push(tr("cli.layout_ignored").to_string());
+                None
+            }
+            Some(name) => {
+                if saved_layouts::load_layout(&layouts_dir_for(&config_path), name).is_err() {
+                    return Err(tr_args("cli.layout_missing", &[("name", name)]));
+                }
+                Some(name)
+            }
+            None => None,
+        };
+        let pane = Pane::spawn_with(24, 80, &config, &plan.launch).map_err(|err| {
+            tr_args("cli.command_failed", &[("command", &plan.launch.describe()), ("error", &err.to_string())])
+        })?;
+        let mut app = App::with_first_pane(config, config_path, pane);
+        if let Some(name) = layout {
+            if app.open_saved_layout(name).is_ok() {
+                app.close_tab(0);
+                app.active_tab = 0;
+            }
+        } else if let Some(title) = request.title.as_deref().and_then(clean_tab_title) {
+            app.tabs[0].name = title;
+            app.tabs[0].custom_name = true;
+        }
+        Ok((app, warnings))
+    }
+
+    fn with_first_pane(config: Config, config_path: PathBuf, pane: Pane) -> App {
         let profiles_dir = monkeyshell_config::profiles_dir(&config_path);
         let cell_size = Renderer::measure_cell_size(&config.font_family, config.font_size);
         let chrome_font_size = config.font_size;
@@ -229,9 +274,7 @@ impl App {
         // Default starting grid before we have a real window size; the
         // first Resized event (always delivered before first draw on
         // winit/Wayland) corrects this to the window's actual size.
-        let (rows, cols) = (24u16, 80u16);
         let pane_id = PaneId::new(0);
-        let pane = Pane::spawn(rows, cols, &config).expect("failed to spawn shell in pty");
         let mut panes = HashMap::new();
         panes.insert(pane_id, pane);
         let tab = Tab::single_pane("1", pane_id);
@@ -354,6 +397,7 @@ close_dont_ask_again: false,
             palette_preset_selected: 0,
             ui_control_enabled: crate::ui_control::ui_control_enabled_from_env(),
             ui_waiters: Vec::new(),
+            single_instance: None,
         }
     }
 
@@ -1819,24 +1863,35 @@ close_dont_ask_again: false,
     }
 
     pub(crate) fn new_tab(&mut self) {
+        let launch = PaneLaunch { cwd: self.spawn_cwd(), ..PaneLaunch::default() };
+        let _ = self.new_tab_with(&launch, None);
+    }
+
+    pub(crate) fn new_tab_with(&mut self, launch: &PaneLaunch, title: Option<&str>) -> std::io::Result<usize> {
         let current_pane = self.tabs.get(self.active_tab).map(|tab| tab.focused);
         let (rows, cols) = current_pane
             .and_then(|id| self.panes.get(&id))
             .map(|pane| (pane.rows, pane.cols))
             .unwrap_or((24, 80));
-        let cwd = self.spawn_cwd();
-        let Ok(mut new_pane) = Pane::spawn_in(rows, cols, &self.config, cwd.as_deref()) else {
-            return;
-        };
+        let mut new_pane = Pane::spawn_with(rows, cols, &self.config, launch)?;
         new_pane.font_size = self.config.font_size;
         new_pane.cell_size = self.cell_size;
         let pane_id = self.alloc_pane_id();
         self.panes.insert(pane_id, new_pane);
-        let name = self.next_tab_label();
-        self.tabs.push(Tab::single_pane(name, pane_id));
+        let mut tab = match title.and_then(clean_tab_title) {
+            Some(name) => {
+                let mut tab = Tab::single_pane(name, pane_id);
+                tab.custom_name = true;
+                tab
+            }
+            None => Tab::single_pane(self.next_tab_label(), pane_id),
+        };
+        tab.focused = pane_id;
+        self.tabs.push(tab);
         self.active_tab = self.tabs.len() - 1;
         self.layout_dirty = true;
         self.relayout_active_tab_to_window();
+        Ok(self.active_tab)
     }
 
     pub(crate) fn layouts_dir(&self) -> PathBuf {
@@ -1851,9 +1906,13 @@ close_dont_ask_again: false,
     }
 
     pub(crate) fn load_saved_layout(&mut self, name: &str) {
+        let _ = self.open_saved_layout(name);
+    }
+
+    pub(crate) fn open_saved_layout(&mut self, name: &str) -> Result<usize, ()> {
         let dir = self.layouts_dir();
         let Ok(saved) = saved_layouts::load_layout(&dir, name) else {
-            return;
+            return Err(());
         };
         let (rows, cols) = self
             .tabs
@@ -1889,7 +1948,9 @@ close_dont_ask_again: false,
             self.active_tab = first_new_index;
             self.layout_dirty = true;
             self.relayout_active_tab_to_window();
+            return Ok(first_new_index);
         }
+        Err(())
     }
 
     pub(crate) fn open_agent_worktrees(&mut self) {
@@ -2782,6 +2843,12 @@ fn effective_resize(
     event_size: winit::dpi::PhysicalSize<u32>,
 ) -> winit::dpi::PhysicalSize<u32> {
     window_size.unwrap_or(event_size)
+}
+
+fn clean_tab_title(title: &str) -> Option<String> {
+    let cleaned: String = title.chars().filter(|c| !c.is_control()).take(100).collect();
+    let trimmed = cleaned.trim();
+    (!trimmed.is_empty()).then(|| trimmed.to_string())
 }
 
 #[cfg(test)]

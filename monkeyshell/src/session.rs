@@ -2,7 +2,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use monkeyshell_config::{AgentsSettings, Config, TerminalSettings};
+use monkeyshell_config::{AgentsSettings, Config, ExitAction, TerminalSettings};
 use monkeyshell_pty::{Pty, SpawnSpec, expand_working_directory, resolve_shell, shell_spec};
 use monkeyshell_renderer::Renderer;
 use monkeyshell_vt::{AgentStatus, Vt};
@@ -46,11 +46,70 @@ pub struct Pane {
     pub spawned_at: Instant,
     pub restart_tracker: RestartTracker,
     pub exit_code: Option<i32>,
+    pub launch: Option<PaneLaunch>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PaneLaunch {
+    pub cwd: Option<PathBuf>,
+    pub spec: Option<SpawnSpec>,
+    pub exit_action: Option<ExitAction>,
+}
+
+pub struct LaunchPlan {
+    pub launch: PaneLaunch,
+    pub warnings: Vec<String>,
+}
+
+impl PaneLaunch {
+    pub fn from_request(
+        request: &crate::cli::LaunchRequest,
+        config: &Config,
+        default_cwd: Option<PathBuf>,
+        env_shell: Option<&str>,
+    ) -> Result<LaunchPlan, String> {
+        let mut warnings = Vec::new();
+        let cwd = match request.cwd.as_ref().map(PathBuf::from) {
+            Some(path) if path.is_dir() => Some(path),
+            Some(path) => {
+                warnings.push(monkeyshell_ui::tr_args("cli.cwd_invalid", &[("path", &path.to_string_lossy())]));
+                default_cwd
+            }
+            None => default_cwd,
+        };
+        let spec = if let Some(tokens) = request.command.as_ref() {
+            let valid = tokens.first().is_some_and(|program| !program.is_empty())
+                && tokens.iter().all(|token| !token.as_encoded_bytes().contains(&0));
+            if !valid {
+                return Err(monkeyshell_ui::tr("cli.invalid_command").to_string());
+            }
+            Some(SpawnSpec::new(tokens[0].clone(), tokens.clone()))
+        } else if let Some(command) = request.shell_command.as_deref() {
+            if command.trim().is_empty() || command.contains('\0') {
+                return Err(monkeyshell_ui::tr("cli.invalid_command").to_string());
+            }
+            let shell = resolve_shell(&config.terminal.shell, env_shell);
+            Some(shell_spec(&shell, false, command))
+        } else {
+            None
+        };
+        let exit_action = spec.as_ref().map(|_| if request.hold { ExitAction::Hold } else { ExitAction::Close });
+        let spec = spec.map(|spec| spec.with_cwd(cwd.clone()));
+        Ok(LaunchPlan { launch: PaneLaunch { cwd, spec, exit_action }, warnings })
+    }
+
+    pub fn describe(&self) -> String {
+        self.spec
+            .as_ref()
+            .map(|spec| spec.program.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    }
 }
 
 const PENDING_WRITE_CAP: usize = 64 * 1024 * 1024;
 
 impl Pane {
+    #[cfg(test)]
     pub fn spawn(rows: u16, cols: u16, config: &Config) -> io::Result<Pane> {
         let cwd = configured_working_directory(&config.terminal);
         Pane::spawn_in(rows, cols, config, cwd.as_deref())
@@ -61,6 +120,20 @@ impl Pane {
         Pane::spawn_in_with_env_shell(rows, cols, config, cwd, env_shell.as_deref())
     }
 
+    pub fn spawn_with(rows: u16, cols: u16, config: &Config, launch: &PaneLaunch) -> io::Result<Pane> {
+        let Some(spec) = launch.spec.as_ref() else {
+            let mut pane = Pane::spawn_in(rows, cols, config, launch.cwd.as_deref())?;
+            if launch.exit_action.is_some() {
+                pane.launch = Some(launch.clone());
+            }
+            return Ok(pane);
+        };
+        let pty = Pty::spawn_spec(rows, cols, spec)?;
+        let mut pane = Pane::from_pty(rows, cols, config, pty, None);
+        pane.launch = Some(launch.clone());
+        Ok(pane)
+    }
+
     fn spawn_in_with_env_shell(
         rows: u16,
         cols: u16,
@@ -69,6 +142,10 @@ impl Pane {
         env_shell: Option<&str>,
     ) -> io::Result<Pane> {
         let (pty, notice) = spawn_pty(rows, cols, &config.terminal, cwd, env_shell)?;
+        Ok(Pane::from_pty(rows, cols, config, pty, notice))
+    }
+
+    fn from_pty(rows: u16, cols: u16, config: &Config, pty: Pty, notice: Option<String>) -> Pane {
         let mut vt = Vt::new(rows, cols, config.colors.foreground, config.colors.background);
         vt.set_scrollback_lines(config.terminal.scrollback_lines as usize);
         vt.set_word_chars(&config.terminal.word_chars);
@@ -77,7 +154,7 @@ impl Pane {
             vt.feed(notice.as_bytes());
         }
         let cell_size = Renderer::measure_cell_size(&config.font_family, config.font_size);
-        Ok(Pane {
+        Pane {
             vt,
             pty,
             rows,
@@ -103,7 +180,8 @@ impl Pane {
             spawned_at: Instant::now(),
             restart_tracker: RestartTracker::default(),
             exit_code: None,
-        })
+            launch: None,
+        }
     }
 
     /// Queues `bytes` for the pty, writing as much as the kernel currently
@@ -153,7 +231,8 @@ impl Pane {
 
     pub fn handle_exit(&mut self, code: i32, config: &Config) -> PaneExit {
         self.drain_output();
-        let decision = self.restart_tracker.decide(config.terminal.exit_action, self.spawned_at.elapsed());
+        let exit_action = self.launch.as_ref().and_then(|launch| launch.exit_action).unwrap_or(config.terminal.exit_action);
+        let decision = self.restart_tracker.decide(exit_action, self.spawned_at.elapsed());
         match decision {
             ExitDecision::Close => PaneExit::Close,
             ExitDecision::Hold => {
@@ -165,8 +244,14 @@ impl Pane {
                 PaneExit::Held
             }
             ExitDecision::Restart => {
-                let cwd = self.vt.cwd().map(PathBuf::from).or_else(|| configured_working_directory(&config.terminal));
-                match spawn_pty(self.rows, self.cols, &config.terminal, cwd.as_deref(), std::env::var("SHELL").ok().as_deref()) {
+                let respawned = match self.launch.as_ref().and_then(|launch| launch.spec.as_ref()) {
+                    Some(spec) => Pty::spawn_spec(self.rows, self.cols, spec).map(|pty| (pty, None)),
+                    None => {
+                        let cwd = self.vt.cwd().map(PathBuf::from).or_else(|| configured_working_directory(&config.terminal));
+                        spawn_pty(self.rows, self.cols, &config.terminal, cwd.as_deref(), std::env::var("SHELL").ok().as_deref())
+                    }
+                };
+                match respawned {
                     Ok((pty, notice)) => {
                         self.vt.feed(TERMINAL_STATE_RESET.as_bytes());
                         self.vt.feed(restart_message(code).as_bytes());
@@ -564,5 +649,160 @@ mod tests {
             double_click_word(monkeyshell_config::DEFAULT_WORD_CHARS, "go https://a.io/x?y=1 ok", 8).as_deref(),
             Some("https://a.io/x?y=1")
         );
+    }
+
+    fn sh_launch(script: &str, exit_action: Option<monkeyshell_config::ExitAction>) -> PaneLaunch {
+        PaneLaunch {
+            cwd: None,
+            spec: Some(SpawnSpec::new(
+                "/bin/sh",
+                vec!["/bin/sh".into(), "-c".into(), script.into()],
+            )),
+            exit_action,
+        }
+    }
+
+    fn wait_for_exit(pane: &mut Pane) -> Option<i32> {
+        let mut code = None;
+        crate::test_support::wait_until(crate::test_support::test_timeout(), || {
+            pane.drain_output();
+            code = pane.pty.try_wait().map(crate::terminal_behavior::exit_code_of);
+            code.is_some()
+        });
+        code
+    }
+
+    #[test]
+    fn a_pane_with_its_own_command_runs_it_without_the_configured_shell() {
+        let mut config = crate::test_support::test_config();
+        config.terminal.shell = "/definitely/not/a/shell".into();
+        let launch = sh_launch("echo own-cmd-$((6+1)); exit 7", Some(monkeyshell_config::ExitAction::Close));
+        let mut pane = Pane::spawn_with(24, 80, &config, &launch).expect("the command must start");
+        assert_eq!(wait_for_exit(&mut pane), Some(7));
+        assert!(pane.vt.recent_text(None).contains("own-cmd-7"));
+        assert!(!pane.vt.recent_text(None).contains("could not start"));
+    }
+
+    #[test]
+    fn a_missing_command_is_an_error_and_never_falls_back_to_the_shell() {
+        let config = crate::test_support::test_config();
+        let launch = PaneLaunch {
+            cwd: None,
+            spec: Some(SpawnSpec::new("/no/such/command-xyz", vec!["/no/such/command-xyz".into()])),
+            exit_action: Some(monkeyshell_config::ExitAction::Close),
+        };
+        let error = Pane::spawn_with(24, 80, &config, &launch).err().expect("must fail");
+        assert!(error.to_string().contains("command-xyz"), "{error}");
+    }
+
+    #[test]
+    fn a_command_pane_closes_on_exit_by_default_even_when_the_config_says_hold() {
+        let mut config = crate::test_support::test_config();
+        config.terminal.exit_action = monkeyshell_config::ExitAction::Hold;
+        let launch = sh_launch("exit 0", Some(monkeyshell_config::ExitAction::Close));
+        let mut pane = Pane::spawn_with(24, 80, &config, &launch).unwrap();
+        assert_eq!(pane.handle_exit(0, &config), PaneExit::Close);
+    }
+
+    #[test]
+    fn a_command_pane_with_hold_stays_open_with_its_exit_code() {
+        let config = crate::test_support::test_config();
+        let launch = sh_launch("exit 5", Some(monkeyshell_config::ExitAction::Hold));
+        let mut pane = Pane::spawn_with(24, 80, &config, &launch).unwrap();
+        assert_eq!(wait_for_exit(&mut pane), Some(5));
+        assert_eq!(pane.handle_exit(5, &config), PaneExit::Held);
+        assert!(pane.is_held());
+        assert_eq!(pane.exit_code, Some(5));
+    }
+
+    #[test]
+    fn restarting_a_command_pane_reruns_the_same_command() {
+        let config = crate::test_support::test_config();
+        let launch = sh_launch("echo again-$((2+3)); exit 1", Some(monkeyshell_config::ExitAction::Restart));
+        let mut pane = Pane::spawn_with(24, 80, &config, &launch).unwrap();
+        assert!(read_pane_until(&mut pane, "again-5"));
+        assert_eq!(wait_for_exit(&mut pane), Some(1));
+        assert_eq!(pane.handle_exit(1, &config), PaneExit::Restarted);
+        let twice = crate::test_support::wait_until(crate::test_support::test_timeout(), || {
+            pane.drain_output();
+            pane.vt.recent_text(None).matches("again-5").count() >= 2
+        });
+        assert!(twice, "{}", pane.vt.recent_text(None));
+    }
+
+    #[test]
+    fn a_launch_without_a_command_starts_the_configured_shell_in_the_given_directory() {
+        let config = crate::test_support::test_config();
+        let dir = std::fs::canonicalize(std::env::temp_dir()).unwrap();
+        let launch = PaneLaunch { cwd: Some(dir.clone()), spec: None, exit_action: None };
+        let mut pane = Pane::spawn_with(24, 80, &config, &launch).unwrap();
+        pane.pty.write(b"echo launch-cwd-$(pwd)\n").unwrap();
+        assert!(read_pane_until(&mut pane, &format!("launch-cwd-{}", dir.display())));
+        assert!(pane.launch.is_none());
+    }
+
+    fn request(build: impl FnOnce(&mut crate::cli::LaunchRequest)) -> crate::cli::LaunchRequest {
+        let mut request = crate::cli::LaunchRequest::default();
+        build(&mut request);
+        request
+    }
+
+    #[test]
+    fn a_request_with_a_command_becomes_a_direct_spec_that_closes_on_exit() {
+        let config = crate::test_support::test_config();
+        let req = request(|r| r.command = Some(vec!["htop".into(), "-d".into(), "5".into()]));
+        let plan = PaneLaunch::from_request(&req, &config, Some(PathBuf::from("/srv")), None).unwrap();
+        let spec = plan.launch.spec.unwrap();
+        assert_eq!(spec.program, std::ffi::OsString::from("htop"));
+        assert_eq!(spec.argv, vec!["htop", "-d", "5"]);
+        assert_eq!(spec.cwd, Some(PathBuf::from("/srv")));
+        assert_eq!(plan.launch.exit_action, Some(monkeyshell_config::ExitAction::Close));
+        assert!(plan.warnings.is_empty());
+    }
+
+    #[test]
+    fn hold_keeps_a_command_pane_open_and_is_ignored_without_a_command() {
+        let config = crate::test_support::test_config();
+        let with = request(|r| {
+            r.command = Some(vec!["ls".into()]);
+            r.hold = true;
+        });
+        let plan = PaneLaunch::from_request(&with, &config, None, None).unwrap();
+        assert_eq!(plan.launch.exit_action, Some(monkeyshell_config::ExitAction::Hold));
+        let without = request(|r| r.hold = true);
+        let plan = PaneLaunch::from_request(&without, &config, None, None).unwrap();
+        assert_eq!(plan.launch.exit_action, None);
+        assert!(plan.launch.spec.is_none());
+    }
+
+    #[test]
+    fn a_shell_command_runs_with_dash_c_in_the_configured_shell() {
+        let config = crate::test_support::test_config();
+        let req = request(|r| r.shell_command = Some("echo a; echo b".into()));
+        let plan = PaneLaunch::from_request(&req, &config, None, Some("/bin/bash")).unwrap();
+        let spec = plan.launch.spec.unwrap();
+        assert_eq!(spec.program, std::ffi::OsString::from("/bin/sh"));
+        assert_eq!(spec.argv[1..], ["-c", "echo a; echo b"]);
+    }
+
+    #[test]
+    fn a_working_directory_that_is_not_a_directory_warns_and_uses_the_default() {
+        let config = crate::test_support::test_config();
+        let req = request(|r| r.cwd = Some("/definitely/not/here".into()));
+        let plan = PaneLaunch::from_request(&req, &config, Some(PathBuf::from("/tmp")), None).unwrap();
+        assert_eq!(plan.launch.cwd, Some(PathBuf::from("/tmp")));
+        assert_eq!(plan.warnings.len(), 1);
+        assert!(plan.warnings[0].contains("/definitely/not/here"));
+    }
+
+    #[test]
+    fn an_empty_command_or_one_with_a_nul_byte_is_rejected_without_panicking() {
+        let config = crate::test_support::test_config();
+        for command in [vec![], vec!["".into()], vec!["a\0b".into()]] {
+            let req = request(|r| r.command = Some(command.clone()));
+            assert!(PaneLaunch::from_request(&req, &config, None, None).is_err());
+        }
+        let req = request(|r| r.shell_command = Some("  ".into()));
+        assert!(PaneLaunch::from_request(&req, &config, None, None).is_err());
     }
 }

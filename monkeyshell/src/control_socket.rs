@@ -92,7 +92,7 @@ fn default_socket_path() -> PathBuf {
     runtime_base_dir().join("monkeyshell").join(format!("control-{}.sock", std::process::id()))
 }
 
-fn runtime_base_dir() -> PathBuf {
+pub(crate) fn runtime_base_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("XDG_RUNTIME_DIR") {
         return PathBuf::from(dir);
     }
@@ -115,11 +115,11 @@ fn peer_uid(stream: &UnixStream) -> Option<u32> {
     getsockopt(stream, PeerCredentials).ok().map(|creds| creds.uid())
 }
 
-fn is_same_user(peer_uid: Option<u32>, our_uid: u32) -> bool {
+pub(crate) fn is_same_user(peer_uid: Option<u32>, our_uid: u32) -> bool {
     peer_uid == Some(our_uid)
 }
 
-fn peer_is_same_user(stream: &UnixStream, our_uid: Uid) -> bool {
+pub(crate) fn peer_is_same_user(stream: &UnixStream, our_uid: Uid) -> bool {
     is_same_user(peer_uid(stream), our_uid.as_raw())
 }
 

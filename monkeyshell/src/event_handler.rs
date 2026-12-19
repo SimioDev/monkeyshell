@@ -64,6 +64,7 @@ impl ApplicationHandler for App {
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         self.drain_control_requests();
+        self.drain_single_instance();
         self.expire_ui_waiters(Instant::now());
         if self.quit_requested {
             event_loop.exit();
