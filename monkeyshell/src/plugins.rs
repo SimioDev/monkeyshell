@@ -6,6 +6,8 @@ use crate::plugin_shortcuts::{
 };
 use monkeyshell_plugin::{Input, Output};
 
+pub(crate) const PLUGIN_MAX_OUTPUT_BYTES: usize = 1024 * 1024;
+
 fn non_blank(text: String) -> Option<String> {
     (!text.trim().is_empty()).then_some(text)
 }
@@ -170,6 +172,9 @@ impl App {
                 ("MONKEYSHELL_INPUT_KIND".to_string(), action.input.as_str().to_string()),
                 ("MONKEYSHELL_PLUGIN_ID".to_string(), plugin.manifest.id.clone()),
             ],
+            clean_env: true,
+            timeout: Some(std::time::Duration::from_secs(u64::from(action.timeout_secs_or_default()))),
+            max_output: Some(PLUGIN_MAX_OUTPUT_BYTES),
         };
         self.claude_text.clear();
         self.reset_claude_stats();
@@ -644,5 +649,76 @@ mod tests {
         let zeta = plugins.iter().find(|plugin| plugin.manifest.id == "zeta").unwrap();
         let line = shortcut_status_line(&resolution, zeta, &zeta.manifest.actions[0]).unwrap();
         assert_eq!(line, "shortcut ignored: used by alpha / go");
+    }
+
+    fn set_action_timeout(root: &std::path::Path, secs: u32) {
+        let manifest = root.join("src-plugin").join("plugin.toml");
+        let text = std::fs::read_to_string(&manifest).unwrap();
+        std::fs::write(&manifest, format!("{text}timeout_secs = {secs}\n")).unwrap();
+    }
+
+    #[test]
+    fn a_plugin_does_not_inherit_secret_variables_nor_the_control_socket_location() {
+        unsafe {
+            std::env::set_var("MS_PLUGIN_TEST_SECRET_TOKEN", "hunter2");
+        }
+        let (mut app, root) = app_with_store("clean-env");
+        install_enabled(
+            &mut app,
+            &root,
+            "none",
+            "panel",
+            "echo \"secret=[$MS_PLUGIN_TEST_SECRET_TOKEN] rt=[$XDG_RUNTIME_DIR] ui=[$MONKEYSHELL_UI_CONTROL] id=[$MONKEYSHELL_PLUGIN_ID] kind=[$MONKEYSHELL_INPUT_KIND]\"; env | grep -c MS_PLUGIN_TEST || true",
+        );
+
+        app.run_plugin_action("demo", "go");
+        wait_for_run(&mut app);
+
+        assert!(app.claude_text.contains("secret=[]"), "{}", app.claude_text);
+        assert!(app.claude_text.contains("rt=[]"), "{}", app.claude_text);
+        assert!(app.claude_text.contains("ui=[]"), "{}", app.claude_text);
+        assert!(app.claude_text.contains("id=[demo] kind=[none]"), "{}", app.claude_text);
+        assert!(app.claude_text.trim_end().ends_with('0'), "{}", app.claude_text);
+    }
+
+    #[test]
+    fn a_plugin_that_runs_past_its_time_limit_is_killed_and_reported() {
+        let (mut app, root) = app_with_store("timeout");
+        let src = root.join("src-plugin");
+        write_plugin(&src, "none", "panel", "sleep 300 & wait");
+        set_action_timeout(&root, 1);
+        app.import_plugin(&src);
+        app.confirm_pending_plugin();
+
+        app.run_plugin_action("demo", "go");
+        wait_for_run(&mut app);
+
+        assert!(matches!(&app.claude_status, Some(ClaudeStatus::Failed(m)) if m.contains("longer than 1 s")), "{:?}", app.claude_status);
+        assert!(app.claude_open);
+    }
+
+    #[test]
+    fn a_plugin_flooding_its_output_is_capped_at_one_mebibyte() {
+        let (mut app, root) = app_with_store("flood");
+        install_enabled(&mut app, &root, "none", "clipboard", "yes");
+
+        app.run_plugin_action("demo", "go");
+        wait_for_run(&mut app);
+
+        assert_eq!(app.claude_text.len(), PLUGIN_MAX_OUTPUT_BYTES);
+        assert!(matches!(&app.claude_status, Some(ClaudeStatus::Failed(m)) if m.contains("went over")), "{:?}", app.claude_status);
+        assert!(app.claude_open, "a failed plugin must always be shown");
+    }
+
+    #[test]
+    fn a_truncated_run_never_delivers_its_partial_output_to_the_pane() {
+        let (mut app, root) = app_with_store("flood-paste");
+        install_enabled(&mut app, &root, "none", "paste", "yes");
+
+        app.run_plugin_action("demo", "go");
+        wait_for_run(&mut app);
+
+        assert!(app.plugin_target.is_none());
+        assert!(matches!(&app.claude_status, Some(ClaudeStatus::Failed(_))));
     }
 }

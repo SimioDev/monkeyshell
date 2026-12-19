@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 const MAX_ACTIONS: usize = 20;
 const MAX_ID_LEN: usize = 40;
 const MAX_LABEL_LEN: usize = 60;
+pub const DEFAULT_TIMEOUT_SECS: u32 = 30;
+pub const MAX_TIMEOUT_SECS: u32 = 300;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -90,6 +92,14 @@ pub struct Action {
     pub output: Output,
     #[serde(default)]
     pub shortcut: Option<String>,
+    #[serde(default)]
+    pub timeout_secs: Option<u32>,
+}
+
+impl Action {
+    pub fn timeout_secs_or_default(&self) -> u32 {
+        self.timeout_secs.unwrap_or(DEFAULT_TIMEOUT_SECS).clamp(1, MAX_TIMEOUT_SECS)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
@@ -118,6 +128,7 @@ pub enum ManifestError {
     DuplicateAction(String),
     EmptyCommand(String),
     UnsafeCommand(String),
+    InvalidTimeout(String),
     MissingPermission { action: String, permission: Permission },
 }
 
@@ -137,6 +148,9 @@ impl fmt::Display for ManifestError {
             ManifestError::EmptyCommand(id) => write!(f, "action `{id}` has an empty command"),
             ManifestError::UnsafeCommand(id) => {
                 write!(f, "action `{id}` points its command outside the plugin folder")
+            }
+            ManifestError::InvalidTimeout(id) => {
+                write!(f, "action `{id}` has a timeout_secs outside 1 to {MAX_TIMEOUT_SECS}")
             }
             ManifestError::MissingPermission { action, permission } => write!(
                 f,
@@ -207,6 +221,9 @@ fn validate(manifest: &Manifest) -> Result<(), ManifestError> {
         };
         if !command_stays_inside_plugin(program) {
             return Err(ManifestError::UnsafeCommand(action.id.clone()));
+        }
+        if action.timeout_secs.is_some_and(|secs| !(1..=MAX_TIMEOUT_SECS).contains(&secs)) {
+            return Err(ManifestError::InvalidTimeout(action.id.clone()));
         }
         for needed in [action.input.required_permission(), action.output.required_permission()]
             .into_iter()
@@ -334,5 +351,20 @@ shortcut = "ctrl+shift+e"
                 permission: Permission::PasteToPane
             })
         );
+    }
+
+    #[test]
+    fn the_timeout_defaults_to_thirty_seconds_and_is_bounded() {
+        let manifest = parse_manifest(VALID).unwrap();
+        assert_eq!(manifest.actions[0].timeout_secs, None);
+        assert_eq!(manifest.actions[0].timeout_secs_or_default(), 30);
+        let custom = VALID.replace("shortcut = ", "timeout_secs = 120\nshortcut = ");
+        assert_eq!(parse_manifest(&custom).unwrap().actions[0].timeout_secs_or_default(), 120);
+        for bad in ["0", "301", "99999"] {
+            let text = VALID.replace("shortcut = ", &format!("timeout_secs = {bad}\nshortcut = "));
+            assert_eq!(parse_manifest(&text), Err(ManifestError::InvalidTimeout("explain".into())), "{bad}");
+        }
+        let negative = VALID.replace("shortcut = ", "timeout_secs = -5\nshortcut = ");
+        assert!(matches!(parse_manifest(&negative), Err(ManifestError::Parse(_))));
     }
 }

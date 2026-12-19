@@ -2,7 +2,8 @@ use std::io::{self, Read, Write};
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
@@ -257,6 +258,25 @@ pub struct CommandSpec {
     pub stdin: Option<String>,
     pub cwd: Option<PathBuf>,
     pub env: Vec<(String, String)>,
+    pub clean_env: bool,
+    pub timeout: Option<std::time::Duration>,
+    pub max_output: Option<usize>,
+}
+
+pub const STDERR_CAP: u64 = 64 * 1024;
+
+pub fn is_allowed_env_name(name: &str) -> bool {
+    matches!(
+        name,
+        "PATH" | "HOME" | "LANG" | "TERM" | "USER" | "XDG_CONFIG_HOME" | "XDG_DATA_HOME" | "XDG_CACHE_HOME" | "XDG_STATE_HOME"
+    ) || name.starts_with("LC_")
+}
+
+pub fn filtered_env<I>(vars: I) -> Vec<(std::ffi::OsString, std::ffi::OsString)>
+where
+    I: IntoIterator<Item = (std::ffi::OsString, std::ffi::OsString)>,
+{
+    vars.into_iter().filter(|(name, _)| name.to_str().is_some_and(is_allowed_env_name)).collect()
 }
 
 pub fn sanitize_reply_language(raw: &str) -> Option<String> {
@@ -383,6 +403,10 @@ fn spawn_with_retry(spec: &CommandSpec) -> io::Result<Child> {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .process_group(0);
+        if spec.clean_env {
+            command.env_clear();
+            command.envs(filtered_env(std::env::vars_os()));
+        }
         if let Some(cwd) = &spec.cwd {
             command.current_dir(cwd);
         }
@@ -434,23 +458,42 @@ impl ClaudeRun {
         }
         let stdout = child.stdout.take();
         let stderr = child.stderr.take();
+        let group = child.id() as libc::pid_t;
         if let Ok(mut slot) = child_slot.lock() {
             *slot = Some(child);
         }
+        let timed_out = Arc::new(AtomicBool::new(false));
+        let (done_tx, done_rx) = channel::<()>();
+        if let Some(limit) = spec.timeout {
+            let flag = Arc::clone(&timed_out);
+            thread::spawn(move || {
+                if let Err(RecvTimeoutError::Timeout) = done_rx.recv_timeout(limit) {
+                    flag.store(true, Ordering::SeqCst);
+                    unsafe {
+                        libc::killpg(group, libc::SIGKILL);
+                    }
+                }
+            });
+        }
+        let max_output = spec.max_output;
+        let timeout = spec.timeout;
 
         let waiter_slot = Arc::clone(&child_slot);
         thread::spawn(move || {
             let stderr_handle = stderr.map(|mut pipe| {
                 thread::spawn(move || {
-                    let mut text = String::new();
-                    let _ = pipe.read_to_string(&mut text);
-                    text
+                    let mut bytes = Vec::new();
+                    let _ = (&mut pipe).take(STDERR_CAP).read_to_end(&mut bytes);
+                    let _ = io::copy(&mut pipe, &mut io::sink());
+                    String::from_utf8_lossy(&bytes).into_owned()
                 })
             });
+            let mut truncated = false;
             if let Some(mut pipe) = stdout {
                 let mut buf = [0u8; 4096];
                 let mut pending: Vec<u8> = Vec::new();
                 let mut parser = StreamParser::new();
+                let mut total: usize = 0;
                 loop {
                     match pipe.read(&mut buf) {
                         Ok(0) | Err(_) => break,
@@ -460,8 +503,17 @@ impl ClaudeRun {
                             }
                         }
                         Ok(n) => {
-                            pending.extend_from_slice(&buf[..n]);
+                            let allowed = max_output.map_or(n, |cap| cap.saturating_sub(total).min(n));
+                            total += allowed;
+                            pending.extend_from_slice(&buf[..allowed]);
                             push_valid_utf8(&mut pending, &tx);
+                            if allowed < n {
+                                truncated = true;
+                                unsafe {
+                                    libc::killpg(group, libc::SIGKILL);
+                                }
+                                break;
+                            }
                         }
                     }
                 }
@@ -474,9 +526,16 @@ impl ClaudeRun {
                 }
             }
             let status = waiter_slot.lock().ok().and_then(|mut slot| slot.take()).and_then(|mut c| c.wait().ok());
+            let _ = done_tx.send(());
             let stderr_text = stderr_handle.and_then(|h| h.join().ok()).unwrap_or_default();
             let success = status.is_some_and(|s| s.success());
-            if !success && !stderr_text.trim().is_empty() {
+            if timed_out.load(Ordering::SeqCst) {
+                let seconds = timeout.map_or(0, |limit| limit.as_secs());
+                let _ = tx.send(ClaudeEvent::Failed(format!("stopped: it ran longer than {seconds} s")));
+            } else if truncated {
+                let cap = max_output.unwrap_or(0);
+                let _ = tx.send(ClaudeEvent::Failed(format!("stopped: the output went over {cap} bytes")));
+            } else if !success && !stderr_text.trim().is_empty() {
                 let _ = tx.send(ClaudeEvent::Failed(stderr_text.trim().to_string()));
             } else {
                 let _ = tx.send(ClaudeEvent::Finished { success });
@@ -988,5 +1047,126 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         assert_eq!(usage.context_percent(), Some(25.0));
         let zero = ClaudeUsage { input_tokens: Some(5), context_window: Some(0), ..ClaudeUsage::default() };
         assert_eq!(zero.context_percent(), None);
+    }
+
+    fn sh(script: &str) -> CommandSpec {
+        CommandSpec { program: "/bin/sh".to_string(), args: vec!["-c".to_string(), script.to_string()], ..CommandSpec::default() }
+    }
+
+    fn process_alive(pid: i32) -> bool {
+        match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
+            Ok(stat) => stat.rsplit(')').next().and_then(|rest| rest.trim().chars().next()).is_some_and(|state| state != 'Z'),
+            Err(_) => false,
+        }
+    }
+
+    #[test]
+    fn the_env_filter_keeps_only_the_minimal_whitelist() {
+        let vars = [
+            "PATH",
+            "HOME",
+            "LANG",
+            "LC_ALL",
+            "LC_TIME",
+            "TERM",
+            "USER",
+            "XDG_CONFIG_HOME",
+            "XDG_RUNTIME_DIR",
+            "SSH_AUTH_SOCK",
+            "GITHUB_TOKEN",
+            "ANTHROPIC_API_KEY",
+            "MONKEYSHELL_UI_CONTROL",
+            "WAYLAND_DISPLAY",
+        ]
+        .map(|name| (std::ffi::OsString::from(name), std::ffi::OsString::from("v")));
+        let kept: Vec<String> = filtered_env(vars).into_iter().map(|(name, _)| name.to_string_lossy().into_owned()).collect();
+        assert_eq!(kept, ["PATH", "HOME", "LANG", "LC_ALL", "LC_TIME", "TERM", "USER", "XDG_CONFIG_HOME"]);
+    }
+
+    #[test]
+    fn a_clean_env_run_does_not_inherit_secrets_or_the_runtime_dir_but_keeps_the_contract() {
+        unsafe {
+            std::env::set_var("MS_PANEL_TEST_SECRET_TOKEN", "hunter2");
+            std::env::set_var("XDG_RUNTIME_DIR", "/run/user/test-secret");
+        }
+        let mut spec = sh("echo \"secret=[$MS_PANEL_TEST_SECRET_TOKEN] rt=[$XDG_RUNTIME_DIR] kind=[$MC_KIND] path=[${PATH:+set}]\"");
+        spec.clean_env = true;
+        spec.env = vec![("MC_KIND".to_string(), "selection".to_string())];
+        let text = joined_text(&collect_until_done(&ClaudeRun::start_command(spec)));
+        assert!(text.contains("secret=[]"), "{text}");
+        assert!(text.contains("rt=[]"), "{text}");
+        assert!(text.contains("kind=[selection]"), "{text}");
+        assert!(text.contains("path=[set]"), "{text}");
+
+        let leaky = joined_text(&collect_until_done(&ClaudeRun::start_command(sh("echo \"secret=[$MS_PANEL_TEST_SECRET_TOKEN]\""))));
+        assert!(leaky.contains("secret=[hunter2]"), "{leaky}");
+    }
+
+    #[test]
+    fn a_timeout_kills_the_whole_process_tree() {
+        let dir = std::env::temp_dir().join(format!("monkeyshell_panel timeout {}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let pidfile = dir.join("child pid");
+        let mut spec = sh(&format!("sleep 300 & echo $! > '{}'; wait", pidfile.display()));
+        spec.timeout = Some(Duration::from_millis(600));
+        let started = Instant::now();
+        let events = collect_until_done(&ClaudeRun::start_command(spec));
+        assert!(started.elapsed() < Duration::from_secs(20));
+        assert!(matches!(events.last(), Some(ClaudeEvent::Failed(message)) if message.contains("longer than")), "{events:?}");
+        let pid: i32 = std::fs::read_to_string(&pidfile).unwrap().trim().parse().unwrap();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while process_alive(pid) && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(20));
+        }
+        assert!(!process_alive(pid), "the grandchild survived the timeout");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_run_that_finishes_before_its_timeout_is_not_failed() {
+        let mut spec = sh("echo quick");
+        spec.timeout = Some(Duration::from_secs(30));
+        let events = collect_until_done(&ClaudeRun::start_command(spec));
+        assert_eq!(joined_text(&events), "quick\n");
+        assert!(matches!(events.last(), Some(ClaudeEvent::Finished { success: true })), "{events:?}");
+    }
+
+    #[test]
+    fn output_over_the_cap_is_cut_and_the_run_is_stopped() {
+        let mut spec = sh("yes");
+        spec.max_output = Some(1000);
+        spec.timeout = Some(Duration::from_secs(30));
+        let events = collect_until_done(&ClaudeRun::start_command(spec));
+        assert_eq!(joined_text(&events).len(), 1000);
+        assert!(matches!(events.last(), Some(ClaudeEvent::Failed(message)) if message.contains("went over 1000")), "{events:?}");
+    }
+
+    #[test]
+    fn output_exactly_at_the_cap_is_not_truncated() {
+        let mut spec = sh("printf aaaaaaaaaa");
+        spec.max_output = Some(10);
+        let events = collect_until_done(&ClaudeRun::start_command(spec));
+        assert_eq!(joined_text(&events), "aaaaaaaaaa");
+        assert!(matches!(events.last(), Some(ClaudeEvent::Finished { success: true })), "{events:?}");
+    }
+
+    #[test]
+    fn a_plugin_folder_and_arguments_with_spaces_work() {
+        let dir = std::env::temp_dir().join(format!("monkeyshell panel spaces {}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let script = dir.join("my run.sh");
+        std::fs::write(&script, "#!/bin/sh\nprintf '%s|%s' \"$1\" \"$(pwd)\"\n").unwrap();
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let mut spec = CommandSpec {
+            program: "./my run.sh".to_string(),
+            args: vec!["two words".to_string()],
+            cwd: Some(dir.clone()),
+            clean_env: true,
+            ..CommandSpec::default()
+        };
+        spec.timeout = Some(Duration::from_secs(30));
+        let text = joined_text(&collect_until_done(&ClaudeRun::start_command(spec)));
+        assert_eq!(text, format!("two words|{}", dir.display()));
+        std::fs::remove_dir_all(&dir).ok();
     }
 }
