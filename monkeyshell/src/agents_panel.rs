@@ -4,7 +4,7 @@ use monkeyshell_ui::icons::Icon;
 use monkeyshell_ui::modal::{self, KeyCap};
 use monkeyshell_ui::overlay::ModalKind;
 use monkeyshell_ui::since::format_since;
-use monkeyshell_ui::widgets::{self, ButtonKind, ChipKind};
+use monkeyshell_ui::widgets::{self, ButtonKind, ChipKind, WidgetState};
 use monkeyshell_ui::{fonts, metrics, tr, tr_plural};
 use monkeyshell_vt::AgentStatus;
 
@@ -12,6 +12,7 @@ use crate::agents::{
     AgentGroup, AgentRow, PaneSnapshot, build_agent_rows, count_by_status, group_of, has_activity, refresh_due,
     selected_index, status_label_for, step_selection,
 };
+use crate::agent_attention::{PendingSend, SendKind, kind_label};
 use crate::app::App;
 use crate::layout::PaneId;
 
@@ -103,12 +104,54 @@ impl App {
         true
     }
 
+    fn agent_row_extras(&mut self, rows: &[AgentRow]) -> Vec<RowExtras> {
+        if let Some(pending) = self.agent_send_pending
+            && self.agent_key_offer(pending.pane, pending.kind).is_none()
+        {
+            self.agent_send_pending = None;
+        }
+        rows.iter()
+            .map(|row| {
+                let confirm = self
+                    .agent_send_pending
+                    .filter(|pending| pending.pane == row.pane)
+                    .and_then(|pending| self.agent_confirm_text(pending.pane, pending.kind));
+                RowExtras {
+                    approve: self.agent_key_offer(row.pane, SendKind::Approve).is_some(),
+                    deny: self.agent_key_offer(row.pane, SendKind::Deny).is_some(),
+                    confirm,
+                }
+            })
+            .collect()
+    }
+
+    fn apply_row_action(&mut self, pane: PaneId, action: RowAction) {
+        match action {
+            RowAction::Approve => {
+                self.request_agent_send(pane, SendKind::Approve, true);
+            }
+            RowAction::Deny => {
+                self.request_agent_send(pane, SendKind::Deny, true);
+            }
+            RowAction::Send | RowAction::SendAlways => {
+                if let Some(PendingSend { pane: pending, kind }) = self.agent_send_pending
+                    && pending == pane
+                {
+                    self.resolve_agent_send(pane, kind, action == RowAction::SendAlways);
+                }
+            }
+            RowAction::Cancel => self.cancel_agent_send(),
+        }
+    }
+
     pub(crate) fn update_agents_panel(&mut self) -> Option<egui::FullOutput> {
         if !self.agents_open {
             return None;
         }
         let window = self.window?;
         let rows = self.agent_rows();
+        let extras = self.agent_row_extras(&rows);
+        let pending_pane = self.agent_send_pending.map(|pending| pending.pane);
         let raw_input = self.renderer.as_mut()?.egui_take_input(window);
         let renderer = self.renderer.as_mut()?;
         let ctx = renderer.egui_context();
@@ -119,12 +162,27 @@ impl App {
         let mut close = false;
         let mut new_worktree = false;
         let mut jump: Option<PaneId> = None;
+        let mut row_action: Option<(PaneId, RowAction)> = None;
+        let any_approve = extras.iter().any(|extra| extra.approve);
+        let any_deny = extras.iter().any(|extra| extra.deny);
 
         let full_output = ctx.run_pass(raw_input, |ctx| {
             let mut step: isize = 0;
             let mut enter = false;
             let mut key_new = false;
+            let mut key_approve = false;
+            let mut key_deny = false;
+            let mut key_confirm = false;
+            let mut key_cancel = false;
             ctx.input_mut(|input| {
+                if pending_pane.is_some() {
+                    if input.consume_key(egui::Modifiers::NONE, egui::Key::Enter) {
+                        key_confirm = true;
+                    }
+                    if input.consume_key(egui::Modifiers::NONE, egui::Key::Escape) {
+                        key_cancel = true;
+                    }
+                }
                 if input.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown) {
                     step += 1;
                 }
@@ -137,13 +195,31 @@ impl App {
                 if input.consume_key(egui::Modifiers::NONE, egui::Key::N) {
                     key_new = true;
                 }
+                if input.consume_key(egui::Modifiers::NONE, egui::Key::A) {
+                    key_approve = true;
+                }
+                if input.consume_key(egui::Modifiers::NONE, egui::Key::D) {
+                    key_deny = true;
+                }
             });
             if step != 0 {
                 selected = step_selection(&rows, selected, step);
             }
             let current = selected_index(&rows, selected);
-            if enter && let Some(index) = current {
+            if let Some(pane) = pending_pane {
+                if key_confirm {
+                    row_action = Some((pane, RowAction::Send));
+                } else if key_cancel {
+                    row_action = Some((pane, RowAction::Cancel));
+                }
+            } else if enter && let Some(index) = current {
                 jump = Some(rows[index].pane);
+            } else if let Some(index) = current {
+                if key_approve && extras[index].approve {
+                    row_action = Some((rows[index].pane, RowAction::Approve));
+                } else if key_deny && extras[index].deny {
+                    row_action = Some((rows[index].pane, RowAction::Deny));
+                }
             }
             if key_new {
                 new_worktree = true;
@@ -201,11 +277,14 @@ impl App {
                                 group_label(ui, width, group, rows.iter().filter(|r| group_of(r.status) == group).count(), &tokens);
                             }
                             let is_selected = current == Some(index);
-                            let response = draw_row(ui, row, is_selected, width, status_width, &tokens);
+                            let drawn = draw_row(ui, row, &extras[index], is_selected, width, status_width, &tokens);
                             if is_selected && step != 0 {
-                                response.scroll_to_me(None);
+                                drawn.response.scroll_to_me(None);
                             }
-                            if response.clicked() {
+                            if let Some(action) = drawn.action {
+                                row_action = Some((row.pane, action));
+                                selected = Some(row.pane);
+                            } else if drawn.response.clicked() && pending_pane != Some(row.pane) {
                                 jump = Some(row.pane);
                             }
                         }
@@ -215,6 +294,12 @@ impl App {
                     modal::key_hint(ui, &[KeyCap::Icon(Icon::ArrowUp), KeyCap::Icon(Icon::ArrowDown)], tr("agents.hint_select"));
                     modal::key_hint(ui, &[KeyCap::Icon(Icon::Return)], tr("agents.hint_jump"));
                     modal::key_hint(ui, &[KeyCap::Text("N")], tr("agents.hint_new"));
+                    if any_approve {
+                        modal::key_hint(ui, &[KeyCap::Text("A")], tr("agents.hint_approve"));
+                    }
+                    if any_deny {
+                        modal::key_hint(ui, &[KeyCap::Text("D")], tr("agents.hint_deny"));
+                    }
                     modal::key_hint(ui, &[KeyCap::Text("Esc")], tr("hint.close"));
                 });
             });
@@ -225,6 +310,9 @@ impl App {
 
         renderer.egui_handle_platform_output(window, full_output.platform_output.clone());
         self.agents_selected = selected;
+        if let Some((pane, action)) = row_action {
+            self.apply_row_action(pane, action);
+        }
         if new_worktree {
             self.close_agents();
             self.open_agent_worktrees();
@@ -347,14 +435,76 @@ fn empty_state(ui: &mut egui::Ui, width: f32, tokens: &monkeyshell_ui::UiTokens)
     );
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct RowExtras {
+    approve: bool,
+    deny: bool,
+    confirm: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RowAction {
+    Approve,
+    Deny,
+    Send,
+    SendAlways,
+    Cancel,
+}
+
+struct DrawnRow {
+    response: egui::Response,
+    action: Option<RowAction>,
+}
+
+const BUTTON_HEIGHT: f32 = 24.0;
+const BUTTON_GAP: f32 = 6.0;
+
+fn row_button(
+    ui: &mut egui::Ui,
+    right: &mut f32,
+    center_y: f32,
+    id: egui::Id,
+    label: &str,
+    kind: ButtonKind,
+    tokens: &monkeyshell_ui::UiTokens,
+) -> bool {
+    let font = fonts::medium(11.5);
+    let width = text_width(ui.ctx(), label, font.clone()) + 20.0;
+    let rect = egui::Rect::from_min_size(egui::pos2(*right - width, center_y - BUTTON_HEIGHT / 2.0), egui::vec2(width, BUTTON_HEIGHT));
+    *right -= width + BUTTON_GAP;
+    let response = ui.interact(rect, id, egui::Sense::click());
+    let state = if response.is_pointer_button_down_on() {
+        WidgetState::Active
+    } else if response.hovered() {
+        WidgetState::Hover
+    } else {
+        WidgetState::Rest
+    };
+    let colors = widgets::button_colors(kind, state, tokens);
+    let radius = egui::CornerRadius::same(metrics::RADIUS_CONTROL);
+    if let Some(fill) = colors.fill {
+        ui.painter().rect_filled(rect, radius, monkeyshell_ui::theme::color(fill));
+    }
+    if let Some(stroke) = colors.stroke {
+        ui.painter().rect_stroke(rect, radius, egui::Stroke::new(1.0, monkeyshell_ui::theme::color(stroke)), egui::StrokeKind::Inside);
+    }
+    ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, label, font, monkeyshell_ui::theme::color(colors.text));
+    if response.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    response.clicked()
+}
+
 fn draw_row(
     ui: &mut egui::Ui,
     row: &AgentRow,
+    extras: &RowExtras,
     selected: bool,
     width: f32,
     status_width: f32,
     tokens: &monkeyshell_ui::UiTokens,
-) -> egui::Response {
+) -> DrawnRow {
+    let mut action: Option<RowAction> = None;
     let (outer, response) = ui.allocate_exact_size(egui::vec2(width, ROW_HEIGHT), egui::Sense::click());
     let rect = outer.shrink2(egui::vec2(8.0, 2.0));
     let color = monkeyshell_ui::theme::color;
@@ -401,6 +551,29 @@ fn draw_row(
     );
     paint_chip(ui, status_rect, status_chip_kind(row.status), status_label_for(row.status, row.status_heuristic), tokens);
     right -= status_width + 8.0;
+
+    let row_id = egui::Id::NULL.with(("ms-agent-row", row.pane.raw()));
+    if extras.confirm.is_some() {
+        if row_button(ui, &mut right, center_y, row_id.with("cancel"), tr("agents.action.cancel"), ButtonKind::Ghost, tokens) {
+            action = Some(RowAction::Cancel);
+        }
+        if row_button(ui, &mut right, center_y, row_id.with("always"), tr("agents.action.send_always"), ButtonKind::Secondary, tokens) {
+            action = Some(RowAction::SendAlways);
+        }
+        if row_button(ui, &mut right, center_y, row_id.with("send"), tr("agents.action.send"), ButtonKind::Primary, tokens) {
+            action = Some(RowAction::Send);
+        }
+    } else {
+        if extras.deny && row_button(ui, &mut right, center_y, row_id.with("deny"), tr("agents.action.deny"), ButtonKind::Secondary, tokens) {
+            action = Some(RowAction::Deny);
+        }
+        if extras.approve
+            && row_button(ui, &mut right, center_y, row_id.with("approve"), tr("agents.action.approve"), ButtonKind::Primary, tokens)
+        {
+            action = Some(RowAction::Approve);
+        }
+    }
+    right -= 2.0;
 
     let left = rect.left() + 38.0;
     let avail_all = (right - left - 8.0).max(60.0);
@@ -455,22 +628,35 @@ fn draw_row(
             color(tint),
         );
     }
-    let mut detail = row.folder.clone().unwrap_or_default();
+    let mut detail = String::new();
+    if let Some(kind) = row.kind {
+        detail.push_str(kind_label(kind));
+    }
+    if let Some(folder) = &row.folder {
+        if !detail.is_empty() {
+            detail.push_str("  \u{b7}  ");
+        }
+        detail.push_str(folder);
+    }
     if !row.tab_name.is_empty() && row.tab_name != row.title {
         if !detail.is_empty() {
             detail.push_str("  \u{b7}  ");
         }
         detail.push_str(&row.tab_name);
     }
-    let detail = modal::truncate_to_width(ui, &detail, egui::FontId::monospace(12.0), avail);
+    let (detail, detail_color, detail_font) = match &extras.confirm {
+        Some(question) => (question.clone(), tokens.warning, fonts::body_sized(metrics::TEXT_SMALL)),
+        None => (detail, tokens.text3, egui::FontId::monospace(12.0)),
+    };
+    let detail = modal::truncate_to_width(ui, &detail, detail_font.clone(), avail);
     ui.painter().text(
         egui::pos2(left, rect.top() + 34.0),
         egui::Align2::LEFT_CENTER,
         detail,
-        egui::FontId::monospace(12.0),
-        color(tokens.text3),
+        detail_font,
+        color(detail_color),
     );
-    response
+    DrawnRow { response, action }
 }
 
 #[cfg(test)]
@@ -559,6 +745,62 @@ mod tests {
         let rows = app.agent_rows();
         assert_eq!(rows[0].pane, blocked);
         assert_eq!(rows[0].status, AgentStatus::Blocked);
+    }
+
+    fn blocked_with(app: &mut crate::test_support::TestApp, pane: PaneId, app_id: &str) {
+        let report = format!("\x1b]7501;state=blocked:kind=permission:app={app_id}\x07");
+        app.panes.get_mut(&pane).unwrap().vt.feed(report.as_bytes());
+    }
+
+    #[test]
+    fn rows_show_no_buttons_for_a_profile_without_keys() {
+        let mut app = app("extras-none");
+        app.split_focused(Orientation::Vertical);
+        let panes = app.tabs[0].panes.clone();
+        blocked_with(&mut app, panes[0], "claude");
+        let rows = app.agent_rows();
+        let extras = app.agent_row_extras(&rows);
+        assert!(extras.iter().all(|extra| !extra.approve && !extra.deny && extra.confirm.is_none()));
+    }
+
+    #[test]
+    fn rows_show_only_the_buttons_whose_keys_exist_and_only_while_blocked() {
+        let mut app = app("extras-some");
+        app.split_focused(Orientation::Vertical);
+        let panes = app.tabs[0].panes.clone();
+        app.config.agents.known[0].approve_keys = "y".to_string();
+        blocked_with(&mut app, panes[0], "claude");
+        app.panes.get_mut(&panes[1]).unwrap().vt.feed(b"\x1b]7501;state=working:app=claude\x07");
+        let rows = app.agent_rows();
+        let extras = app.agent_row_extras(&rows);
+        for (row, extra) in rows.iter().zip(&extras) {
+            let expect = row.pane == panes[0];
+            assert_eq!((extra.approve, extra.deny), (expect, false), "{:?}", row.pane);
+        }
+    }
+
+    #[test]
+    fn a_pending_confirmation_shows_the_question_on_that_row_only_and_vanishes_when_the_pane_unblocks() {
+        let mut app = app("extras-confirm");
+        app.split_focused(Orientation::Vertical);
+        let panes = app.tabs[0].panes.clone();
+        app.config.agents.known[0].approve_keys = "y".to_string();
+        for pane in &panes {
+            blocked_with(&mut app, *pane, "claude");
+        }
+        app.request_agent_send(panes[1], SendKind::Approve, true);
+        let rows = app.agent_rows();
+        let extras = app.agent_row_extras(&rows);
+        for (row, extra) in rows.iter().zip(&extras) {
+            assert_eq!(extra.confirm.is_some(), row.pane == panes[1]);
+        }
+        let question = extras.iter().find_map(|extra| extra.confirm.clone()).unwrap();
+        assert!(question.starts_with("Send 'y' to Claude Code in "), "{question}");
+        app.panes.get_mut(&panes[1]).unwrap().vt.feed(b"\x1b]7501;state=done:app=claude\x07");
+        let rows = app.agent_rows();
+        let extras = app.agent_row_extras(&rows);
+        assert!(extras.iter().all(|extra| extra.confirm.is_none()));
+        assert_eq!(app.agent_send_pending, None);
     }
 
     #[test]
