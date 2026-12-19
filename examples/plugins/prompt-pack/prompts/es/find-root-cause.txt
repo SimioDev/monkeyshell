@@ -1,0 +1,1 @@
+Encuentra la causa raíz del problema que estoy viendo. No parchees el síntoma. Enumera tus hipótesis, comprueba cada una leyendo código o ejecutando un comando inofensivo, y dime qué confirmaste y qué no pudiste confirmar.

@@ -1,0 +1,1 @@
+Explain what the current diff does and why, in plain language, file by file. Point out anything that looks unrelated to the main change.

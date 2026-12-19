@@ -1,0 +1,1 @@
+Find the root cause of the problem I am seeing. Do not patch the symptom. List your hypotheses, check each one by reading code or running a harmless command, and tell me what you confirmed and what you could not.

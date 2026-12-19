@@ -1,0 +1,15 @@
+id = "explain-error"
+name = "Explain error"
+version = "1.0.0"
+author = "MonkeyShell"
+description = "Sends the last finished command and its output to the agent CLI you have (claude, codex, llm or ollama) and shows the explanation in a panel. Nothing is sent if none is installed."
+permissions = ["read_last_block"]
+
+[[actions]]
+id = "explain"
+label = "Explain the last error"
+command = ["./run.py"]
+input = "last_block"
+output = "panel"
+shortcut = "ctrl+shift+e"
+timeout_secs = 120

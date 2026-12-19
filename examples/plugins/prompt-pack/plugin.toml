@@ -1,0 +1,54 @@
+id = "prompt-pack"
+name = "Prompt pack"
+version = "1.0.0"
+author = "MonkeyShell"
+description = "A gallery of ready prompts for coding agents. Each action types one into the focused pane without pressing Enter, so you can edit it first. Prompts follow your system language (English or Spanish)."
+permissions = ["paste_to_pane"]
+
+[[actions]]
+id = "review-changes"
+label = "Prompt: Review changes"
+command = ["./run.sh", "review-changes"]
+output = "paste"
+
+[[actions]]
+id = "write-tests"
+label = "Prompt: Write tests"
+command = ["./run.sh", "write-tests"]
+output = "paste"
+
+[[actions]]
+id = "find-root-cause"
+label = "Prompt: Find the root cause"
+command = ["./run.sh", "find-root-cause"]
+output = "paste"
+
+[[actions]]
+id = "explain-diff"
+label = "Prompt: Explain this diff"
+command = ["./run.sh", "explain-diff"]
+output = "paste"
+
+[[actions]]
+id = "security-review"
+label = "Prompt: Security review"
+command = ["./run.sh", "security-review"]
+output = "paste"
+
+[[actions]]
+id = "pr-description"
+label = "Prompt: Pull request description"
+command = ["./run.sh", "pr-description"]
+output = "paste"
+
+[[actions]]
+id = "refactor-plan"
+label = "Prompt: Refactor plan"
+command = ["./run.sh", "refactor-plan"]
+output = "paste"
+
+[[actions]]
+id = "commit-message"
+label = "Prompt: Commit message"
+command = ["./run.sh", "commit-message"]
+output = "paste"

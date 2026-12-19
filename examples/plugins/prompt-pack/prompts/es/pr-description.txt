@@ -1,0 +1,1 @@
+Escribe la descripción de una pull request para la rama actual: qué cambió y por qué, cómo se probó y qué debería mirar primero quien revise. Básate en git log y git diff contra la rama principal. Párrafos normales, sin relleno.

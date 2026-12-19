@@ -1,0 +1,1 @@
+Escribe un mensaje de commit para los cambios en el área de preparación. Ejecuta primero git diff --cached. Una línea de asunto corta en imperativo y un cuerpo que explique por qué, no qué. No hagas el commit.

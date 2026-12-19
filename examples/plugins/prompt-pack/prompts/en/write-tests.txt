@@ -1,0 +1,1 @@
+Write tests for the code I just changed. First find how this project tests things and follow that style. Cover the normal case, the edge cases and the error paths, run the tests and show me the result.

@@ -1,0 +1,1 @@
+Write a pull request description for the current branch: what changed and why, how it was tested, and anything a reviewer should look at first. Base it on git log and git diff against the main branch. Plain paragraphs, no filler.

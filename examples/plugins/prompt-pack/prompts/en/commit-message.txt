@@ -1,0 +1,1 @@
+Write a commit message for the staged changes. Run git diff --cached first. A short imperative subject line, then a body that explains why, not what. Do not commit.

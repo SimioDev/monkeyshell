@@ -1,0 +1,1 @@
+Explica qué hace el diff actual y por qué, en lenguaje llano, archivo por archivo. Señala todo lo que parezca no tener relación con el cambio principal.

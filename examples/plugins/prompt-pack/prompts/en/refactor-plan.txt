@@ -1,0 +1,1 @@
+Propose a step by step refactor plan for the code I am working on. Each step must leave the tests passing. Say what you would not touch and why. Do not make changes yet.

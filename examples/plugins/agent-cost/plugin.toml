@@ -1,0 +1,27 @@
+id = "agent-cost"
+name = "Agent cost"
+version = "1.0.0"
+author = "MonkeyShell"
+description = "Adds up the tokens (and the cost, if you give it your prices) from the local Claude Code logs in ~/.claude/projects and shows a report per model and per project. It reads those logs directly: the plugin contract has no file permission yet, so this is not limited by the permission list."
+permissions = []
+
+[[actions]]
+id = "today"
+label = "Agent cost: today"
+command = ["./run.py", "today"]
+output = "panel"
+timeout_secs = 60
+
+[[actions]]
+id = "week"
+label = "Agent cost: last 7 days"
+command = ["./run.py", "week"]
+output = "panel"
+timeout_secs = 60
+
+[[actions]]
+id = "month"
+label = "Agent cost: last 30 days"
+command = ["./run.py", "month"]
+output = "panel"
+timeout_secs = 60

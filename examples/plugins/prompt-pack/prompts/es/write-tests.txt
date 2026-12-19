@@ -1,0 +1,1 @@
+Escribe pruebas para el código que acabo de cambiar. Primero mira cómo se prueba este proyecto y sigue ese estilo. Cubre el caso normal, los casos límite y los caminos de error, ejecuta las pruebas y muéstrame el resultado.

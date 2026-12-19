@@ -1,0 +1,20 @@
+id = "redact-secrets"
+name = "Redact secrets"
+version = "1.0.0"
+author = "MonkeyShell"
+description = "Copies the selection or the last command output to the clipboard with secrets masked: cloud and git tokens, JWTs, private keys and passwords in URLs."
+permissions = ["read_selection", "read_last_block", "write_clipboard"]
+
+[[actions]]
+id = "selection"
+label = "Copy selection without secrets"
+command = ["./redact.py"]
+input = "selection"
+output = "clipboard"
+
+[[actions]]
+id = "last-block"
+label = "Copy last output without secrets"
+command = ["./redact.py"]
+input = "last_block"
+output = "clipboard"

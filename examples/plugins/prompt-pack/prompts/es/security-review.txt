@@ -1,0 +1,1 @@
+Haz una revisión de seguridad del código de este directorio. Busca inyección, deserialización insegura, secretos en el código, comprobaciones de autorización ausentes y manejo inseguro de archivos o red. Informa solo de lo que puedas señalar en el código, con archivo y línea.

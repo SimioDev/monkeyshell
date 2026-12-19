@@ -1,0 +1,1 @@
+Propón un plan de refactorización paso a paso para el código en el que trabajo. Cada paso debe dejar las pruebas en verde. Di qué no tocarías y por qué. No hagas cambios todavía.

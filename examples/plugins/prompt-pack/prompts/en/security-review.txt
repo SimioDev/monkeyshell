@@ -1,0 +1,1 @@
+Do a security review of the code in this directory. Look for injection, unsafe deserialization, secrets in code, missing authorization checks and unsafe file or network handling. Report only what you can point to in the code, with file and line.
