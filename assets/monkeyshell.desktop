@@ -1,9 +1,25 @@
 [Desktop Entry]
 Type=Application
 Name=MonkeyShell
+GenericName=Terminal
 Comment=GPU-accelerated terminal emulator
 Exec=monkeyshell
 Icon=monkeyshell
 Terminal=false
 Categories=System;TerminalEmulator;
+Keywords=shell;prompt;command;commandline;cmd;
+StartupNotify=true
 StartupWMClass=monkeyshell
+Actions=NewWindow;NewTab;
+X-ExecArg=-e
+X-TerminalArgExec=-e
+X-TerminalArgTitle=--title=
+X-TerminalArgDir=--working-directory=
+
+[Desktop Action NewWindow]
+Name=New Window
+Exec=monkeyshell --new-instance
+
+[Desktop Action NewTab]
+Name=New Tab
+Exec=monkeyshell --new-tab
