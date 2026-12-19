@@ -976,6 +976,14 @@
       "confirm_close_running": {
         "range": "true or false",
         "d": "Ask before closing a pane, tab or the window while a command is running. The confirmation dialog has a Don't ask again checkbox that sets this to false."
+      },
+      "focus": {
+        "range": "\"click\" or \"sloppy\"",
+        "d": "How a pane takes the focus. With \"sloppy\" the pane under the pointer is focused when the pointer moves over it, except while a mouse button is held, a menu or overlay is open or a pane is zoomed. Unknown values mean \"click\"."
+      },
+      "ime": {
+        "range": "true or false",
+        "d": "Use the system input method and dead keys through the compositor. The text being composed is shown underlined at the cursor and sent when it is committed. false uses only the text of the keyboard."
       }
     },
     "features": {
@@ -1103,6 +1111,7 @@
       "ask_claude": "Ask Claude about the last command",
       "show_changes": "Git changes",
       "show_agents": "Agents overview",
+      "toggle_fullscreen": "Toggle full screen",
       "prev_prompt": "Jump to previous prompt",
       "next_prompt": "Jump to next prompt",
       "copy_last_output": "Copy last command output",

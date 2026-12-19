@@ -62,6 +62,8 @@ export const CONFIG: CfgSection[] = [
       { k: 'disable_mouse_paste', type: 'bool', def: 'false' },
       { k: 'word_chars', type: 'string', def: '"-,./?%&#:_=+@~"' },
       { k: 'confirm_close_running', type: 'bool', def: 'true' },
+      { k: 'focus', type: 'string', def: '"click"' },
+      { k: 'ime', type: 'bool', def: 'true' },
     ],
   },
   {
@@ -134,6 +136,7 @@ export const BINDABLE: KeyRow[] = [
   { id: 'ask_claude', configKey: 'ask_claude', combos: [[C, S, 'Y']] },
   { id: 'show_changes', configKey: 'show_changes', combos: [[C, S, 'J']] },
   { id: 'show_agents', configKey: 'show_agents', combos: [[C, S, 'D']] },
+  { id: 'toggle_fullscreen', configKey: 'toggle_fullscreen', combos: [['F11']] },
   { id: 'prev_prompt', configKey: 'prev_prompt', combos: [[C, S, 'Z']] },
   { id: 'next_prompt', configKey: 'next_prompt', combos: [[C, S, 'N']] },
   { id: 'copy_last_output', configKey: 'copy_last_output', combos: [[C, S, 'L']] },
@@ -199,6 +202,8 @@ smart_copy = false
 disable_mouse_paste = false
 word_chars = "-,./?%&#:_=+@~"
 confirm_close_running = true
+focus = "click"
+ime = true
 
 [features]
 agent_status_indicator = true

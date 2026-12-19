@@ -77,6 +77,8 @@ cd monkeyshell
 
 `install.sh` installs the binary to `~/.local/bin`, the icons and a desktop entry. Inside a release it installs the bundled binary; in a clone it builds in release mode first (several minutes). Run it again to update.
 
+The desktop entry has the actions New Window (`--new-instance`) and New Tab (`--new-tab`) that GNOME shows in the dock menu, the category Terminal Emulator and the terminal arguments of `xdg-terminal-exec` (`-e`, `--title=`, `--working-directory=`). It has no `%U` on purpose: a terminal does not open files, and file arguments would be rejected by the parser.
+
 ## Command line and default terminal
 
 ```sh
@@ -96,16 +98,27 @@ monkeyshell [OPTIONS] -- COMMAND [ARGS...]
 | `--new-tab` | Open a tab in the running instance (the default). |
 | `--new-instance`, `--no-single-instance` | Start a separate process with its own window. |
 | `--list-profiles`, `--list-layouts` | Print the names, one per line, and exit. |
-| `-m`, `-f`, `-b`, `--geometry` | Accepted and sent with the request; they have no effect yet. |
+| `-m`, `--maximize` | Start maximized. |
+| `-f`, `--fullscreen` | Start in full screen. |
+| `-b`, `--borderless` | Start without window decorations. On GNOME/Wayland the window then has no border to drag or resize. |
+| `--geometry COLSxROWS[+X+Y]`, `--geometry WIDTHxHEIGHTpx` | Initial size in cells (2 to 1000 columns, 1 to 500 rows) or logical pixels. The `+X+Y` position is accepted and ignored with a warning because Wayland does not let a client place its window. `-m` and `-f` win over a size. |
 | `-V`, `--version`, `-h`, `--help` | Print and exit. These stay in English. |
 
 Exit codes: 0 success, 1 the window could not start, 2 usage error or unknown profile, 4 the request was rejected (unknown layout, command that cannot run).
+
+### Default terminal
+
+`./install.sh --set-default` runs `gsettings set org.gnome.desktop.default-applications.terminal exec <path>` and `exec-arg -e`, which is what `Ctrl+Alt+T` on Ubuntu and applications that read that key use. It needs no `sudo` and is never done unless you pass the option. `x-terminal-emulator` (Debian and Ubuntu alternatives) does need `sudo`, so the installer only prints the two `sudo update-alternatives` commands for you to run. Applications that use `xdg-terminal-exec` read `~/.config/xdg-terminals.list`, which the installer does not touch.
+
+### Dropping files on a pane
+
+Dropping files on a pane types their paths at the cursor of the pane under the pointer: each path in single quotes (an embedded `'` becomes `'\''`), separated by spaces, with no Enter, and inside bracketed paste when the program asked for it. A name with control characters (a newline, ESC) or bytes that are not UTF-8 is refused as a whole with a notice. With Preferences open a dropped file is imported as a plugin instead. Limit: the windowing library MonkeyShell uses (winit 0.30) does not implement drag and drop on Wayland, so on GNOME/Wayland the compositor never delivers the event and nothing happens; it works only when running under X11/XWayland.
 
 ### One window per user
 
 The first `monkeyshell` becomes the primary instance and listens on `$XDG_RUNTIME_DIR/monkeyshell/main.sock` (mode 0600, directory 0700, the peer must be the same user). Later launches send their request there, print any warning and exit, and the primary opens a new tab with the requested directory, command, layout and title and asks the compositor for attention. A launch with no arguments, or with only `--working-directory`, which is how `Ctrl+Alt+T` and "Open in Terminal" start a terminal, therefore opens a tab in the window you already have; with no instance running it just starts one. If the primary does not answer within 10 seconds the launch opens its own window instead of waiting. `main.lock` (an `flock`, released by the kernel when the process dies) decides who is primary, so a stale socket after a crash cleans itself up and two simultaneous launches give one window with two tabs.
 
-Limits worth knowing: the new tab runs with the environment of the primary instance, not of the command that launched it (`VIRTUAL_ENV` or a modified `PATH` do not travel); on GNOME/Wayland the existing window is marked as "wants attention" and shown in the notification, it is not raised, because winit 0.30 cannot hand over an activation token to a live window (real focus needs a D-Bus activation, planned for a later release); `--wait`, `--split` and the window options are not implemented yet.
+Limits worth knowing: the new tab runs with the environment of the primary instance, not of the command that launched it (`VIRTUAL_ENV` or a modified `PATH` do not travel); on GNOME/Wayland the existing window is marked as "wants attention" and shown in the notification, it is not raised, because winit 0.30 cannot hand over an activation token to a live window (real focus needs a D-Bus activation, planned for a later release); `--wait` and `--split` are not implemented yet. The window options (`-m`, `-f`, `-b`, `--geometry`) apply only to the window of a new instance, not to the tab a later launch adds to a running one. There is no `--always-on-top` and no way to move the window: GNOME offers neither to Wayland clients. `-T` also names the window while its tab is the active one and the shell has not set a title of its own.
 
 ## Configuration
 
@@ -127,7 +140,11 @@ smart_copy = false          # Ctrl+C copies the selection when there is one
 disable_mouse_paste = false # middle-click does not paste
 word_chars = "-,./?%&#:_=+@~"  # kept inside a word on double-click
 confirm_close_running = true # ask before closing a pane or tab with a running command
+focus = "click"             # click | sloppy: with sloppy, the pane under the pointer takes the focus when the pointer moves over it
+ime = true                  # input methods and dead keys through the compositor; false uses only the keyboard text
 ```
+
+`focus = "sloppy"` never changes the focus while a mouse button is held (selecting, dragging a divider or a title), while a menu, dialog or overlay is open or while a pane is zoomed. With `ime = true` the text of an input method is typed when it is committed, the text being composed is shown underlined at the cursor (it reaches the program only when committed) and the candidate window is placed at the cursor. Accents and `ñ` from a Spanish keyboard behave the same with the setting on or off; if an input method ever types a character twice, set `ime = false`.
 
 The look of MonkeyShell's own menus and dialogs follows your terminal theme (surfaces, three text levels and an accent derived with WCAG contrast checks) and uses the embedded Ubuntu Sans font. The optional `[ui]` table fine-tunes it; nothing is written until you change it:
 
@@ -184,6 +201,7 @@ Coding agents (Claude Code, Codex, Gemini CLI, Antigravity, OpenCode, Aider and 
 | Resize pane | `Ctrl+Shift+Arrows`, or drag a divider |
 | Swap pane with neighbour | `Alt+Shift+Arrows`, or drag a pane title onto another pane |
 | Zoom pane (maximize) | `Ctrl+Shift+X` |
+| Toggle full screen | `F11` (`toggle_fullscreen`; the program gets F11 only if you rebind it) |
 | Font zoom in / out / reset | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` |
 | New tab | `Ctrl+Shift+T` |
 | Next / previous tab | `Ctrl+PageDown` / `Ctrl+PageUp` |

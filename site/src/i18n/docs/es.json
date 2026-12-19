@@ -976,6 +976,14 @@
       "confirm_close_running": {
         "range": "true o false",
         "d": "Pregunta antes de cerrar un panel, una pestaña o la ventana mientras hay un comando en ejecución. El diálogo de confirmación tiene una casilla No volver a preguntar que pone esto en false."
+      },
+      "focus": {
+        "range": "\"click\" o \"sloppy\"",
+        "d": "Cómo toma el foco un panel. Con \"sloppy\" el panel bajo el puntero toma el foco al mover el puntero sobre él, salvo mientras hay un botón del ratón pulsado, un menú o una superposición abierta o un panel ampliado. Un valor desconocido equivale a \"click\"."
+      },
+      "ime": {
+        "range": "true o false",
+        "d": "Usa el método de entrada del sistema y las teclas muertas a través del compositor. El texto en composición se muestra subrayado en el cursor y se envía al confirmarlo. false usa solo el texto del teclado."
       }
     },
     "features": {
@@ -1103,6 +1111,7 @@
       "ask_claude": "Preguntar a Claude por el último comando",
       "show_changes": "Cambios de git",
       "show_agents": "Resumen de agentes",
+      "toggle_fullscreen": "Alternar pantalla completa",
       "prev_prompt": "Saltar al prompt anterior",
       "next_prompt": "Saltar al prompt siguiente",
       "copy_last_output": "Copiar la salida del último comando",
