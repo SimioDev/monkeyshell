@@ -13,6 +13,9 @@ use nix::pty::{ForkptyResult, Winsize, forkpty};
 use nix::sys::signal::{SigHandler, Signal, kill, signal};
 use nix::unistd::{Pid, chdir, execvpe, pipe2, tcgetpgrp};
 
+mod watch;
+pub use watch::PtyWatch;
+
 pub struct Pty {
     master: File,
     child_pid: Pid,
@@ -192,6 +195,10 @@ impl Pty {
                 })
             }
         }
+    }
+
+    pub fn raw_fd(&self) -> std::os::fd::RawFd {
+        self.master.as_raw_fd()
     }
 
     pub fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
