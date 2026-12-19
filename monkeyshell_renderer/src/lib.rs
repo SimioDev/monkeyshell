@@ -4,6 +4,7 @@ use std::fmt;
 mod capture;
 mod chrome;
 mod glyph_cache;
+mod ligatures;
 mod draw_context_menu;
 mod draw_pane_titles;
 mod draw_panels;
@@ -81,6 +82,7 @@ pub struct PanelView<'a> {
     pub font_size: f32,
     pub cursor_color: Option<monkeyshell_vt::Rgb>,
     pub dim: f32,
+    pub ligatures: bool,
 }
 
 pub use draw_panels::{RowStyle, cursor_text_color, dim_toward};
@@ -4268,6 +4270,7 @@ mod tests {
             font_size: 16.0,
             cursor_color: None,
             dim: 0.0,
+            ligatures: false,
         };
         Renderer::render_panel_into_cache(
             &panel_a,
@@ -4358,6 +4361,7 @@ mod tests {
             font_size: 16.0,
             cursor_color: None,
             dim: 0.0,
+            ligatures: false,
         };
         Renderer::render_panel_into_cache(
             &panel,

@@ -2801,6 +2801,7 @@ close_dont_ask_again: false,
         }
 
         self.preedit_drawn = preedit_now;
+        let ligatures = self.config.font.ligatures;
         let panels: Vec<PanelView<'_>> = panel_cells
             .iter()
             .map(
@@ -2837,6 +2838,7 @@ close_dont_ask_again: false,
                         agent_status: *agent_status,
                         cursor_color,
                         dim: *dim,
+                        ligatures,
                     }
                 },
             )

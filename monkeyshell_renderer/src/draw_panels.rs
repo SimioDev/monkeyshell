@@ -4,6 +4,7 @@ use super::*;
 pub struct RowStyle {
     pub cursor_color: Option<monkeyshell_vt::Rgb>,
     pub dim: f32,
+    pub ligatures: bool,
 }
 
 pub fn dim_toward(color: monkeyshell_vt::Rgb, background: monkeyshell_vt::Rgb, amount: f32) -> monkeyshell_vt::Rgb {
@@ -261,7 +262,7 @@ impl<'window> Renderer<'window> {
         }
         glyph_cache.tick += 1;
         let tick = glyph_cache.tick;
-        let key: GlyphCacheKey = (c, attrs.weight, attrs.style, metrics.font_size.to_bits());
+        let key: GlyphCacheKey = (c, attrs.weight, attrs.style, metrics.font_size.to_bits(), 0);
 
         if let Some(&id) = glyph_cache.by_char.get(&key) {
             glyph_cache.last_used[id as usize] = tick;
@@ -301,6 +302,15 @@ impl<'window> Renderer<'window> {
             }
         }
 
+        Self::insert_glyph(glyph_cache, key, rasterized)
+    }
+
+    pub(crate) fn insert_glyph(
+        glyph_cache: &mut GlyphCache,
+        key: GlyphCacheKey,
+        rasterized: Option<CachedGlyph>,
+    ) -> Option<u16> {
+        let tick = glyph_cache.tick;
         let has_glyph = rasterized.is_some();
 
         let id = if glyph_cache.entries.len() < GLYPH_CACHE_CAPACITY {
@@ -401,6 +411,23 @@ impl<'window> Renderer<'window> {
         style: &RowStyle,
     ) -> RowRender {
         let mut row_render = RowRender::default();
+
+        let ligature_plan = if style.ligatures {
+            let row_cells: Vec<monkeyshell_vt::Cell> =
+                (0..cols).map(|col| cells.get(row * cols + col).copied().unwrap_or_default()).collect();
+            Self::plan_row_ligatures(
+                glyph_cache,
+                font_system,
+                metrics,
+                attrs,
+                &row_cells,
+                cell_width,
+                cell_height,
+                cursor.map(|(col, _)| col),
+            )
+        } else {
+            Vec::new()
+        };
 
         for col in 0..cols {
             let idx = row * cols + col;
@@ -590,6 +617,36 @@ impl<'window> Renderer<'window> {
                 continue;
             }
 
+            match ligature_plan.get(col).copied().unwrap_or(crate::ligatures::LigatureCell::Plain) {
+                crate::ligatures::LigatureCell::Covered => continue,
+                crate::ligatures::LigatureCell::Glyph { glyph_id, cache_key } => {
+                    if let Some(id) = Self::glyph_id_for_shaped(
+                        glyph_cache,
+                        cell.c,
+                        glyph_id,
+                        cache_key,
+                        font_system,
+                        swash_cache,
+                        cell_attrs,
+                        metrics.font_size,
+                    ) && let Some(entry) = glyph_cache.entries.get(id as usize).and_then(|e| e.as_ref())
+                    {
+                        row_render.glyphs.push(glyphon::CustomGlyph {
+                            id,
+                            left: x + entry.left as f32,
+                            top: y + baseline - entry.top as f32,
+                            width: entry.width as f32,
+                            height: entry.height as f32,
+                            color: Some(glyphon::Color::rgb(fg.r, fg.g, fg.b)),
+                            snap_to_physical_pixel: true,
+                            metadata: 0,
+                        });
+                        continue;
+                    }
+                }
+                crate::ligatures::LigatureCell::Plain => {}
+            }
+
             let available_width = if cells.get(idx + 1).is_some_and(|next| next.wide_spacer) {
                 cell_width * 2.0
             } else {
@@ -651,7 +708,7 @@ impl<'window> Renderer<'window> {
             .filter(|&(r, c, _)| (r as usize) < rows_usize && (c as usize) < cols_usize);
         let rect = (panel.x, panel.y, panel.width, panel.height);
 
-        let style = RowStyle { cursor_color: panel.cursor_color, dim: panel.dim };
+        let style = RowStyle { cursor_color: panel.cursor_color, dim: panel.dim, ligatures: panel.ligatures };
         let style_changed = cache.prev_style != style;
         cache.prev_style = style;
 
@@ -798,7 +855,7 @@ mod style_tests {
     fn a_zero_dim_row_is_identical_to_an_unstyled_row() {
         let c = cell('A', FG, rgb(10, 20, 30));
         let plain = build(c, None, &RowStyle::default());
-        let zero = build(c, None, &RowStyle { cursor_color: None, dim: 0.0 });
+        let zero = build(c, None, &RowStyle { cursor_color: None, dim: 0.0, ligatures: false });
         assert_eq!(plain.bg.len(), zero.bg.len());
         assert_eq!(plain.bg[0].color, zero.bg[0].color);
         assert_eq!(plain.glyphs[0].color, zero.glyphs[0].color);
@@ -807,21 +864,21 @@ mod style_tests {
     #[test]
     fn dim_pulls_text_and_cell_backgrounds_toward_the_default_background() {
         let c = cell('A', FG, rgb(100, 100, 100));
-        let row = build(c, None, &RowStyle { cursor_color: None, dim: 0.5 });
+        let row = build(c, None, &RowStyle { cursor_color: None, dim: 0.5, ligatures: false });
         assert_eq!(row.bg[0].color, Renderer::rgb_to_color(rgb(50, 50, 50), 1.0, false));
         assert_eq!(row.glyphs[0].color, Some(glyphon::Color::rgb(100, 50, 25)));
     }
 
     #[test]
     fn dim_at_the_ceiling_leaves_text_readable() {
-        let row = build(cell('A', FG, BG), None, &RowStyle { cursor_color: None, dim: 0.8 });
+        let row = build(cell('A', FG, BG), None, &RowStyle { cursor_color: None, dim: 0.8, ligatures: false });
         assert_eq!(row.glyphs[0].color, Some(glyphon::Color::rgb(40, 20, 10)));
     }
 
     #[test]
     fn an_explicit_cursor_color_paints_the_block_and_picks_a_readable_glyph() {
         let c = cell('A', FG, BG);
-        let style = RowStyle { cursor_color: Some(rgb(255, 255, 255)), dim: 0.0 };
+        let style = RowStyle { cursor_color: Some(rgb(255, 255, 255)), dim: 0.0, ligatures: false };
         let row = build(c, Some((0, CursorShape::Block)), &style);
         assert_eq!(row.bg[0].color, Renderer::rgb_to_color(rgb(255, 255, 255), 1.0, false));
         assert_eq!(row.glyphs[0].color, Some(glyphon::Color::rgb(0, 0, 0)));
@@ -830,7 +887,7 @@ mod style_tests {
     #[test]
     fn an_explicit_cursor_color_is_used_by_beam_underline_and_hollow_cursors() {
         let c = cell('A', FG, BG);
-        let style = RowStyle { cursor_color: Some(rgb(1, 2, 3)), dim: 0.0 };
+        let style = RowStyle { cursor_color: Some(rgb(1, 2, 3)), dim: 0.0, ligatures: false };
         for shape in [CursorShape::Beam, CursorShape::Underline, CursorShape::HollowBlock] {
             let row = build(c, Some((0, shape)), &style);
             assert!(!row.bg.is_empty());
@@ -866,6 +923,7 @@ mod style_tests {
             font_size: 16.0,
             cursor_color: None,
             dim,
+            ligatures: false,
         }
     }
 

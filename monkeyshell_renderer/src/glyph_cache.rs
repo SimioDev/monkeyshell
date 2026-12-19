@@ -12,7 +12,9 @@ pub(crate) struct CachedGlyph {
 
 pub(crate) const GLYPH_CACHE_CAPACITY: usize = 16384;
 
-pub(crate) type GlyphCacheKey = (char, glyphon::Weight, glyphon::Style, u32);
+pub(crate) type GlyphCacheKey = (char, glyphon::Weight, glyphon::Style, u32, u32);
+
+pub(crate) type ShapedRunKey = (String, bool, bool, u32);
 
 #[derive(Default)]
 pub struct GlyphCache {
@@ -23,4 +25,5 @@ pub struct GlyphCache {
     pub(crate) tick: u64,
     pub(crate) evicted_this_pass: bool,
     pub(crate) fallback_families_by_char: HashMap<char, Vec<String>>,
+    pub(crate) shaped_runs: HashMap<ShapedRunKey, Vec<crate::ligatures::LigatureCell>>,
 }
