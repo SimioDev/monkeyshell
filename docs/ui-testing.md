@@ -44,7 +44,7 @@ with MonkeyShell(headless=True, size=(1000, 700)) as ms:
 
 `MonkeyShell(...)` refuses to open a window on the real desktop: pass
 `headless=True` (own compositor) or an explicit `display=`. Other options:
-`binary=` (default `target/debug/monkeyshell`), `use_installed=True`
+`args=` (extra command line options, for example `["--geometry", "100x30"]`; the harness always adds `--new-instance` so a test never forwards to a running MonkeyShell of the user), `binary=` (default `target/debug/monkeyshell`), `use_installed=True`
 (`~/.local/bin/monkeyshell`), `config_text=` (TOML written to a private
 `MONKEYSHELL_CONFIG`), `software_gpu=True` (sets `VK_ICD_FILENAMES` to
 lavapipe, `/usr/share/vulkan/icd.d/lvp_icd.json`, for machines without a GPU).

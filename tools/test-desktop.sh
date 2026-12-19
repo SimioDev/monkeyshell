@@ -33,6 +33,10 @@ for file in "$ROOT/assets/monkeyshell.desktop" "$WORK/plain.desktop" "$WORK/spac
     fi
 done
 
+mkdir -p "$WORK/release"
+cp "$ROOT/install.sh" "$ROOT/assets/monkeyshell.desktop" "$WORK/release/"
+(source "$WORK/release/install.sh"; [[ "$DESKTOP_TEMPLATE" == "$WORK/release/monkeyshell.desktop" ]]) || fail "release layout template"
+
 if main --bogus >/dev/null 2>&1; then fail "an unknown option must fail"; fi
 main --help | grep -q -- '--set-default' || fail "help mentions --set-default"
 

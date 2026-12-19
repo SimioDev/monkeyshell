@@ -6,6 +6,7 @@ BIN_DIR="$HOME/.local/bin"
 DESKTOP_DIR="$HOME/.local/share/applications"
 ICON_BASE_DIR="$HOME/.local/share/icons/hicolor"
 DESKTOP_TEMPLATE="$REPO_ROOT/assets/monkeyshell.desktop"
+[[ -f "$DESKTOP_TEMPLATE" ]] || DESKTOP_TEMPLATE="$REPO_ROOT/monkeyshell.desktop"
 SET_DEFAULT=0
 
 usage() {
