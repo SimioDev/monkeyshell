@@ -16,6 +16,7 @@ mod open_request;
 mod changes_panel;
 mod event_handler;
 mod git_changes;
+mod ime;
 mod key_input;
 mod labels;
 mod kitty_keyboard;

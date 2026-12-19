@@ -217,6 +217,10 @@ pub(crate) close_dont_ask_again: bool,
     pub(crate) single_instance: Option<crate::single_instance::SingleInstance>,
     pub(crate) window_plan: crate::window_options::WindowPlan,
     pub(crate) drop_buffer: Vec<PathBuf>,
+    pub(crate) ime: crate::ime::ImeState,
+    pub(crate) ime_allowed_applied: Option<bool>,
+    pub(crate) ime_area_applied: Option<((i32, i32), (u32, u32))>,
+    pub(crate) preedit_drawn: bool,
 }
 
 type TitleRenderData = (PixelRect, String, Option<String>, bool, bool, Option<AgentStatus>, PaneId);
@@ -406,6 +410,10 @@ close_dont_ask_again: false,
             single_instance: None,
             window_plan: crate::window_options::WindowPlan::default(),
             drop_buffer: Vec::new(),
+            ime: crate::ime::ImeState::default(),
+            ime_allowed_applied: None,
+            ime_area_applied: None,
+            preedit_drawn: false,
         }
     }
 
@@ -987,6 +995,91 @@ close_dont_ask_again: false,
         for pane in self.panes.values_mut() {
             pane.vt.set_scrollback_lines(scrollback);
             pane.vt.set_word_chars(&self.config.terminal.word_chars);
+        }
+        self.ime_allowed_applied = None;
+    }
+
+    pub(crate) fn commit_ime_text(&mut self, text: &str) {
+        let Some(pane_id) = self.tabs.get(self.active_tab).map(|tab| tab.focused) else {
+            return;
+        };
+        let Some(pane) = self.panes.get_mut(&pane_id) else {
+            return;
+        };
+        if pane.is_held() {
+            return;
+        }
+        if pane.vt.has_selection() {
+            pane.vt.clear_selection();
+            self.selection_dirty = true;
+        }
+        if crate::terminal_behavior::scroll_for_keystroke(&mut pane.vt, &self.config.terminal) {
+            self.scroll_dirty = true;
+        }
+        if self.broadcast_mode != BroadcastMode::Off {
+            self.write_to_tab_panes(text.as_bytes());
+        } else {
+            pane.queue_write(text.as_bytes());
+        }
+    }
+
+    pub(crate) fn handle_ime_event(&mut self, event: &winit::event::Ime) {
+        if !self.config.terminal.ime || self.context_menu.is_some() {
+            return;
+        }
+        let before = self.ime.preedit().cloned();
+        if let Some(text) = self.ime.on_event(event, Instant::now()) {
+            self.commit_ime_text(&text);
+        }
+        if before.as_ref() != self.ime.preedit()
+            && let Some(window) = self.window.as_ref()
+        {
+            window.request_redraw();
+        }
+    }
+
+    pub(crate) fn sync_ime(&mut self) {
+        let Some(window) = self.window else {
+            return;
+        };
+        if self.palette_open || self.another_modal_is_open() || self.context_menu.is_some() {
+            self.ime_allowed_applied = None;
+            self.ime_area_applied = None;
+            self.ime.reset();
+            return;
+        }
+        let desired = self.config.terminal.ime;
+        if self.ime_allowed_applied != Some(desired) {
+            window.set_ime_allowed(desired);
+            self.ime_allowed_applied = Some(desired);
+            self.ime_area_applied = None;
+            if !desired {
+                self.ime.reset();
+            }
+        }
+        if !desired {
+            return;
+        }
+        let Some(pane_id) = self.tabs.get(self.active_tab).map(|tab| tab.focused) else {
+            return;
+        };
+        let size = window.inner_size();
+        let Some(origin) = self.pane_content_origin(pane_id, size.width as f32, size.height as f32) else {
+            return;
+        };
+        let Some(pane) = self.panes.get(&pane_id) else {
+            return;
+        };
+        let Some(cursor) = pane.vt.cursor_position() else {
+            return;
+        };
+        let area = crate::ime::cursor_area((origin.0 as f32, origin.1 as f32), pane.cell_size, cursor);
+        if self.ime_area_applied != Some(area) {
+            window.set_ime_cursor_area(
+                winit::dpi::PhysicalPosition::new(area.0.0, area.0.1),
+                winit::dpi::PhysicalSize::new(area.1.0, area.1.1),
+            );
+            self.ime_area_applied = Some(area);
         }
     }
 
@@ -2512,6 +2605,7 @@ close_dont_ask_again: false,
         self.pump_pty();
         self.ensure_layout_current();
         self.sync_window_title();
+        self.sync_ime();
 
         self.tick_toasts();
         let egui_output = if self.preferences_open {
@@ -2563,6 +2657,7 @@ close_dont_ask_again: false,
         let blink_interval = Duration::from_millis(self.config.appearance.cursor.blink_interval_ms as u64);
         let cursor_color = self.config.appearance.cursor.color;
         let branch_now = Instant::now();
+        let mut preedit_now = false;
         for pane_id in &pane_ids {
             let Some(rect) = rects.get(pane_id).copied() else {
                 continue;
@@ -2571,7 +2666,7 @@ close_dont_ask_again: false,
                 continue;
             };
 
-            let damage = pane.vt.damaged_lines();
+            let mut damage = pane.vt.damaged_lines();
             let cursor_pos = if pane.vt.cursor_visible() {
                 pane.vt.cursor_position()
             } else {
@@ -2647,6 +2742,17 @@ close_dont_ask_again: false,
                     cells.push(cell);
                 }
             }
+            if is_focused_pane
+                && self.config.terminal.ime
+                && let Some(preedit) = self.ime.preedit()
+                && let Some(cursor) = pane.vt.cursor_position()
+            {
+                crate::ime::overlay_preedit(&mut cells, pane.rows, pane.cols, cursor, &preedit.text);
+                damage = monkeyshell_vt::Damage::Full;
+                preedit_now = true;
+            } else if self.preedit_drawn && is_focused_pane {
+                damage = monkeyshell_vt::Damage::Full;
+            }
             let focused = pane_should_show_focus_border(
                 *pane_id == focused_pane_id,
                 self.broadcast_mode,
@@ -2688,6 +2794,7 @@ close_dont_ask_again: false,
             pane.vt.reset_damage();
         }
 
+        self.preedit_drawn = preedit_now;
         let panels: Vec<PanelView<'_>> = panel_cells
             .iter()
             .map(

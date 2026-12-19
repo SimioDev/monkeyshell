@@ -375,8 +375,13 @@ impl App {
                     self.handle_resize(size.width, size.height);
                 }
             }
+            WindowEvent::Ime(ime) => self.handle_ime_event(&ime),
             WindowEvent::Focused(focused) => {
                 self.window_focused = focused;
+                self.ime_allowed_applied = None;
+                if !focused {
+                    self.ime.reset();
+                }
                 self.cursor_blink.reset(Instant::now());
                 if let Some(pane_id) = self.tabs.get(self.active_tab).map(|tab| tab.focused)
                     && let Some(pane) = self.panes.get_mut(&pane_id)
@@ -879,6 +884,9 @@ impl App {
                     self.scroll_dirty = true;
                     return;
                 }
+                if self.config.terminal.ime && self.ime.suppress_key(event.text.as_deref()) {
+                    return;
+                }
                 let kitty_flags = pane.vt.kitty_flags();
                 let app_cursor_keys = pane.vt.application_cursor_keys_active();
                 let bytes = if kitty_flags != 0 {
@@ -893,6 +901,11 @@ impl App {
                     key_event_to_bytes(&event, app_cursor_keys)
                 };
                 if let Some(bytes) = bytes {
+                    if self.config.terminal.ime
+                        && let Some(text) = event.text.as_deref()
+                    {
+                        self.ime.note_key_text(text, Instant::now());
+                    }
                     if pane.vt.has_selection() {
                         pane.vt.clear_selection();
                         self.selection_dirty = true;

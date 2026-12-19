@@ -665,6 +665,7 @@ impl App {
                 "fullscreen": self.window.as_ref().is_some_and(|window| window.fullscreen().is_some()),
                 "maximized": self.window.as_ref().is_some_and(|window| window.is_maximized()),
                 "decorated": self.window.as_ref().is_none_or(|window| window.is_decorated()),
+                "ime": { "enabled": self.config.terminal.ime, "allowed": self.ime_allowed_applied, "preedit": self.ime.preedit().map(|p| p.text.clone()) },
                 "focus_mode": format!("{:?}", self.config.terminal.focus).to_lowercase(),
             },
             "active_tab": self.active_tab,
