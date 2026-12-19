@@ -246,6 +246,8 @@ plugin.exported = Exportado a {path}
 prefs.font_transparency_and_the_colors_monkeyshell = Fuente, transparencia y los colores con los que dibuja MonkeyShell.
 prefs.font = Fuente
 prefs.font_size = Tamaño de fuente
+prefs.ligatures = Ligaduras
+prefs.ligatures_desc = Une caracteres como -> y != con las ligaduras de la fuente. Necesita una fuente que las tenga; la línea del cursor y los caracteres anchos se dibujan celda a celda.
 prefs.background_opacity = Opacidad del fondo
 prefs.colors = Colores
 prefs.foreground = Primer plano

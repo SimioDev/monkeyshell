@@ -17,6 +17,7 @@ const fn entry(page: usize, label: &'static str, desc: Option<&'static str>) -> 
 pub(crate) const SETTINGS: &[SettingEntry] = &[
     entry(0, "prefs.language", Some("prefs.language_note")),
     entry(0, "prefs.font_size", None),
+    entry(0, "prefs.ligatures", Some("prefs.ligatures_desc")),
     entry(0, "prefs.background_opacity", None),
     entry(0, "prefs.foreground", None),
     entry(0, "prefs.background", None),
@@ -142,6 +143,7 @@ struct Draft {
     keybinding_capture: Option<KeyAction>,
     keybinding_last_swap: Option<(KeyAction, KeyAction)>,
     font_size: f32,
+    ligatures: bool,
     opacity: f32,
     foreground: [u8; 3],
     background: [u8; 3],
@@ -222,6 +224,7 @@ fn page_global(ui: &mut egui::Ui, d: &mut Draft) {
             0,
             " pt",
         );
+        prefs::switch_row(ui, tr("prefs.ligatures"), Some(tr("prefs.ligatures_desc")), &mut d.ligatures);
         prefs::slider_row(ui, tr("prefs.background_opacity"), None, &mut d.opacity, 0.0..=1.0, 2, "");
     });
     prefs::group(ui, Some(tr("prefs.colors")), |ui| {
@@ -936,6 +939,7 @@ impl App {
             keybinding_capture: self.keybinding_capture,
             keybinding_last_swap: self.keybinding_last_swap,
             font_size: self.config.font_size,
+            ligatures: self.config.font.ligatures,
             opacity: self.config.colors.background_opacity,
             foreground: rgb(self.config.colors.foreground),
             background: rgb(self.config.colors.background),
@@ -1256,6 +1260,11 @@ impl App {
         let new_font_size = monkeyshell_config::clamp_font_size(d.font_size);
         if new_font_size != self.config.font_size {
             self.apply_font_size_change(new_font_size);
+        }
+
+        if d.ligatures != self.config.font.ligatures {
+            self.config.font.ligatures = d.ligatures;
+            self.preferences_dirty = true;
         }
 
         let new_opacity = monkeyshell_config::clamp_opacity(d.opacity);
