@@ -76,6 +76,34 @@ pub enum Command {
         #[arg(num_args = 0.., allow_hyphen_values = true, trailing_var_arg = true, hide = true)]
         args: Vec<String>,
     },
+    #[command(name = "plugin", about = "Validate, install, list and remove plugins without opening a window")]
+    Plugin {
+        #[command(subcommand)]
+        action: PluginCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PluginCommand {
+    #[command(about = "Check a plugin folder or .mcplugin archive without installing it")]
+    Validate {
+        #[arg(value_name = "PATH")]
+        path: std::path::PathBuf,
+    },
+    #[command(about = "Install a plugin folder or .mcplugin archive after you review its permissions")]
+    Install {
+        #[arg(value_name = "SOURCE")]
+        source: std::path::PathBuf,
+        #[arg(short = 'y', long, help = "Trust and enable the plugin without asking")]
+        yes: bool,
+    },
+    #[command(about = "List the installed plugins")]
+    List,
+    #[command(about = "Remove an installed plugin by id or name")]
+    Remove {
+        #[arg(value_name = "NAME")]
+        name: String,
+    },
 }
 
 #[derive(Debug, Parser)]
@@ -191,7 +219,7 @@ fn split_command_line(args: &[OsString]) -> (Vec<OsString>, Option<Vec<OsString>
         match text {
             "--" => return (args[..index].to_vec(), Some(args[index + 1..].to_vec()), false),
             "-e" | "-x" | "--execute" => return (args[..index].to_vec(), Some(args[index + 1..].to_vec()), true),
-            "agent-status" => break,
+            "agent-status" | "plugin" => break,
             option if VALUE_OPTIONS.contains(&option) => index += 2,
             _ => index += 1,
         }
@@ -498,6 +526,44 @@ mod tests {
         };
         let text = serde_json::to_string(&request).unwrap();
         assert_eq!(serde_json::from_str::<LaunchRequest>(&text).unwrap(), request);
+    }
+
+    #[test]
+    fn plugin_subcommands_parse_with_their_arguments() {
+        let cli = parse(&["plugin", "install", "./x y.mcplugin", "--yes"]).unwrap();
+        let Some(Command::Plugin { action: PluginCommand::Install { source, yes } }) = cli.command else {
+            panic!("not parsed");
+        };
+        assert_eq!(source, std::path::PathBuf::from("./x y.mcplugin"));
+        assert!(yes);
+        assert!(matches!(
+            parse(&["plugin", "validate", "d"]).unwrap().command,
+            Some(Command::Plugin { action: PluginCommand::Validate { .. } })
+        ));
+        assert!(matches!(parse(&["plugin", "list"]).unwrap().command, Some(Command::Plugin { action: PluginCommand::List })));
+        assert!(matches!(
+            parse(&["--hold", "plugin", "remove", "demo"]).unwrap().command,
+            Some(Command::Plugin { action: PluginCommand::Remove { .. } })
+        ));
+    }
+
+    #[test]
+    fn plugin_usage_errors_exit_with_two_and_a_plugin_word_elsewhere_is_not_a_subcommand() {
+        for args in [&["plugin"][..], &["plugin", "install"], &["plugin", "bogus"], &["plugin", "remove"]] {
+            assert_eq!(exit_code_for_clap_error(&parse(args).unwrap_err()), 2, "{args:?}");
+        }
+        assert_eq!(command_of(&["-e", "plugin", "list"]), Some(os(&["plugin", "list"])));
+        assert_eq!(parse(&["-T", "plugin"]).unwrap().into_launch().title.as_deref(), Some("plugin"));
+        assert!(parse(&["--", "plugin"]).unwrap().command.is_none());
+    }
+
+    #[test]
+    fn help_mentions_the_plugin_subcommand() {
+        assert!(parse(&["--help"]).unwrap_err().to_string().contains("plugin"));
+        let help = parse(&["plugin", "--help"]).unwrap_err().to_string();
+        for needle in ["validate", "install", "list", "remove"] {
+            assert!(help.contains(needle), "{needle}\n{help}");
+        }
     }
 
     #[test]

@@ -19,6 +19,7 @@ mod git_changes;
 mod ime;
 mod key_input;
 mod labels;
+mod latency_probe;
 mod kitty_keyboard;
 mod layout;
 mod layout_sync;
@@ -28,6 +29,7 @@ mod pane_titles;
 mod palette;
 mod preferences_panel;
 mod single_instance;
+mod plugin_cmd;
 mod plugin_shortcuts;
 mod plugins;
 mod saved_layouts;
@@ -827,6 +829,12 @@ fn run() -> i32 {
     if let Some(cli::Command::AgentStatus { args }) = cli.command {
         agent_status_cmd::run(&args);
         return 0;
+    }
+    if let Some(cli::Command::Plugin { action }) = cli.command {
+        let config_path = config_path_from_env();
+        let (config, _) = Config::load_with_issue(&config_path);
+        monkeyshell_ui::i18n::set_language(monkeyshell_ui::i18n::system_language(config.ui.language));
+        return plugin_cmd::run(action, &plugins_dir_for(&config_path));
     }
     let config_path = config_path_from_env();
     if cli.list_profiles || cli.list_layouts {
