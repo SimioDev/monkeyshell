@@ -272,6 +272,16 @@ shortcut = "ctrl+shift+u"
 tr '[:lower:]' '[:upper:]'
 `,
   },
+  'plugin-cli': {
+    lang: 'bash',
+    title: 'shell',
+    code: `monkeyshell plugin validate ./my-plugin
+monkeyshell plugin install ./my-plugin.mcplugin
+monkeyshell plugin install ./my-plugin --yes
+monkeyshell plugin list
+monkeyshell plugin remove my-plugin
+`,
+  },
   'plugin-layout': {
     lang: 'text',
     title: 'my-plugin/',

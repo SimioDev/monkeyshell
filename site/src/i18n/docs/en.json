@@ -347,7 +347,7 @@
             },
             {
               "t": "p",
-              "html": "More complete plugins are in <a href=\"{repo}/tree/main/examples/plugins\">examples/plugins</a> in the repository: Copy as Markdown and Explain with Claude."
+              "html": "More complete plugins are in <a href=\"{repo}/tree/main/examples/plugins\">examples/plugins</a> in the repository: the four official ones (explain-error, redact-secrets, agent-cost and prompt-pack), Copy as Markdown and Explain with Claude."
             }
           ]
         },
@@ -393,6 +393,10 @@
                 {
                   "dt": "actions.shortcut",
                   "dd": "Optional keyboard shortcut. See below."
+                },
+                {
+                  "dt": "actions.timeout_secs",
+                  "dd": "Optional, 1 to 300, default 30. How many seconds one run may last before MonkeyShell kills it and its whole process group."
                 }
               ]
             }
@@ -489,16 +493,74 @@
           ]
         },
         {
+          "id": "cli",
+          "h": "From the command line",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "These subcommands work without opening a window and without touching a running MonkeyShell, which sees the change the next time it lists plugins."
+            },
+            {
+              "t": "code",
+              "id": "plugin-cli"
+            },
+            {
+              "t": "dl",
+              "items": [
+                {
+                  "dt": "plugin validate <path>",
+                  "dd": "Checks a folder or a <code>.mcplugin</code>: manifest, archive limits and that every command with a path exists inside the plugin. Installs nothing."
+                },
+                {
+                  "dt": "plugin install <path> [--yes]",
+                  "dd": "Extracts the plugin with the same hardened extraction as Preferences, lists the author, the permissions in your language and the commands it can run, shows the warning that it runs with your user permissions and asks <code>Trust and enable? [y/N]</code>. Anything but yes, including end of input, removes it again. <code>--yes</code> skips the question for scripts."
+                },
+                {
+                  "dt": "plugin list",
+                  "dd": "One tab-separated line per plugin: id, name, version, state (enabled, disabled or unconfirmed) and permission ids."
+                },
+                {
+                  "dt": "plugin remove <id|name>",
+                  "dd": "Removes an installed plugin."
+                }
+              ]
+            },
+            {
+              "t": "p",
+              "html": "Exit codes: 0 done, 1 refused or failed (invalid plugin, already installed, answer no, not found), 2 wrong usage."
+            }
+          ]
+        },
+        {
           "id": "sharing",
           "h": "Importing and exporting",
           "blocks": [
             {
               "t": "p",
-              "html": "In Preferences, Plugins, press Export on a plugin to get a <code>.mcplugin</code> file, which is a zip of the folder. To install one, press Import and give its path, or drop the file on the MonkeyShell window."
+              "html": "In Preferences, Plugins, press Export on a plugin to get a <code>.mcplugin</code> file, which is a zip of the folder. To install one, press Import and give its path, or run <code>monkeyshell plugin install &lt;file&gt;</code>. Dropping the file on the window works only under X11: on Wayland the windowing library never delivers the drop."
             },
             {
               "t": "p",
               "html": "Importing never runs anything. MonkeyShell lists what the plugin asks for and the commands it can run, and nothing is enabled until you press Trust and enable. If a plugin's files change afterwards, it is disabled until you review it again."
+            }
+          ]
+        },
+        {
+          "id": "official",
+          "h": "Official plugins",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Four plugins in <a href=\"{repo}/tree/main/examples/plugins\">examples/plugins</a> work with today's API. Each has a README with what it reads and what is not verified."
+            },
+            {
+              "t": "ul",
+              "items": [
+                "<strong>explain-error</strong>: sends the last finished command and its output to the agent CLI you have (<code>claude</code>, <code>codex</code>, <code>llm</code> or <code>ollama</code>) and shows the explanation in a panel. If none is installed it sends nothing and says so.",
+                "<strong>redact-secrets</strong>: copies the selection or the last output with AWS and GitHub tokens, JWTs, private keys and passwords in URLs masked.",
+                "<strong>agent-cost</strong>: tokens from the local Claude Code logs per model and project; a cost estimate only if you give it your own prices. Other agents are not read.",
+                "<strong>prompt-pack</strong>: eight prompts for coding agents typed into the pane without pressing Enter."
+              ]
             }
           ]
         },
@@ -509,17 +571,19 @@
             {
               "t": "note",
               "kind": "warn",
-              "html": "<strong>A plugin is not sandboxed.</strong> It runs with your own user permissions. The permission list is what the plugin declares and what you consent to, not something the system enforces. Read the scripts of a plugin you did not write before enabling it."
+              "html": "<strong>A plugin is trusted code, not sandboxed.</strong> It runs with your own user permissions. The permission list is what the plugin declares and what you consent to, not something the system enforces: it does not stop a plugin from reading your files, using the network or opening MonkeyShell's control socket. Read the scripts of a plugin you did not write before enabling it."
             },
             {
               "t": "p",
-              "html": "What the design does give you:"
+              "html": "What MonkeyShell limits on every run:"
             },
             {
               "t": "ul",
               "items": [
-                "Nothing from an imported archive runs, and nothing is enabled, before you review and confirm it.",
-                "Changing a plugin's files disables it until you review it again.",
+                "Nothing from an imported archive runs, and nothing is enabled, before you review and confirm it. Changing a plugin's files disables it until you review it again.",
+                "Clean environment: only <code>PATH</code>, <code>HOME</code>, <code>LANG</code>, <code>LC_*</code>, <code>TERM</code>, <code>USER</code>, the four <code>XDG_*_HOME</code> variables and the two <code>MONKEYSHELL_*</code> contract variables are passed. Tokens and keys are not, and neither are <code>XDG_RUNTIME_DIR</code> or <code>MONKEYSHELL_UI_CONTROL</code>.",
+                "Time: after <code>timeout_secs</code> (default 30, at most 300) MonkeyShell sends SIGKILL to the whole process group.",
+                "Output: at most 1 MiB. Past that the run is killed and reported as failed; the partial text is never copied or pasted.",
                 "Commands run without a shell, from the plugin folder, and a path with a slash cannot point outside it.",
                 "Archives are extracted defensively: paths that escape the plugin folder, symbolic links, more than 200 entries, files over 5 MB and more than 20 MB in total are rejected.",
                 "{next} Import also rejects encrypted entries, duplicate names and absolute or backslash paths, and never keeps setuid, setgid or sticky bits."
@@ -527,7 +591,20 @@
             },
             {
               "t": "p",
-              "html": "What it does not give you: once enabled, a plugin can do anything your user can, regardless of what it declared. Treat enabling a plugin like running a script from the internet."
+              "html": "What it does not limit:"
+            },
+            {
+              "t": "ul",
+              "items": [
+                "<strong>The control socket.</strong> It only checks that the caller has your user id, and a plugin has it. A plugin can still find the socket by its path and read or type into any pane; removing the variables only stops the casual route. A per-plugin channel that answers only for the declared permissions is designed but not built.",
+                "<strong>Memory.</strong> No limit. <code>RLIMIT_AS</code> caps address space, not memory in use, and breaks runtimes that reserve a lot of it, such as the agent CLIs plugins call.",
+                "<strong>Files and network.</strong> A plugin can read and write what you can and reach the network.",
+                "<strong>Processes that leave the group.</strong> One that calls <code>setsid</code> survives a timeout kill."
+              ]
+            },
+            {
+              "t": "p",
+              "html": "Treat enabling a plugin like running a program from the internet."
             }
           ]
         }

@@ -187,7 +187,18 @@ Colors 16 to 255 (the 6x6x6 cube and the gray ramp) are fixed. Applications that
 
 ## Plugins
 
-Plugins add actions to the right-click menu and the command palette, optionally with their own keyboard shortcut (the app's own shortcuts always win), and are managed from Preferences, Plugins: import, enable, disable, remove and export, so they can be shared as a single `.mcplugin` file. Importing never runs anything until you review and trust it. See [docs/plugins.md](docs/plugins.md) and `examples/plugins/`.
+Plugins add actions to the right-click menu and the command palette, optionally with their own keyboard shortcut (the app's own shortcuts always win), and are managed from Preferences, Plugins (import, enable, disable, remove and export, so they can be shared as a single `.mcplugin` file) or from the command line without opening a window:
+
+```
+monkeyshell plugin validate <folder|file.mcplugin>
+monkeyshell plugin install <folder|file.mcplugin> [--yes]
+monkeyshell plugin list
+monkeyshell plugin remove <id|name>
+```
+
+Importing never runs anything until you review and trust it; `install` lists the permissions in your language and asks `y/N`. Four official plugins live in `examples/plugins/`: `explain-error` (explains the last failed command with `claude`, `codex`, `llm` or `ollama`, whichever you have), `redact-secrets` (copies a selection with secrets masked), `agent-cost` (tokens from the local Claude Code logs) and `prompt-pack` (prompts for coding agents).
+
+**A plugin is trusted code, not sandboxed.** Each run gets a clean environment (no tokens or keys), a time limit that kills its process group and a 1 MiB output cap, but a plugin still runs as you: it can read your files, use the network and open the control socket. Install only plugins you have read or trust. See [docs/plugins.md](docs/plugins.md).
 
 Coding agents (Claude Code, Codex, Gemini CLI, Antigravity, OpenCode, Aider and others) are recognized by their foreground process, report their state through OSC 7501, hooks that call `monkeyshell agent-status`, or approximate heuristics. See [docs/agents.md](docs/agents.md) for the capability matrix and the hook snippets.
 

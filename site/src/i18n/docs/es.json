@@ -347,7 +347,7 @@
             },
             {
               "t": "p",
-              "html": "Hay plugins más completos en <a href=\"{repo}/tree/main/examples/plugins\">examples/plugins</a>, en el repositorio: Copy as Markdown y Explain with Claude."
+              "html": "Hay plugins más completos en <a href=\"{repo}/tree/main/examples/plugins\">examples/plugins</a> del repositorio: los cuatro oficiales (explain-error, redact-secrets, agent-cost y prompt-pack), Copy as Markdown y Explain with Claude."
             }
           ]
         },
@@ -393,6 +393,10 @@
                 {
                   "dt": "actions.shortcut",
                   "dd": "Atajo de teclado opcional. Mira más abajo."
+                },
+                {
+                  "dt": "actions.timeout_secs",
+                  "dd": "Opcional, de 1 a 300, por defecto 30. Cuántos segundos puede durar una ejecución antes de que MonkeyShell la mate junto con todo su grupo de procesos."
                 }
               ]
             }
@@ -489,16 +493,74 @@
           ]
         },
         {
+          "id": "cli",
+          "h": "Desde la línea de comandos",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Estos subcomandos funcionan sin abrir ninguna ventana y sin tocar un MonkeyShell en marcha, que ve el cambio la próxima vez que lista los plugins."
+            },
+            {
+              "t": "code",
+              "id": "plugin-cli"
+            },
+            {
+              "t": "dl",
+              "items": [
+                {
+                  "dt": "plugin validate <ruta>",
+                  "dd": "Comprueba una carpeta o un <code>.mcplugin</code>: manifiesto, límites del archivo y que cada comando con ruta exista dentro del plugin. No instala nada."
+                },
+                {
+                  "dt": "plugin install <ruta> [--yes]",
+                  "dd": "Extrae el plugin con la misma extracción endurecida que Preferencias, muestra el autor, los permisos en tu idioma y los comandos que puede ejecutar, avisa de que se ejecuta con tus permisos de usuario y pregunta <code>¿Confiar y activar? [s/N]</code>. Cualquier respuesta que no sea sí, incluido el fin de la entrada, lo vuelve a quitar. <code>--yes</code> omite la pregunta para scripts."
+                },
+                {
+                  "dt": "plugin list",
+                  "dd": "Una línea separada por tabuladores por plugin: id, nombre, versión, estado (activado, desactivado o sin confirmar) e ids de permisos."
+                },
+                {
+                  "dt": "plugin remove <id|nombre>",
+                  "dd": "Quita un plugin instalado."
+                }
+              ]
+            },
+            {
+              "t": "p",
+              "html": "Códigos de salida: 0 hecho, 1 rechazado o fallido (plugin no válido, ya instalado, respuesta no, no encontrado), 2 uso incorrecto."
+            }
+          ]
+        },
+        {
           "id": "sharing",
           "h": "Importar y exportar",
           "blocks": [
             {
               "t": "p",
-              "html": "En Preferences, Plugins, pulsa Export en un plugin para obtener un fichero <code>.mcplugin</code>, que es un zip de la carpeta. Para instalar uno, pulsa Import e indica su ruta, o suelta el fichero sobre la ventana de MonkeyShell."
+              "html": "En Preferencias, Plugins, pulsa Exportar en un plugin para obtener un archivo <code>.mcplugin</code>, que es un zip de la carpeta. Para instalar uno, pulsa Importar y da su ruta, o ejecuta <code>monkeyshell plugin install &lt;archivo&gt;</code>. Soltar el archivo en la ventana solo funciona en X11: en Wayland la biblioteca de ventanas nunca entrega el evento."
             },
             {
               "t": "p",
               "html": "Importar nunca ejecuta nada. MonkeyShell muestra lo que pide el plugin y los comandos que puede ejecutar, y nada se activa hasta que pulsas Trust and enable. Si los ficheros de un plugin cambian después, queda desactivado hasta que lo vuelvas a revisar."
+            }
+          ]
+        },
+        {
+          "id": "official",
+          "h": "Plugins oficiales",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Cuatro plugins de <a href=\"{repo}/tree/main/examples/plugins\">examples/plugins</a> funcionan con la API actual. Cada uno tiene un README con lo que lee y lo que no está verificado."
+            },
+            {
+              "t": "ul",
+              "items": [
+                "<strong>explain-error</strong>: envía el último comando terminado y su salida a la CLI de agente que tengas (<code>claude</code>, <code>codex</code>, <code>llm</code> u <code>ollama</code>) y muestra la explicación en un panel. Si no hay ninguna instalada no envía nada y lo avisa.",
+                "<strong>redact-secrets</strong>: copia la selección o la última salida con tokens de AWS y GitHub, JWT, claves privadas y contraseñas en URL enmascarados.",
+                "<strong>agent-cost</strong>: tokens de los registros locales de Claude Code por modelo y proyecto; una estimación de coste solo si le das tus propios precios. No lee otros agentes.",
+                "<strong>prompt-pack</strong>: ocho prompts para agentes de código que se escriben en el panel sin pulsar Enter."
+              ]
             }
           ]
         },
@@ -509,25 +571,40 @@
             {
               "t": "note",
               "kind": "warn",
-              "html": "<strong>Un plugin no está aislado en un sandbox.</strong> Se ejecuta con tus propios permisos de usuario. La lista de permisos es lo que el plugin declara y lo que tú consientes, no algo que el sistema imponga. Lee los scripts de un plugin que no escribiste tú antes de activarlo."
+              "html": "<strong>Un plugin es código de confianza, sin aislamiento.</strong> Se ejecuta con tus propios permisos de usuario. La lista de permisos es lo que el plugin declara y lo que tú consientes, no algo que el sistema haga cumplir: no impide que un plugin lea tus archivos, use la red o abra el socket de control de MonkeyShell. Lee los scripts de un plugin que no escribiste antes de activarlo."
             },
             {
               "t": "p",
-              "html": "Lo que sí te da el diseño:"
+              "html": "Lo que MonkeyShell limita en cada ejecución:"
             },
             {
               "t": "ul",
               "items": [
-                "Nada de un archivo importado se ejecuta ni se activa antes de que lo revises y confirmes.",
-                "Cambiar los ficheros de un plugin lo desactiva hasta que lo revises de nuevo.",
+                "Nada de un archivo importado se ejecuta, y nada se activa, antes de que lo revises y lo confirmes. Si cambian los archivos de un plugin queda desactivado hasta que lo revises de nuevo.",
+                "Entorno limpio: solo se pasan <code>PATH</code>, <code>HOME</code>, <code>LANG</code>, <code>LC_*</code>, <code>TERM</code>, <code>USER</code>, las cuatro variables <code>XDG_*_HOME</code> y las dos variables de contrato <code>MONKEYSHELL_*</code>. No se pasan tokens ni claves, ni <code>XDG_RUNTIME_DIR</code> ni <code>MONKEYSHELL_UI_CONTROL</code>.",
+                "Tiempo: pasado <code>timeout_secs</code> (30 por defecto, 300 como máximo) MonkeyShell envía SIGKILL a todo el grupo de procesos.",
+                "Salida: como máximo 1 MiB. Pasado eso la ejecución se mata y se da por fallida; el texto parcial nunca se copia ni se pega.",
                 "Los comandos se ejecutan sin shell, desde la carpeta del plugin, y una ruta con barra no puede apuntar fuera de ella.",
-                "Los archivos se extraen a la defensiva: se rechazan rutas que escapan de la carpeta del plugin, enlaces simbólicos, más de 200 entradas, ficheros de más de 5 MB y más de 20 MB en total.",
-                "{next} La importación también rechaza entradas cifradas, nombres duplicados y rutas absolutas o con barra invertida, y nunca conserva los bits setuid, setgid ni sticky."
+                "Los archivos se extraen a la defensiva: se rechazan rutas que salen de la carpeta del plugin, enlaces simbólicos, más de 200 entradas, ficheros de más de 5 MB y más de 20 MB en total.",
+                "{next} Importar también rechaza entradas cifradas, nombres duplicados y rutas absolutas o con barra invertida, y nunca conserva los bits setuid, setgid ni sticky."
               ]
             },
             {
               "t": "p",
-              "html": "Lo que no te da: una vez activado, un plugin puede hacer todo lo que tu usuario pueda, diga lo que diga que declaró. Trata activar un plugin como ejecutar un script descargado de internet."
+              "html": "Lo que no limita:"
+            },
+            {
+              "t": "ul",
+              "items": [
+                "<strong>El socket de control.</strong> Solo comprueba que quien llama tenga tu id de usuario, y un plugin lo tiene. Un plugin aún puede encontrar el socket por su ruta y leer o escribir en cualquier panel; quitar las variables solo evita la ruta casual. Un canal por plugin que responda solo a los permisos declarados está diseñado pero no construido.",
+                "<strong>La memoria.</strong> Sin límite. <code>RLIMIT_AS</code> acota el espacio de direcciones, no la memoria usada, y rompe los entornos que reservan mucho, como las CLI de agentes que llaman los plugins.",
+                "<strong>Archivos y red.</strong> Un plugin puede leer y escribir lo que tú puedes y llegar a la red.",
+                "<strong>Procesos que salen del grupo.</strong> Uno que llame a <code>setsid</code> sobrevive a la muerte por tiempo."
+              ]
+            },
+            {
+              "t": "p",
+              "html": "Activar un plugin es como ejecutar un programa de internet."
             }
           ]
         }
