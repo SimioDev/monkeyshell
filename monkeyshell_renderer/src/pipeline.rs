@@ -1,5 +1,16 @@
 use super::*;
 
+const PREFERRED_SURFACE_FORMATS: [wgpu::TextureFormat; 2] =
+    [wgpu::TextureFormat::Bgra8Unorm, wgpu::TextureFormat::Rgba8Unorm];
+
+pub(crate) fn pick_surface_format(available: &[wgpu::TextureFormat]) -> Option<wgpu::TextureFormat> {
+    PREFERRED_SURFACE_FORMATS
+        .iter()
+        .copied()
+        .find(|format| available.contains(format))
+        .or_else(|| available.iter().copied().find(|format| !format.is_srgb()))
+}
+
 impl<'window> Renderer<'window> {
     pub(crate) fn build_quad_pipeline(
         device: &wgpu::Device,
@@ -104,5 +115,30 @@ impl<'window> Renderer<'window> {
 
     pub(crate) fn reconfigure(&mut self) {
         self.surface.configure(&self.device, &self.surface_config);
+    }
+}
+
+#[cfg(test)]
+mod surface_format_tests {
+    use super::*;
+    use wgpu::TextureFormat as F;
+
+    #[test]
+    fn an_eight_bit_non_srgb_format_wins_over_sixteen_bit_float() {
+        assert_eq!(pick_surface_format(&[F::Bgra8UnormSrgb, F::Rgba16Float, F::Bgra8Unorm]), Some(F::Bgra8Unorm));
+        assert_eq!(pick_surface_format(&[F::Rgba16Float, F::Rgba8Unorm, F::Bgra8Unorm]), Some(F::Bgra8Unorm));
+        assert_eq!(pick_surface_format(&[F::Rgba16Float, F::Rgba8UnormSrgb, F::Rgba8Unorm]), Some(F::Rgba8Unorm));
+    }
+
+    #[test]
+    fn without_an_eight_bit_format_the_first_non_srgb_one_is_kept() {
+        assert_eq!(pick_surface_format(&[F::Bgra8UnormSrgb, F::Rgba16Float, F::Rgb10a2Unorm]), Some(F::Rgba16Float));
+        assert_eq!(pick_surface_format(&[F::Rgba16Float]), Some(F::Rgba16Float));
+    }
+
+    #[test]
+    fn only_srgb_or_no_formats_give_none() {
+        assert_eq!(pick_surface_format(&[F::Bgra8UnormSrgb, F::Rgba8UnormSrgb]), None);
+        assert_eq!(pick_surface_format(&[]), None);
     }
 }

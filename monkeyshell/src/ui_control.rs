@@ -236,7 +236,9 @@ impl App {
         let response = match op {
             UiOp::State => ok(self.ui_state()),
             UiOp::FrameStats => {
-                let _ = reply.send(ok(self.latency_probe.snapshot(Instant::now())));
+                let mut stats = self.latency_probe.snapshot(Instant::now());
+                stats["surface_format"] = json!(self.renderer.as_ref().map(|renderer| renderer.surface_format_name()));
+                let _ = reply.send(ok(stats));
                 return;
             }
             UiOp::Action { name } => self.ui_action(&name),

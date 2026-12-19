@@ -403,7 +403,7 @@ impl<'window> Renderer<'window> {
             .ok_or(RendererInitError::UnsupportedSurface)?;
 
         let capabilities = surface.get_capabilities(&adapter);
-        if let Some(format) = capabilities.formats.iter().copied().find(|f| !f.is_srgb()) {
+        if let Some(format) = pipeline::pick_surface_format(&capabilities.formats) {
             surface_config.format = format;
         }
         let alpha_modes = capabilities.alpha_modes.clone();
@@ -1484,6 +1484,10 @@ impl<'window> Renderer<'window> {
             }
         }
         widths
+    }
+
+    pub fn surface_format_name(&self) -> String {
+        format!("{:?}", self.surface_config.format)
     }
 
     pub fn measure_cell_size(font_family: &str, font_size: f32) -> (f32, f32) {
