@@ -211,13 +211,24 @@ impl StreamParser {
         events.push(ClaudeEvent::Usage(info));
         if is_error {
             let message = if result_text.trim().is_empty() {
-                "Claude reported an error.".to_string()
+                FAILURE_CLAUDE_ERROR.to_string()
             } else {
                 result_text.trim().to_string()
             };
             events.push(ClaudeEvent::Failed(message));
         }
     }
+}
+
+pub const FAILURE_CODE_PREFIX: &str = "@code:";
+pub const FAILURE_CLAUDE_ERROR: &str = "@code:claude_error";
+
+pub fn failure_timeout(seconds: u64) -> String {
+    format!("{FAILURE_CODE_PREFIX}timeout:{seconds}")
+}
+
+pub fn failure_output_cap(bytes: usize) -> String {
+    format!("{FAILURE_CODE_PREFIX}output_cap:{bytes}")
 }
 
 pub fn ask_args(prompt: &str, model: Option<&str>) -> Vec<String> {
@@ -531,10 +542,10 @@ impl ClaudeRun {
             let success = status.is_some_and(|s| s.success());
             if timed_out.load(Ordering::SeqCst) {
                 let seconds = timeout.map_or(0, |limit| limit.as_secs());
-                let _ = tx.send(ClaudeEvent::Failed(format!("stopped: it ran longer than {seconds} s")));
+                let _ = tx.send(ClaudeEvent::Failed(failure_timeout(seconds)));
             } else if truncated {
                 let cap = max_output.unwrap_or(0);
-                let _ = tx.send(ClaudeEvent::Failed(format!("stopped: the output went over {cap} bytes")));
+                let _ = tx.send(ClaudeEvent::Failed(failure_output_cap(cap)));
             } else if !success && !stderr_text.trim().is_empty() {
                 let _ = tx.send(ClaudeEvent::Failed(stderr_text.trim().to_string()));
             } else {
@@ -979,7 +990,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         assert_eq!(events[1], ClaudeEvent::Failed("boom".to_string()));
         let mut parser = StreamParser::new();
         let events = feed_all(&mut parser, "{\"type\":\"result\",\"is_error\":true}\n");
-        assert_eq!(events.last(), Some(&ClaudeEvent::Failed("Claude reported an error.".to_string())));
+        assert_eq!(events.last(), Some(&ClaudeEvent::Failed(FAILURE_CLAUDE_ERROR.to_string())));
     }
 
     #[test]
@@ -1112,7 +1123,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         let started = Instant::now();
         let events = collect_until_done(&ClaudeRun::start_command(spec));
         assert!(started.elapsed() < Duration::from_secs(20));
-        assert!(matches!(events.last(), Some(ClaudeEvent::Failed(message)) if message.contains("longer than")), "{events:?}");
+        assert!(matches!(events.last(), Some(ClaudeEvent::Failed(message)) if message.starts_with(FAILURE_CODE_PREFIX) && message.contains("timeout:")), "{events:?}");
         let pid: i32 = std::fs::read_to_string(&pidfile).unwrap().trim().parse().unwrap();
         let deadline = Instant::now() + Duration::from_secs(10);
         while process_alive(pid) && Instant::now() < deadline {
@@ -1132,13 +1143,20 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
     }
 
     #[test]
+    fn failure_codes_are_stable_strings_with_the_reserved_prefix() {
+        assert_eq!(failure_timeout(30), "@code:timeout:30");
+        assert_eq!(failure_output_cap(1000), "@code:output_cap:1000");
+        assert!(FAILURE_CLAUDE_ERROR.starts_with(FAILURE_CODE_PREFIX));
+    }
+
+    #[test]
     fn output_over_the_cap_is_cut_and_the_run_is_stopped() {
         let mut spec = sh("yes");
         spec.max_output = Some(1000);
         spec.timeout = Some(Duration::from_secs(30));
         let events = collect_until_done(&ClaudeRun::start_command(spec));
         assert_eq!(joined_text(&events).len(), 1000);
-        assert!(matches!(events.last(), Some(ClaudeEvent::Failed(message)) if message.contains("went over 1000")), "{events:?}");
+        assert!(matches!(events.last(), Some(ClaudeEvent::Failed(message)) if *message == failure_output_cap(1000)), "{events:?}");
     }
 
     #[test]

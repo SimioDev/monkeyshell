@@ -126,6 +126,13 @@ impl App {
         true
     }
 
+    pub(crate) fn retry_ask(&mut self) {
+        match self.plugin_retry.clone() {
+            Some((plugin_id, action_id)) => self.run_plugin_action(&plugin_id, &action_id),
+            None => self.ask_claude(),
+        }
+    }
+
     fn show_plugin_failure(&mut self, title: &str, message: &str) {
         self.claude_open = true;
         self.claude_dirty = true;
@@ -152,6 +159,7 @@ impl App {
         let Some(pane_id) = self.tabs.get(self.active_tab).map(|tab| tab.focused) else {
             return;
         };
+        self.plugin_retry = Some((plugin_id.to_string(), action_id.to_string()));
         let input = self.panes.get(&pane_id).and_then(|pane| plugin_input_for(pane, action.input));
         let Some(input) = input else {
             self.show_plugin_failure(&action.label, missing_input_message(action.input));
@@ -429,6 +437,41 @@ mod tests {
     }
 
     #[test]
+    fn retry_after_a_plugin_failure_runs_that_plugin_again_with_its_name_as_title() {
+        let (mut app, root) = app_with_store("retry");
+        install_enabled(&mut app, &root, "none", "panel", "echo x >> ../count; exit 3");
+        let count_path = app.plugin_store.list()[0].dir.join("../count");
+
+        app.run_plugin_action("demo", "go");
+        wait_for_run(&mut app);
+        let Some(ClaudeStatus::Failed(message)) = app.claude_status.clone() else {
+            panic!("expected a failure, got {:?}", app.claude_status);
+        };
+        assert_eq!(message, "@code:command_failed");
+        let plugin = app.plugin_retry.as_ref().map(|_| app.claude_title.as_str());
+        let (title, body, settings) = monkeyshell_ui::ask::failure_copy(&message, "a", "b", plugin);
+        assert_eq!(title, "Shout");
+        assert!(body.contains("This plugin could not complete the task."), "{body}");
+        assert!(!settings);
+
+        app.retry_ask();
+        assert_eq!(app.claude_status, Some(ClaudeStatus::Running));
+        wait_for_run(&mut app);
+        assert_eq!(std::fs::read_to_string(count_path).unwrap().lines().count(), 2);
+
+        app.close_claude_panel();
+        assert_eq!(app.plugin_retry, None);
+    }
+
+    #[test]
+    fn the_codes_the_panel_crate_emits_are_all_translated_by_the_ui() {
+        use monkeyshell_ui::ask::failure_detail;
+        assert_eq!(failure_detail(monkeyshell_panel::FAILURE_CLAUDE_ERROR), "Claude reported an error.");
+        assert_eq!(failure_detail(&monkeyshell_panel::failure_timeout(7)), "Stopped: it ran longer than 7 s");
+        assert_eq!(failure_detail(&monkeyshell_panel::failure_output_cap(99)), "Stopped: the output went over 99 bytes");
+    }
+
+    #[test]
     fn a_disabled_plugin_neither_shows_in_the_menu_nor_runs() {
         let (mut app, root) = app_with_store("disabled");
         install_enabled(&mut app, &root, "none", "panel", "echo ran");
@@ -693,7 +736,7 @@ mod tests {
         app.run_plugin_action("demo", "go");
         wait_for_run(&mut app);
 
-        assert!(matches!(&app.claude_status, Some(ClaudeStatus::Failed(m)) if m.contains("longer than 1 s")), "{:?}", app.claude_status);
+        assert!(matches!(&app.claude_status, Some(ClaudeStatus::Failed(m)) if *m == monkeyshell_panel::failure_timeout(1)), "{:?}", app.claude_status);
         assert!(app.claude_open);
     }
 
@@ -706,7 +749,7 @@ mod tests {
         wait_for_run(&mut app);
 
         assert_eq!(app.claude_text.len(), PLUGIN_MAX_OUTPUT_BYTES);
-        assert!(matches!(&app.claude_status, Some(ClaudeStatus::Failed(m)) if m.contains("went over")), "{:?}", app.claude_status);
+        assert!(matches!(&app.claude_status, Some(ClaudeStatus::Failed(m)) if *m == monkeyshell_panel::failure_output_cap(PLUGIN_MAX_OUTPUT_BYTES)), "{:?}", app.claude_status);
         assert!(app.claude_open, "a failed plugin must always be shown");
     }
 

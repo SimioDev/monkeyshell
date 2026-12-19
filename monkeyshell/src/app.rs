@@ -202,6 +202,7 @@ pub(crate) preferences_focus_search: bool,
     pub(crate) plugin_pending: Option<monkeyshell_plugin::Manifest>,
     pub(crate) plugin_message: Option<String>,
     pub(crate) plugin_target: Option<(monkeyshell_plugin::Output, PaneId)>,
+    pub(crate) plugin_retry: Option<(String, String)>,
     pub(crate) plugin_import_path: String,
     pub(crate) plugin_export_path: String,
     pub(crate) claude_binary: String,
@@ -400,6 +401,7 @@ preferences_focus_search: false,
             plugin_pending: None,
             plugin_message: None,
             plugin_target: None,
+            plugin_retry: None,
             plugin_import_path: String::new(),
             plugin_export_path: String::new(),
             claude_binary: std::env::var("MONKEYSHELL_CLAUDE_BIN").unwrap_or_else(|_| "claude".to_string()),
@@ -1764,6 +1766,7 @@ close_dont_ask_again: false,
         self.claude_started = None;
         self.claude_finished_ms = None;
         self.plugin_target = None;
+        self.plugin_retry = None;
         self.claude_compose = None;
         if let Some(run) = self.claude_run.take() {
             run.cancel();
@@ -1869,6 +1872,7 @@ close_dont_ask_again: false,
             run.cancel();
         }
         self.claude_open = false;
+        self.plugin_retry = None;
         self.claude_compose = None;
         self.claude_status = None;
         self.claude_dirty = true;
@@ -1892,9 +1896,9 @@ close_dont_ask_again: false,
                     self.claude_status = Some(if success {
                         ClaudeStatus::Done
                     } else if from_plugin {
-                        ClaudeStatus::Failed(tr("ask.failed_plugin").to_string())
+                        ClaudeStatus::Failed("@code:command_failed".to_string())
                     } else {
-                        ClaudeStatus::Failed(tr("ask.failed_claude").to_string())
+                        ClaudeStatus::Failed("@code:claude_failed".to_string())
                     });
                     if success {
                         self.deliver_plugin_output();

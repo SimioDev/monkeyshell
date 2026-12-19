@@ -49,7 +49,24 @@ pub fn status_chip(phase: Phase, elapsed: Option<&str>) -> Option<(ChipKind, Str
     }
 }
 
-pub fn failure_copy(message: &str, not_found: &str, nothing: &str) -> (String, String, bool) {
+const CODE_PREFIX: &str = "@code:";
+
+pub fn failure_detail(message: &str) -> String {
+    let Some(code) = message.strip_prefix(CODE_PREFIX) else {
+        return message.to_string();
+    };
+    let (name, arg) = code.split_once(':').unwrap_or((code, ""));
+    match name {
+        "claude_error" => tr("ask.err.claude_error").to_string(),
+        "claude_failed" => tr("ask.failed_claude").to_string(),
+        "command_failed" => tr("ask.failed_plugin").to_string(),
+        "timeout" => tr_args("ask.err.timeout", &[("seconds", arg)]),
+        "output_cap" => tr_args("ask.err.output_cap", &[("bytes", arg)]),
+        _ => tr("ask.err.unknown").to_string(),
+    }
+}
+
+pub fn failure_copy(message: &str, not_found: &str, nothing: &str, plugin: Option<&str>) -> (String, String, bool) {
     if message == not_found {
         return (
             tr("ask.cli_missing.title").to_string(),
@@ -64,7 +81,15 @@ pub fn failure_copy(message: &str, not_found: &str, nothing: &str) -> (String, S
             false,
         );
     }
-    (tr("ask.error.title").to_string(), message.to_string(), false)
+    let detail = failure_detail(message);
+    match plugin {
+        Some(name) => {
+            let generic = tr("ask.plugin_failed");
+            let body = if detail.trim().is_empty() { generic.to_string() } else { format!("{generic}\n\n{detail}") };
+            (name.to_string(), body, false)
+        }
+        None => (tr("ask.error.title").to_string(), detail, false),
+    }
 }
 
 pub fn first_command_line(block: &str) -> Option<String> {
@@ -571,16 +596,38 @@ mod tests {
 
     #[test]
     fn failures_get_a_short_title_and_an_actionable_body() {
-        let (title, body, settings) = failure_copy(NOT_FOUND, NOT_FOUND, NOTHING);
+        let (title, body, settings) = failure_copy(NOT_FOUND, NOT_FOUND, NOTHING, None);
         assert_eq!(title, "Claude CLI not found");
         assert!(body.contains("Preferences > Features"));
         assert!(settings);
-        let (title, _, settings) = failure_copy(NOTHING, NOT_FOUND, NOTHING);
+        let (title, _, settings) = failure_copy(NOTHING, NOT_FOUND, NOTHING, None);
         assert_eq!(title, "Nothing to explain yet");
         assert!(!settings);
-        let (title, body, _) = failure_copy("boom", NOT_FOUND, NOTHING);
+        let (title, body, _) = failure_copy("boom", NOT_FOUND, NOTHING, None);
         assert_eq!(title, "Claude could not answer");
         assert_eq!(body, "boom");
+    }
+
+    #[test]
+    fn a_plugin_failure_is_titled_with_the_plugin_and_never_says_claude() {
+        let (title, body, settings) = failure_copy("@code:timeout:30", NOT_FOUND, NOTHING, Some("Shout"));
+        assert_eq!(title, "Shout");
+        assert!(body.starts_with("This plugin could not complete the task."), "{body}");
+        assert!(body.ends_with("Stopped: it ran longer than 30 s"), "{body}");
+        assert!(!settings);
+        assert!(!body.contains("Claude"));
+        let (_, body, _) = failure_copy("raw stderr", NOT_FOUND, NOTHING, Some("Shout"));
+        assert!(body.ends_with("raw stderr"));
+    }
+
+    #[test]
+    fn failure_codes_are_translated_and_unknown_ones_degrade_to_a_generic_text() {
+        assert_eq!(failure_detail("@code:claude_error"), "Claude reported an error.");
+        assert_eq!(failure_detail("@code:output_cap:1000"), "Stopped: the output went over 1000 bytes");
+        assert_eq!(failure_detail("@code:command_failed"), "The command exited with an error.");
+        assert_eq!(failure_detail("@code:from_the_future"), "Something went wrong.");
+        assert_eq!(failure_detail("plain stderr"), "plain stderr");
+        assert_eq!(failure_detail("@code:"), "Something went wrong.");
     }
 
     #[test]

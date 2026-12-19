@@ -517,9 +517,10 @@ impl App {
         } else {
             claude_footer(self.claude_usage.as_ref(), elapsed_ms, show_usage)
         };
+        let plugin_name = self.plugin_retry.as_ref().map(|_| self.claude_title.as_str());
         let failure_copy = failure
             .as_deref()
-            .map(|message| ask::failure_copy(message, CLAUDE_NOT_FOUND_MESSAGE, CLAUDE_NOTHING_TO_EXPLAIN));
+            .map(|message| ask::failure_copy(message, CLAUDE_NOT_FOUND_MESSAGE, CLAUDE_NOTHING_TO_EXPLAIN, plugin_name));
         let mut compose_state = self.claude_compose.take();
         let mut preview = String::new();
         let reply_language = self.config.claude.reply_language.clone();
@@ -584,7 +585,7 @@ impl App {
             self.open_preferences();
             self.preferences_section = PreferencesSection::Features;
         } else if result.ask_again {
-            self.ask_claude();
+            self.retry_ask();
         } else if result.close {
             self.close_claude_panel();
         } else if result.send {
