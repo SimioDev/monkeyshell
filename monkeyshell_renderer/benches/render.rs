@@ -183,5 +183,88 @@ fn bench_build_row(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, bench_build_row);
+fn code_cells(cols: usize) -> Vec<monkeyshell_vt::Cell> {
+    let text = "if (a->b != c && d >= e) { x => y; } // www::path === z !== w <= v";
+    text.chars()
+        .cycle()
+        .take(cols)
+        .map(|c| monkeyshell_vt::Cell { c, bg: DEFAULT_BG, ..monkeyshell_vt::Cell::default() })
+        .collect()
+}
+
+fn bench_ligature_rows(c: &mut Criterion) {
+    let family = "JetBrainsMono Nerd Font Mono";
+    let (cell_width, cell_height) = Renderer::measure_cell_size(family, 16.0);
+    let metrics = glyphon::Metrics::new(16.0, cell_height);
+    let mut font_system = glyphon::FontSystem::new();
+    let attrs = glyphon::Attrs::new().family(glyphon::Family::Name(family));
+    let mut swash_cache = glyphon::SwashCache::new();
+    let cells = code_cells(80);
+    let mut group = c.benchmark_group("ligature_rows");
+    for (name, ligatures) in [("off", false), ("on", true)] {
+        let style = monkeyshell_renderer::RowStyle { ligatures, ..monkeyshell_renderer::RowStyle::default() };
+        let mut warm = GlyphCache::default();
+        group.bench_function(BenchmarkId::new("warm", name), |b| {
+            b.iter(|| {
+                let row = Renderer::build_row_styled(
+                    &mut warm,
+                    &mut font_system,
+                    &mut swash_cache,
+                    metrics,
+                    &attrs,
+                    black_box(&cells),
+                    0,
+                    80,
+                    cell_width,
+                    cell_height,
+                    16.0,
+                    DEFAULT_BG,
+                    1.0,
+                    false,
+                    1000.0,
+                    800.0,
+                    None,
+                    0.0,
+                    0.0,
+                    &style,
+                );
+                black_box(row);
+            })
+        });
+        group.bench_function(BenchmarkId::new("cold", name), |b| {
+            b.iter_batched(
+                GlyphCache::default,
+                |mut cold| {
+                    let row = Renderer::build_row_styled(
+                        &mut cold,
+                        &mut font_system,
+                        &mut swash_cache,
+                        metrics,
+                        &attrs,
+                        black_box(&cells),
+                        0,
+                        80,
+                        cell_width,
+                        cell_height,
+                        16.0,
+                        DEFAULT_BG,
+                        1.0,
+                        false,
+                        1000.0,
+                        800.0,
+                        None,
+                        0.0,
+                        0.0,
+                        &style,
+                    );
+                    black_box(row);
+                },
+                BatchSize::SmallInput,
+            )
+        });
+    }
+    group.finish();
+}
+
+criterion_group!(benches, bench_build_row, bench_ligature_rows);
 criterion_main!(benches);

@@ -34,9 +34,9 @@ fn is_operator(c: char) -> bool {
     c.is_ascii_graphic() && !c.is_ascii_alphanumeric()
 }
 
-pub(crate) fn run_may_ligate(text: &str) -> bool {
-    let chars: Vec<char> = text.chars().collect();
-    chars.windows(2).any(|pair| is_operator(pair[0]) && is_operator(pair[1])) || text.contains("www")
+pub(crate) fn cells_may_ligate(cells: &[monkeyshell_vt::Cell]) -> bool {
+    cells.windows(2).any(|pair| is_operator(pair[0].c) && is_operator(pair[1].c))
+        || cells.windows(3).any(|triple| triple.iter().all(|cell| cell.c == 'w'))
 }
 
 pub(crate) fn same_run_style(a: &monkeyshell_vt::Cell, b: &monkeyshell_vt::Cell) -> bool {
@@ -200,32 +200,32 @@ impl Renderer<'_> {
                 && Self::box_drawing_quads(cell.c, cell_width, cell_height).is_none()
         };
         for range in partition_runs(row, candidate, cursor_col) {
-            let text: String = row[range.clone()].iter().map(|cell| cell.c).collect();
-            if !run_may_ligate(&text) {
+            if !cells_may_ligate(&row[range.clone()]) {
                 continue;
             }
+            let text: String = row[range.clone()].iter().map(|cell| cell.c).collect();
             let first = &row[range.start];
-            let key = (text.clone(), first.bold, first.italic, metrics.font_size.to_bits());
-            let cells = match glyph_cache.shaped_runs.get(&key) {
-                Some(cells) => cells.clone(),
-                None => {
-                    let mut run_attrs = attrs.clone();
-                    if first.bold {
-                        run_attrs = run_attrs.weight(glyphon::Weight::BOLD);
-                    }
-                    if first.italic {
-                        run_attrs = run_attrs.style(glyphon::Style::Italic);
-                    }
-                    let shaped = Self::shape_ligature_run(font_system, metrics, &run_attrs, &text, cell_width);
-                    if glyph_cache.shaped_runs.len() >= SHAPED_RUN_CACHE_CAPACITY {
-                        glyph_cache.shaped_runs.clear();
-                    }
-                    glyph_cache.shaped_runs.insert(key, shaped.clone());
-                    shaped
+            let style = (first.bold, first.italic, metrics.font_size.to_bits());
+            if glyph_cache.shaped_runs.get(&style).is_none_or(|runs| !runs.contains_key(&text)) {
+                let mut run_attrs = attrs.clone();
+                if first.bold {
+                    run_attrs = run_attrs.weight(glyphon::Weight::BOLD);
                 }
-            };
-            for (offset, cell) in cells.into_iter().enumerate() {
-                plan[range.start + offset] = cell;
+                if first.italic {
+                    run_attrs = run_attrs.style(glyphon::Style::Italic);
+                }
+                let shaped = Self::shape_ligature_run(font_system, metrics, &run_attrs, &text, cell_width);
+                if glyph_cache.shaped_run_count >= SHAPED_RUN_CACHE_CAPACITY {
+                    glyph_cache.shaped_runs.clear();
+                    glyph_cache.shaped_run_count = 0;
+                }
+                glyph_cache.shaped_runs.entry(style).or_default().insert(text.clone(), shaped);
+                glyph_cache.shaped_run_count += 1;
+            }
+            if let Some(cells) = glyph_cache.shaped_runs.get(&style).and_then(|runs| runs.get(&text)) {
+                for (offset, cell) in cells.iter().enumerate() {
+                    plan[range.start + offset] = *cell;
+                }
             }
         }
         plan
@@ -331,12 +331,13 @@ mod tests {
 
     #[test]
     fn the_gate_needs_two_adjacent_operators_or_www() {
-        assert!(run_may_ligate("->"));
-        assert!(run_may_ligate("a!=b"));
-        assert!(run_may_ligate("www"));
-        assert!(!run_may_ligate("foo"));
-        assert!(!run_may_ligate("a-b"));
-        assert!(!run_may_ligate("x"));
+        assert!(cells_may_ligate(&cells("->")));
+        assert!(cells_may_ligate(&cells("a!=b")));
+        assert!(cells_may_ligate(&cells("www")));
+        assert!(!cells_may_ligate(&cells("foo")));
+        assert!(!cells_may_ligate(&cells("a-b")));
+        assert!(!cells_may_ligate(&cells("x")));
+        assert!(!cells_may_ligate(&cells("ww")));
     }
 
     #[test]
@@ -535,14 +536,13 @@ mod tests {
         let mut glyph_cache = GlyphCache::default();
         let row = cells("->");
         let first = Renderer::plan_row_ligatures(&mut glyph_cache, &mut font_system, metrics, &attrs, &row, cell_width, cell_height, None);
-        assert_eq!(glyph_cache.shaped_runs.len(), 1);
+        assert_eq!(glyph_cache.shaped_run_count, 1);
         let second = Renderer::plan_row_ligatures(&mut glyph_cache, &mut font_system, metrics, &attrs, &row, cell_width, cell_height, None);
-        assert_eq!(glyph_cache.shaped_runs.len(), 1);
+        assert_eq!(glyph_cache.shaped_run_count, 1);
         assert_eq!(first, second);
-        for i in 0..SHAPED_RUN_CACHE_CAPACITY {
-            glyph_cache.shaped_runs.insert((format!("k{i}"), false, false, 0), Vec::new());
-        }
+        glyph_cache.shaped_run_count = SHAPED_RUN_CACHE_CAPACITY;
         Renderer::plan_row_ligatures(&mut glyph_cache, &mut font_system, metrics, &attrs, &cells("=>"), cell_width, cell_height, None);
-        assert!(glyph_cache.shaped_runs.len() <= SHAPED_RUN_CACHE_CAPACITY);
+        assert_eq!(glyph_cache.shaped_run_count, 1);
+        assert_eq!(glyph_cache.shaped_runs.values().map(|runs| runs.len()).sum::<usize>(), 1);
     }
 }

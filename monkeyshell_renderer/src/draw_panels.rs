@@ -413,14 +413,20 @@ impl<'window> Renderer<'window> {
         let mut row_render = RowRender::default();
 
         let ligature_plan = if style.ligatures {
-            let row_cells: Vec<monkeyshell_vt::Cell> =
-                (0..cols).map(|col| cells.get(row * cols + col).copied().unwrap_or_default()).collect();
+            let owned: Vec<monkeyshell_vt::Cell>;
+            let row_cells: &[monkeyshell_vt::Cell] = match cells.get(row * cols..(row + 1) * cols) {
+                Some(slice) => slice,
+                None => {
+                    owned = (0..cols).map(|col| cells.get(row * cols + col).copied().unwrap_or_default()).collect();
+                    &owned
+                }
+            };
             Self::plan_row_ligatures(
                 glyph_cache,
                 font_system,
                 metrics,
                 attrs,
-                &row_cells,
+                row_cells,
                 cell_width,
                 cell_height,
                 cursor.map(|(col, _)| col),
