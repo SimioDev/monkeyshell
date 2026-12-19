@@ -77,6 +77,36 @@ cd monkeyshell
 
 `install.sh` installs the binary to `~/.local/bin`, the icons and a desktop entry. Inside a release it installs the bundled binary; in a clone it builds in release mode first (several minutes). Run it again to update.
 
+## Command line and default terminal
+
+```sh
+monkeyshell [OPTIONS] [-e COMMAND [ARGS...]]
+monkeyshell [OPTIONS] -- COMMAND [ARGS...]
+```
+
+| Option | Effect |
+|---|---|
+| `-e`, `-x`, `--execute COMMAND [ARGS...]` | Run the command without a shell. Everything after `-e` belongs to the command. If the first word has spaces or shell characters (`-e 'echo hi; sleep 1'`) it is a command string that runs through `$SHELL -c`, as Terminator does, and the words after it are read as options of MonkeyShell (`-e 'echo hi' --working-directory /tmp`). |
+| `-c`, `--shell-command STRING` | Run `STRING` with `$SHELL -c`. Not combinable with `-e`. |
+| `--hold` | Keep the pane open when the command ends (the default for `-e` is to close it). |
+| `--working-directory DIR`, `--cwd DIR` | Start in `DIR`. A path that is not a directory prints a warning and uses the usual directory. |
+| `-l`, `--layout NAME` | Open the saved layout `NAME` (ignored, with a warning, together with a command). |
+| `-p`, `--profile NAME` | Use the profile `NAME`. A profile other than the running one starts a new instance. |
+| `-T`, `--title TEXT` | Name of the new tab. |
+| `--new-tab` | Open a tab in the running instance (the default). |
+| `--new-instance`, `--no-single-instance` | Start a separate process with its own window. |
+| `--list-profiles`, `--list-layouts` | Print the names, one per line, and exit. |
+| `-m`, `-f`, `-b`, `--geometry` | Accepted and sent with the request; they have no effect yet. |
+| `-V`, `--version`, `-h`, `--help` | Print and exit. These stay in English. |
+
+Exit codes: 0 success, 1 the window could not start, 2 usage error or unknown profile, 4 the request was rejected (unknown layout, command that cannot run).
+
+### One window per user
+
+The first `monkeyshell` becomes the primary instance and listens on `$XDG_RUNTIME_DIR/monkeyshell/main.sock` (mode 0600, directory 0700, the peer must be the same user). Later launches send their request there, print any warning and exit, and the primary opens a new tab with the requested directory, command, layout and title and asks the compositor for attention. A launch with no arguments, or with only `--working-directory`, which is how `Ctrl+Alt+T` and "Open in Terminal" start a terminal, therefore opens a tab in the window you already have; with no instance running it just starts one. If the primary does not answer within 10 seconds the launch opens its own window instead of waiting. `main.lock` (an `flock`, released by the kernel when the process dies) decides who is primary, so a stale socket after a crash cleans itself up and two simultaneous launches give one window with two tabs.
+
+Limits worth knowing: the new tab runs with the environment of the primary instance, not of the command that launched it (`VIRTUAL_ENV` or a modified `PATH` do not travel); on GNOME/Wayland the existing window is marked as "wants attention" and shown in the notification, it is not raised, because winit 0.30 cannot hand over an activation token to a live window (real focus needs a D-Bus activation, planned for a later release); `--wait`, `--split` and the window options are not implemented yet.
+
 ## Configuration
 
 Settings live in `~/.config/monkeyshell/monkeyshell.toml` and are edited from Preferences. Every key is optional and a malformed value falls back to its default without discarding the rest of the file. The `[terminal]` section:
