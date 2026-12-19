@@ -734,7 +734,7 @@ impl ChangesState {
                 Err(mpsc::TryRecvError::Empty) => {}
                 Err(mpsc::TryRecvError::Disconnected) => {
                     self.status_rx = None;
-                    self.load = ChangesLoad::Failed(ChangesError::Failed("the git worker stopped unexpectedly".to_string()));
+                    self.load = ChangesLoad::Failed(ChangesError::Failed(monkeyshell_ui::tr("changes.err.worker_stopped").to_string()));
                     changed = true;
                 }
             }
@@ -752,7 +752,7 @@ impl ChangesState {
                 Err(mpsc::TryRecvError::Disconnected) => {
                     let path = path.clone();
                     self.diff_pending = None;
-                    self.diffs.insert(path, Err(ChangesError::Failed("the git worker stopped unexpectedly".to_string())));
+                    self.diffs.insert(path, Err(ChangesError::Failed(monkeyshell_ui::tr("changes.err.worker_stopped").to_string())));
                     changed = true;
                 }
             }

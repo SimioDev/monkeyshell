@@ -231,6 +231,10 @@ pub fn failure_output_cap(bytes: usize) -> String {
     format!("{FAILURE_CODE_PREFIX}output_cap:{bytes}")
 }
 
+pub fn failure_start(program: &str, error: &str) -> String {
+    format!("{FAILURE_CODE_PREFIX}start_failed:{program}\u{1f}{error}")
+}
+
 pub fn ask_args(prompt: &str, model: Option<&str>) -> Vec<String> {
     let mut args: Vec<String> = [
         "-p",
@@ -458,7 +462,7 @@ impl ClaudeRun {
         let mut child = match spawned {
             Ok(child) => child,
             Err(err) => {
-                let _ = tx.send(ClaudeEvent::Failed(format!("could not start `{}`: {err}", spec.program)));
+                let _ = tx.send(ClaudeEvent::Failed(failure_start(&spec.program, &err.to_string())));
                 return ClaudeRun { events: rx, child: child_slot };
             }
         };
@@ -702,7 +706,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         let run = ClaudeRun::start("/nonexistent/definitely-not-claude", "x", None);
         let events = collect_until_done(&run);
         match events.last() {
-            Some(ClaudeEvent::Failed(message)) => assert!(message.contains("could not start"), "{message}"),
+            Some(ClaudeEvent::Failed(message)) => assert!(message.starts_with("@code:start_failed:"), "{message}"),
             other => panic!("expected a Failed event, got {other:?}"),
         }
     }
@@ -920,7 +924,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
             ..CommandSpec::default()
         });
         let events = collect_until_done(&run);
-        assert!(events.iter().any(|e| matches!(e, ClaudeEvent::Failed(m) if m.contains("could not start"))));
+        assert!(events.iter().any(|e| matches!(e, ClaudeEvent::Failed(m) if m.starts_with("@code:start_failed:"))));
     }
 
     fn delta(text: &str) -> String {

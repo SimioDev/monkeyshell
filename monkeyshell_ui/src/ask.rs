@@ -60,6 +60,10 @@ pub fn failure_detail(message: &str) -> String {
         "claude_error" => tr("ask.err.claude_error").to_string(),
         "claude_failed" => tr("ask.failed_claude").to_string(),
         "command_failed" => tr("ask.failed_plugin").to_string(),
+        "start_failed" => {
+            let (program, error) = arg.split_once('\u{1f}').unwrap_or((arg, ""));
+            tr_args("ask.err.start_failed", &[("program", program), ("error", error)])
+        }
         "timeout" => tr_args("ask.err.timeout", &[("seconds", arg)]),
         "output_cap" => tr_args("ask.err.output_cap", &[("bytes", arg)]),
         _ => tr("ask.err.unknown").to_string(),
@@ -627,6 +631,10 @@ mod tests {
         assert_eq!(failure_detail("@code:command_failed"), "The command exited with an error.");
         assert_eq!(failure_detail("@code:from_the_future"), "Something went wrong.");
         assert_eq!(failure_detail("plain stderr"), "plain stderr");
+        assert_eq!(
+            failure_detail("@code:start_failed:claude\u{1f}No such file or directory"),
+            "Could not start `claude`: No such file or directory"
+        );
         assert_eq!(failure_detail("@code:"), "Something went wrong.");
     }
 
