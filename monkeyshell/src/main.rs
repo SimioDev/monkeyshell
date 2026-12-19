@@ -11,6 +11,7 @@ mod cli;
 mod branch_cache;
 mod context_menu;
 mod control_socket;
+mod drop_paste;
 mod open_request;
 mod changes_panel;
 mod event_handler;

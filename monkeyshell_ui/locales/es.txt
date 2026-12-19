@@ -458,3 +458,4 @@ prefs.ime_desc = Componer acentos y caracteres con el método de entrada del sis
 focus_mode.click = Foco con clic
 focus_mode.sloppy = El foco sigue al ratón
 cli.position_ignored = la posición de la ventana se ignora en Wayland
+drop.rejected = El nombre soltado contiene caracteres de control y no se pegó

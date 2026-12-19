@@ -216,6 +216,7 @@ pub(crate) close_dont_ask_again: bool,
     pub(crate) ui_waiters: Vec<crate::ui_control::UiWaiter>,
     pub(crate) single_instance: Option<crate::single_instance::SingleInstance>,
     pub(crate) window_plan: crate::window_options::WindowPlan,
+    pub(crate) drop_buffer: Vec<PathBuf>,
 }
 
 type TitleRenderData = (PixelRect, String, Option<String>, bool, bool, Option<AgentStatus>, PaneId);
@@ -404,6 +405,7 @@ close_dont_ask_again: false,
             ui_waiters: Vec::new(),
             single_instance: None,
             window_plan: crate::window_options::WindowPlan::default(),
+            drop_buffer: Vec::new(),
         }
     }
 

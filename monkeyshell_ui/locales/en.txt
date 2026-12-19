@@ -458,3 +458,4 @@ prefs.ime_desc = Compose accents and characters with the system input method
 focus_mode.click = Click to focus
 focus_mode.sloppy = Focus follows the mouse
 cli.position_ignored = the window position is ignored on Wayland
+drop.rejected = The dropped name contains control characters and was not pasted

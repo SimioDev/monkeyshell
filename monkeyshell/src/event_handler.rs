@@ -76,6 +76,7 @@ impl ApplicationHandler for App {
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         self.drain_control_requests();
         self.drain_single_instance();
+        self.flush_dropped_files();
         self.expire_ui_waiters(Instant::now());
         if self.quit_requested {
             event_loop.exit();
@@ -188,9 +189,7 @@ impl App {
                 self.close_preferences();
             }
             if let WindowEvent::DroppedFile(path) = &event {
-                self.preferences_section = PreferencesSection::Plugins;
-                self.preferences_query.clear();
-                self.import_plugin(path);
+                self.handle_dropped_file(path.clone());
                 return;
             }
             match event {
@@ -345,7 +344,7 @@ impl App {
         }
         match event {
             WindowEvent::CloseRequested => self.request_quit(),
-            WindowEvent::DroppedFile(path) => self.import_plugin(&path),
+            WindowEvent::DroppedFile(path) => self.handle_dropped_file(path),
             WindowEvent::Resized(size) => self.handle_resized_event(size),
             WindowEvent::RedrawRequested => {
                 self.redraw();
