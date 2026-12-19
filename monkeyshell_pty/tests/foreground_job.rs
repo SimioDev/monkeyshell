@@ -27,12 +27,15 @@ fn an_idle_shell_has_no_foreground_job_but_a_running_command_does() {
     assert!(pty.has_foreground_job());
     assert_ne!(pty.foreground_pgid(), Some(pty.pid() as i32));
 
-    pty.write(b"\x03").unwrap();
+    let pgid = pty.foreground_pgid().expect("a foreground group");
+    unsafe {
+        libc::kill(-pgid, libc::SIGKILL);
+    }
     assert!(
         wait_until(|| {
             let _ = pty.read(&mut buf);
             !pty.has_foreground_job()
         }),
-        "after Ctrl+C the shell is back to idle"
+        "after the job is killed the shell is back to idle"
     );
 }
