@@ -154,6 +154,13 @@ ime = true                  # input methods and dead keys through the compositor
 
 `focus = "sloppy"` never changes the focus while a mouse button is held (selecting, dragging a divider or a title), while a menu, dialog or overlay is open or while a pane is zoomed. With `ime = true` the text of an input method is typed when it is committed, the text being composed is shown underlined at the cursor (it reaches the program only when committed) and the candidate window is placed at the cursor. Accents and `ñ` from a Spanish keyboard behave the same with the setting on or off; if an input method ever types a character twice, set `ime = false`.
 
+Ligatures are off by default. `[font] ligatures = true` (or the Ligatures switch in Preferences, Global) joins runs of operators such as `->`, `=>`, `!=`, `==`, `>=`, `<=`, `===`, `!==`, `::` and `//` into the ligatures of the font while every character stays in its own cell. The default font, JetBrainsMono Nerd Font Mono, has the `calt` feature they need; a font without it looks the same with the switch on. The run under the cursor, rows that contain wide characters, box drawing and runs that change color or style are drawn cell by cell, and only ASCII symbols are shaped (a run needs two adjacent symbols or `www`).
+
+```toml
+[font]
+ligatures = false           # true joins ->, =>, !=, ==, >=, <=, ===, !==, :: and // into the ligatures of the font
+```
+
 The look of MonkeyShell's own menus and dialogs follows your terminal theme (surfaces, three text levels and an accent derived with WCAG contrast checks) and uses the embedded Ubuntu Sans font. The optional `[ui]` table fine-tunes it; nothing is written until you change it:
 
 ```toml

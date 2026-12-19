@@ -94,6 +94,11 @@ export const CONFIG: CfgSection[] = [
     ],
   },
   {
+    id: 'font',
+    head: '[font]',
+    rows: [{ k: 'ligatures', type: 'bool', def: 'false' }],
+  },
+  {
     id: 'interface',
     head: '[ui]',
     rows: [

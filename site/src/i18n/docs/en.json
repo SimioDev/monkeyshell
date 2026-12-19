@@ -163,6 +163,20 @@
           ]
         },
         {
+          "id": "font",
+          "h": "[font]",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Typography. Ligatures are off by default so the text looks exactly as before."
+            },
+            {
+              "t": "cfg",
+              "section": "font"
+            }
+          ]
+        },
+        {
           "id": "interface",
           "h": "[ui]",
           "blocks": [
@@ -1125,6 +1139,12 @@
       "confirm_before_send": {
         "range": "true or false",
         "d": "Opens a compose box before sending, with an optional question and a read-only preview of what will be sent. Enter sends, Esc cancels. false sends immediately."
+      }
+    },
+    "font": {
+      "ligatures": {
+        "range": "true or false",
+        "d": "Joins runs of operators such as -> => != == >= <= === !== :: // into the ligatures of the font, keeping every character in its cell. It needs a font with contextual alternates: the default JetBrainsMono Nerd Font Mono has them. The cursor line, rows with wide characters, box drawing and runs that change color or style are drawn cell by cell. A bad value is ignored."
       }
     },
     "interface": {

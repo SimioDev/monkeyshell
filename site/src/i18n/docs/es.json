@@ -163,6 +163,20 @@
           ]
         },
         {
+          "id": "font",
+          "h": "[font]",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Tipografía. Las ligaduras están desactivadas por defecto para que el texto se vea igual que antes."
+            },
+            {
+              "t": "cfg",
+              "section": "font"
+            }
+          ]
+        },
+        {
           "id": "interface",
           "h": "[ui]",
           "blocks": [
@@ -1125,6 +1139,12 @@
       "confirm_before_send": {
         "range": "true o false",
         "d": "Abre un cuadro antes de enviar, con una pregunta opcional y una vista previa de solo lectura de lo que se enviará. Enter envía, Esc cancela. false envía de inmediato."
+      }
+    },
+    "font": {
+      "ligatures": {
+        "range": "true o false",
+        "d": "Une secuencias de operadores como -> => != == >= <= === !== :: // con las ligaduras de la fuente, manteniendo cada carácter en su celda. Necesita una fuente con alternativas contextuales: la fuente por defecto, JetBrainsMono Nerd Font Mono, las tiene. La línea del cursor, las filas con caracteres anchos, el dibujo de cajas y los tramos que cambian de color o de estilo se dibujan celda a celda. Un valor incorrecto se ignora."
       }
     },
     "interface": {
