@@ -21,6 +21,7 @@ mod ime;
 mod key_input;
 mod labels;
 mod latency_probe;
+mod wake;
 mod kitty_keyboard;
 mod layout;
 mod layout_sync;
@@ -896,7 +897,7 @@ fn run() -> i32 {
         let _ = std::fs::copy(&config_path, PathBuf::from(backup));
     }
 
-    let event_loop = match EventLoop::new() {
+    let event_loop = match EventLoop::<wake::AppEvent>::with_user_event().build() {
         Ok(event_loop) => event_loop,
         Err(err) => {
             eprintln!("monkeyshell: {}", monkeyshell_ui::tr_args("cli.startup_failed", &[("error", &err.to_string())]));
@@ -916,6 +917,8 @@ fn run() -> i32 {
         eprintln!("monkeyshell: {warning}");
     }
     app.single_instance = instance;
+    wake::install(event_loop.create_proxy());
+    app.start_pty_watch();
     app.config_notice = config_issue;
     if let Some(issue) = app.config_notice.as_ref().map(config_issue_text) {
         app.push_toast(

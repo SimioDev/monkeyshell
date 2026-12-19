@@ -84,6 +84,13 @@ pub(crate) struct UiWaiter {
     deadline: Instant,
 }
 
+#[cfg(test)]
+impl UiWaiter {
+    pub(crate) fn for_test(reply: Sender<Value>) -> UiWaiter {
+        UiWaiter { kind: UiWaiterKind::Sync, reply, deadline: Instant::now() + Duration::from_secs(60) }
+    }
+}
+
 pub(crate) fn ui_control_enabled_from_env() -> bool {
     std::env::var(UI_CONTROL_ENV).is_ok_and(|value| value == "1")
 }

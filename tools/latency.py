@@ -109,17 +109,28 @@ def wait_marker(ms, marker, timeout):
     return False
 
 
-def measure_throughput(ms, workdir, megabytes, yes_lines):
+CODE_TOKENS = ["->", "=>", "!=", "==", ">=", "<=", "===", "!==", "::", "&&", "||", "<<", ">>", "//", "/*", "*/", "www", "foo", "bar_baz", "(x)", "{", "}", "[i]", "= 0;", "+=", "|>", "<-", "..", "?:", "i32", "self.x"]
+
+
+def code_line(rng):
+    return " ".join(rng.choice(CODE_TOKENS) for _ in range(rng.randint(8, 16)))[:79].ljust(79)
+
+
+def measure_throughput(ms, workdir, megabytes, yes_lines, payload="text"):
     result = {}
     big = Path(workdir) / "big.txt"
     rng = random.Random(1)
-    line = ("".join(rng.choice("abcdefghijklmnopqrstuvwxyz0123456789 .,;:-_/") for _ in range(79)) + "\n").encode()
     target = megabytes * 1024 * 1024
     with open(big, "wb") as handle:
         written = 0
         while written < target:
-            handle.write(line * 4096)
-            written += len(line) * 4096
+            if payload == "code":
+                block = "".join(code_line(rng) + "\n" for _ in range(4096)).encode()
+            else:
+                line = ("".join(rng.choice("abcdefghijklmnopqrstuvwxyz0123456789 .,;:-_/") for _ in range(79)) + "\n").encode()
+                block = line * 4096
+            handle.write(block)
+            written += len(block)
     size = big.stat().st_size
     ms.type_text("clear\n")
     time.sleep(0.5)
@@ -215,6 +226,7 @@ def main():
     parser.add_argument("--mode", choices=["cat", "shell"], default="cat")
     parser.add_argument("--inject", choices=["key", "pty"], default="key", help="key: ui_key (requests a redraw, like a real key press); pty: write to the pty only")
     parser.add_argument("--megabytes", type=int, default=50)
+    parser.add_argument("--payload", choices=["text", "code"], default="text")
     parser.add_argument("--yes-lines", type=int, default=5000000)
     parser.add_argument("--idle-seconds", type=float, default=15)
     parser.add_argument("--size", default="1000x700")
@@ -228,13 +240,13 @@ def main():
     runtime = tempfile.mkdtemp(prefix="mslat-xdg-")
     os.chmod(runtime, 0o700)
     os.environ["XDG_RUNTIME_DIR"] = runtime
-    report = {"label": args.label, "machine": machine_info(), "mode": args.mode, "inject": args.inject, "binary": args.binary or "target/debug/monkeyshell"}
+    report = {"label": args.label, "machine": machine_info(), "mode": args.mode, "inject": args.inject, "payload": args.payload, "binary": args.binary or "target/debug/monkeyshell"}
     try:
         with MonkeyShell(binary=args.binary, headless=True, size=(width, height), config_text=args.config) as ms:
             if "latency" not in skip:
                 report["latency"] = measure_keys(ms, args.keys, args.mode, 7, args.inject)
             if "throughput" not in skip:
-                report["throughput"] = measure_throughput(ms, ms.workdir, args.megabytes, args.yes_lines)
+                report["throughput"] = measure_throughput(ms, ms.workdir, args.megabytes, args.yes_lines, args.payload)
             if "idle" not in skip:
                 report["idle"] = idle_with_frames(ms, args.idle_seconds)
             report["load_avg_end"] = os.getloadavg()

@@ -188,6 +188,7 @@ fn handle_connection(stream: UnixStream, requests: Sender<ControlRequest>) {
 fn dispatch_ui(requests: &Sender<ControlRequest>, op: UiOp) -> Option<Value> {
     let (reply, reply_rx) = mpsc::channel();
     requests.send(ControlRequest::Ui { op, reply }).ok()?;
+    crate::wake::wake();
     reply_rx.recv().ok()
 }
 
@@ -212,6 +213,7 @@ fn dispatch(requests: &Sender<ControlRequest>, request: WireRequest) -> Option<V
     if sent.is_err() {
         return None;
     }
+    crate::wake::wake();
     reply_rx.recv().ok()
 }
 
@@ -221,6 +223,7 @@ fn subscribe_and_stream(pane_id: u64, requests: &Sender<ControlRequest>, writer:
     if requests.send(ControlRequest::Subscribe { pane_id, ack, events }).is_err() {
         return;
     }
+    crate::wake::wake();
     let Ok(ack_response) = ack_rx.recv() else { return };
     if write_line(writer, &ack_response).is_err() {
         return;

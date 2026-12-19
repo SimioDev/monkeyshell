@@ -280,6 +280,7 @@ fn handle_connection(mut stream: UnixStream, requests: Sender<OpenRequest>) {
     if requests.send(OpenRequest { request, reply: reply_tx }).is_err() {
         return;
     }
+    crate::wake::wake();
     let reply = reply_rx
         .recv_timeout(APP_REPLY_WAIT)
         .unwrap_or_else(|_| error_reply("the instance did not answer", CODE_REJECTED));

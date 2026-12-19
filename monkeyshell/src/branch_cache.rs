@@ -17,6 +17,12 @@ struct Entry {
     pending: bool,
 }
 
+impl BranchCache {
+    pub(crate) fn idle(&self) -> bool {
+        self.in_flight == 0
+    }
+}
+
 pub(crate) struct BranchCache {
     entries: HashMap<PathBuf, Entry>,
     tx: Sender<(PathBuf, Option<PaneBranch>)>,

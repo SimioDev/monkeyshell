@@ -216,6 +216,9 @@ pub(crate) close_dont_ask_again: bool,
     pub(crate) ui_control_enabled: bool,
     pub(crate) ui_waiters: Vec<crate::ui_control::UiWaiter>,
     pub(crate) latency_probe: crate::latency_probe::LatencyProbe,
+    pub(crate) pty_watch: Option<monkeyshell_pty::PtyWatch>,
+    pub(crate) watched_fds: Vec<std::os::fd::RawFd>,
+    pub(crate) last_activity: Instant,
     pub(crate) single_instance: Option<crate::single_instance::SingleInstance>,
     pub(crate) window_plan: crate::window_options::WindowPlan,
     pub(crate) drop_buffer: Vec<PathBuf>,
@@ -411,6 +414,9 @@ close_dont_ask_again: false,
             ui_control_enabled: crate::ui_control::ui_control_enabled_from_env(),
             ui_waiters: Vec::new(),
             latency_probe: crate::latency_probe::LatencyProbe::new(Instant::now()),
+            pty_watch: None,
+            watched_fds: Vec::new(),
+            last_activity: Instant::now(),
             single_instance: None,
             window_plan: crate::window_options::WindowPlan::default(),
             drop_buffer: Vec::new(),
@@ -2201,6 +2207,42 @@ close_dont_ask_again: false,
                 pane.queue_write(bytes);
             }
         }
+    }
+
+    pub(crate) fn start_pty_watch(&mut self) {
+        if self.pty_watch.is_some() {
+            return;
+        }
+        self.pty_watch = monkeyshell_pty::PtyWatch::spawn(crate::wake::wake).ok();
+        self.watched_fds.clear();
+        self.sync_pty_watch();
+    }
+
+    pub(crate) fn sync_pty_watch(&mut self) {
+        let Some(watch) = self.pty_watch.as_ref() else {
+            return;
+        };
+        let mut fds: Vec<std::os::fd::RawFd> = self.panes.values().map(|pane| pane.pty.raw_fd()).collect();
+        fds.sort_unstable();
+        if fds != self.watched_fds {
+            watch.set_fds(fds.clone());
+            self.watched_fds = fds;
+        }
+    }
+
+    pub(crate) fn relaxed_wait_allowed(&self) -> bool {
+        self.pty_watch.is_some()
+            && !self.palette_open
+            && !self.another_modal_is_open()
+            && self.context_menu.is_none()
+            && self.claude_run.is_none()
+            && self.ui_waiters.is_empty()
+            && self.branch_cache.idle()
+            && self.toasts.queue.is_empty()
+            && self.divider_drag.is_none()
+            && self.title_drag.is_none()
+            && !self.touch_pressed
+            && !self.panes.values().any(|pane| pane.mouse_button_down)
     }
 
     pub(crate) fn pump_pty(&mut self) -> bool {

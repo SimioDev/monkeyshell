@@ -1,7 +1,9 @@
 use super::*;
 use crate::key_input::KeyInput;
 
-impl ApplicationHandler for App {
+impl ApplicationHandler<crate::wake::AppEvent> for App {
+    fn user_event(&mut self, _event_loop: &ActiveEventLoop, _event: crate::wake::AppEvent) {}
+
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_some() {
             return;
@@ -85,7 +87,11 @@ impl ApplicationHandler for App {
         // Pump the PTY even when no window event arrived this tick, so
         // shell output shows up continuously rather than only on input.
         let pty_dirty = self.pump_pty();
+        if let Some(watch) = self.pty_watch.as_ref() {
+            watch.drained();
+        }
         self.reap_exited_panes();
+        self.sync_pty_watch();
         self.broadcast_control_events();
         if self.tabs.is_empty() {
             event_loop.exit();
@@ -134,7 +140,7 @@ impl ApplicationHandler for App {
             .panes
             .values()
             .any(|pane| pane.bell_flash_started.is_some_and(|started| bell_flash_active(started, now)));
-        if (pty_dirty
+        let active_now = pty_dirty
             || resize_dirty
             || scroll_dirty
             || selection_dirty
@@ -149,7 +155,8 @@ impl ApplicationHandler for App {
             || branch_polled
             || layout_dirty
             || toasts_active
-            || bell_flash_pending)
+            || bell_flash_pending;
+        if active_now
             && let Some(window) = self.window.as_ref()
         {
             window.request_redraw();
@@ -157,7 +164,10 @@ impl ApplicationHandler for App {
         let blink_interval = Duration::from_millis(self.config.appearance.cursor.blink_interval_ms as u64);
         let blink_now = Instant::now();
         let blink_active = self.focused_cursor_blinks();
-        let mut wake = Duration::from_millis(WAIT_MS);
+        if active_now {
+            self.last_activity = Instant::now();
+        }
+        let mut wake = crate::wake::poll_interval(self.relaxed_wait_allowed(), self.last_activity.elapsed());
         if self.cursor_blink.tick(blink_active, blink_now, blink_interval)
             && let Some(window) = self.window.as_ref()
         {
