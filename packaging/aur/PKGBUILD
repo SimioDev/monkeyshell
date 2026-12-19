@@ -1,0 +1,45 @@
+# Maintainer: Nestor F. Cabrera <152720734+SimioDev@users.noreply.github.com>
+# Binary package: repackages the tarball that .github/workflows/release.yml
+# publishes for each tag. Update with ./update.sh vX.Y.Z (see docs/packaging.md).
+pkgname=monkeyshell-bin
+_name=monkeyshell
+pkgver=0.6.0
+pkgrel=1
+pkgdesc='GPU-accelerated terminal emulator for Linux, drawn on wgpu (prebuilt binary)'
+arch=('x86_64')
+url='https://github.com/SimioDev/monkeyshell'
+license=('MIT' 'Apache-2.0' 'LicenseRef-UFL-1.0')
+depends=('glibc' 'gcc-libs' 'wayland' 'libxkbcommon' 'vulkan-icd-loader')
+optdepends=(
+    'vulkan-driver: GPU rendering (vulkan-radeon, vulkan-intel or nvidia-utils)'
+    'libglvnd: OpenGL (EGL) fallback renderer'
+    'libx11: X11 session fallback'
+    'libxcursor: X11 cursors'
+    'libxi: X11 input'
+    'libxcb: X11 session fallback'
+    'ttf-jetbrains-mono-nerd: default font (JetBrainsMono Nerd Font Mono)'
+)
+provides=("$_name")
+conflicts=("$_name")
+options=('!strip')
+source=("$_name-$pkgver-x86_64-linux.tar.gz::$url/releases/download/v$pkgver/$_name-v$pkgver-x86_64-linux.tar.gz")
+sha256sums=('469267fafa194f76e9efb4b4e381f75f8c31a94769e6690e616070b3251985de')
+
+package() {
+    cd "$_name-v$pkgver-x86_64-linux"
+
+    install -Dm755 monkeyshell "$pkgdir/usr/bin/monkeyshell"
+    install -Dm644 monkeyshell.desktop "$pkgdir/usr/share/applications/monkeyshell.desktop"
+
+    local dir size
+    for dir in assets/icons/hicolor/*/apps; do
+        size="$(basename "$(dirname "$dir")")"
+        install -Dm644 "$dir/monkeyshell.png" "$pkgdir/usr/share/icons/hicolor/$size/apps/monkeyshell.png"
+    done
+
+    install -Dm644 LICENSE-MIT "$pkgdir/usr/share/licenses/$pkgname/LICENSE-MIT"
+    install -Dm644 LICENSE-APACHE "$pkgdir/usr/share/licenses/$pkgname/LICENSE-APACHE"
+    install -Dm644 UbuntuFontLicence-1.0.txt "$pkgdir/usr/share/licenses/$pkgname/UbuntuFontLicence-1.0.txt"
+    install -Dm644 THIRD_PARTY.md "$pkgdir/usr/share/licenses/$pkgname/THIRD_PARTY.md"
+    install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

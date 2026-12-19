@@ -296,6 +296,7 @@
     "copyRelease": "Copiar los comandos de instalación de la release",
     "copySource": "Copiar los comandos de instalación desde el código",
     "after": "El script instala el binario en <code>~/.local/bin</code>, además de los iconos y una entrada de escritorio. Vuelve a ejecutarlo para actualizar.",
+    "packages": "Debian y Ubuntu: las releases posteriores a v0.6.0 pueden incluir también un <code>.deb</code> en la página de releases; se instala con <code>sudo apt install ./monkeyshell_&lt;versión&gt;_amd64.deb</code>. Arch Linux: <code>monkeyshell-bin</code> en el AUR, próximamente.",
     "reqTitle": "Requisitos",
     "req": [
       {

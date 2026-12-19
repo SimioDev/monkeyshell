@@ -77,6 +77,14 @@ cd monkeyshell
 
 `install.sh` installs the binary to `~/.local/bin`, the icons and a desktop entry. Inside a release it installs the bundled binary; in a clone it builds in release mode first (several minutes). Run it again to update.
 
+### Packages
+
+Debian and Ubuntu: releases after v0.6.0 also carry `monkeyshell_<version>_amd64.deb` and its `.sha256` (the job that builds it may fail without blocking the tarball, so check the release assets). Install it with `sudo apt install ./monkeyshell_<version>_amd64.deb`. It registers MonkeyShell as a low-priority `x-terminal-emulator` alternative and never makes it the default by itself.
+
+Arch Linux: the `monkeyshell-bin` package is ready in `packaging/aur/`, pending publication on the AUR (it needs the owner's AUR account). Once published: `yay -S monkeyshell-bin`. Until then, `makepkg -si` inside `packaging/aur/` builds it.
+
+How both are built and maintained: [docs/packaging.md](docs/packaging.md).
+
 The desktop entry has the actions New Window (`--new-instance`) and New Tab (`--new-tab`) that GNOME shows in the dock menu, the category Terminal Emulator and the terminal arguments of `xdg-terminal-exec` (`-e`, `--title=`, `--working-directory=`). It has no `%U` on purpose: a terminal does not open files, and file arguments would be rejected by the parser.
 
 ## Command line and default terminal
