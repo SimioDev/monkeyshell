@@ -11,5 +11,4 @@ label = "Explain the last error"
 command = ["./run.py"]
 input = "last_block"
 output = "panel"
-shortcut = "ctrl+shift+e"
 timeout_secs = 120
