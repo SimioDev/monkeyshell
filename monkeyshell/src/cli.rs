@@ -160,15 +160,8 @@ fn needs_shell(token: &OsString) -> bool {
 
 impl Cli {
     pub fn into_launch(self) -> LaunchRequest {
-        let mut command = self.command_line.or(self.execute);
-        let mut shell_command = self.shell_command;
-        if let Some(tokens) = command.as_ref()
-            && let [single] = tokens.as_slice()
-            && needs_shell(single)
-        {
-            shell_command = single.to_str().map(str::to_string);
-            command = None;
-        }
+        let command = self.command_line.or(self.execute);
+        let shell_command = self.shell_command;
         LaunchRequest {
             cwd: self.working_directory,
             command,
@@ -213,23 +206,39 @@ where
 {
     let args: Vec<OsString> = args.into_iter().map(Into::into).collect();
     let (head, command, explicit) = split_command_line(&args);
-    let mut cli = Cli::try_parse_from(head)?;
-    if let Some(tokens) = command {
-        if explicit && tokens.is_empty() {
-            return Err(Cli::command().error(
-                clap::error::ErrorKind::MissingRequiredArgument,
-                "a command is required after -e/-x/--execute",
-            ));
-        }
-        if cli.shell_command.is_some() {
+    let Some(tokens) = command else {
+        return Cli::try_parse_from(head);
+    };
+    if let Some(first) = tokens.first()
+        && needs_shell(first)
+    {
+        let mut rest = head;
+        rest.extend(tokens[1..].iter().cloned());
+        let mut cli = parse_from(rest)?;
+        if cli.shell_command.is_some() || cli.command_line.is_some() || cli.execute.is_some() {
             return Err(Cli::command().error(
                 clap::error::ErrorKind::ArgumentConflict,
-                "the argument '--shell-command' cannot be used with a command after -e or --",
+                "a command string after -e cannot be combined with another command",
             ));
         }
-        if !tokens.is_empty() {
-            cli.command_line = Some(tokens);
-        }
+        cli.shell_command = first.to_str().map(str::to_string);
+        return Ok(cli);
+    }
+    if explicit && tokens.is_empty() {
+        return Err(Cli::command().error(
+            clap::error::ErrorKind::MissingRequiredArgument,
+            "a command is required after -e/-x/--execute",
+        ));
+    }
+    let mut cli = Cli::try_parse_from(head)?;
+    if cli.shell_command.is_some() && !tokens.is_empty() {
+        return Err(Cli::command().error(
+            clap::error::ErrorKind::ArgumentConflict,
+            "the argument '--shell-command' cannot be used with a command after -e or --",
+        ));
+    }
+    if !tokens.is_empty() {
+        cli.command_line = Some(tokens);
     }
     Ok(cli)
 }
@@ -307,12 +316,31 @@ mod tests {
     }
 
     #[test]
-    fn a_single_command_word_with_spaces_or_metacharacters_runs_through_the_shell() {
+    fn a_command_string_with_spaces_or_metacharacters_runs_through_the_shell() {
         let launch = parse(&["-e", "echo hola; sleep 1"]).unwrap().into_launch();
         assert_eq!(launch.command, None);
         assert_eq!(launch.shell_command.as_deref(), Some("echo hola; sleep 1"));
         let launch = parse(&["-e", "ls -la"]).unwrap().into_launch();
         assert_eq!(launch.shell_command.as_deref(), Some("ls -la"));
+        let launch = parse(&["--", "ls -la"]).unwrap().into_launch();
+        assert_eq!(launch.shell_command.as_deref(), Some("ls -la"));
+    }
+
+    #[test]
+    fn the_options_after_a_command_string_are_launcher_options() {
+        let launch = parse(&["-e", "echo hola; sleep 1", "--working-directory", "/tmp", "-T", "x"]).unwrap().into_launch();
+        assert_eq!(launch.shell_command.as_deref(), Some("echo hola; sleep 1"));
+        assert_eq!(launch.cwd, Some(OsString::from("/tmp")));
+        assert_eq!(launch.title.as_deref(), Some("x"));
+        assert_eq!(launch.command, None);
+    }
+
+    #[test]
+    fn a_command_string_followed_by_anything_but_options_is_a_usage_error() {
+        for args in [&["-e", "ls -la", "foo"][..], &["-e", "a b", "-e", "c"], &["-c", "x", "-e", "a b"]] {
+            let error = parse(args).unwrap_err();
+            assert_eq!(exit_code_for_clap_error(&error), 2, "{args:?}");
+        }
     }
 
     #[test]
