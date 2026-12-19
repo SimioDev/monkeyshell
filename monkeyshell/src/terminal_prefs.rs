@@ -237,4 +237,59 @@ mod tests {
         app.request_close_tab(1);
         assert!(!app.close_dont_ask_again);
     }
+
+    fn sloppy_app(tag: &str, mode: monkeyshell_config::FocusMode) -> crate::test_support::TestApp {
+        let mut app = app_with(TerminalSettings { focus: mode, ..TerminalSettings::default() });
+        let _ = tag;
+        app.split_focused(crate::layout::Orientation::Vertical);
+        app
+    }
+
+    fn other_pane_point(app: &crate::app::App) -> (f64, f64, crate::layout::PaneId) {
+        let focused = app.tabs[0].focused;
+        let rects = app.pane_rects_for_active_tab(800.0, 600.0);
+        let (id, rect) = rects.iter().find(|(id, _)| **id != focused).unwrap();
+        let center = rect.center();
+        (center.0 as f64, center.1 as f64, *id)
+    }
+
+    #[test]
+    fn hovering_another_pane_moves_the_focus_only_in_sloppy_mode() {
+        let mut app = sloppy_app("sloppy-on", monkeyshell_config::FocusMode::Sloppy);
+        let (x, y, other) = other_pane_point(&app);
+        app.sloppy_focus_at_with_size(x, y, 800.0, 600.0);
+        assert_eq!(app.tabs[0].focused, other);
+
+        let mut app = sloppy_app("click", monkeyshell_config::FocusMode::Click);
+        let before = app.tabs[0].focused;
+        let (x, y, _) = other_pane_point(&app);
+        app.sloppy_focus_at_with_size(x, y, 800.0, 600.0);
+        assert_eq!(app.tabs[0].focused, before);
+    }
+
+    #[test]
+    fn sloppy_focus_does_not_steal_while_dragging_zoomed_or_under_an_overlay() {
+        let mut app = sloppy_app("blockers", monkeyshell_config::FocusMode::Sloppy);
+        let before = app.tabs[0].focused;
+        let (x, y, _) = other_pane_point(&app);
+
+        app.panes.get_mut(&before).unwrap().mouse_button_down = true;
+        app.sloppy_focus_at_with_size(x, y, 800.0, 600.0);
+        assert_eq!(app.tabs[0].focused, before);
+        app.panes.get_mut(&before).unwrap().mouse_button_down = false;
+
+        app.palette_open = true;
+        app.sloppy_focus_at_with_size(x, y, 800.0, 600.0);
+        assert_eq!(app.tabs[0].focused, before);
+        app.palette_open = false;
+
+        app.preferences_open = true;
+        app.sloppy_focus_at_with_size(x, y, 800.0, 600.0);
+        assert_eq!(app.tabs[0].focused, before);
+        app.preferences_open = false;
+
+        app.tabs[0].zoomed = Some(before);
+        app.sloppy_focus_at_with_size(x, y, 800.0, 600.0);
+        assert_eq!(app.tabs[0].focused, before);
+    }
 }

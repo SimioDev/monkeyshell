@@ -1,5 +1,5 @@
 use monkeyshell_config::{
-    Appearance, BellSettings, Config, CursorSettings, CursorShapeSetting, ExitAction, KeyAction, KeyCombo,
+    Appearance, BellSettings, Config, CursorSettings, CursorShapeSetting, ExitAction, FocusMode, KeyAction, KeyCombo,
     PALETTE_PRESETS, TerminalSettings, UnfocusedCursor, load_profile, save_profile,
 };
 use monkeyshell_vt::{DEFAULT_PALETTE, Rgb};
@@ -125,6 +125,7 @@ split_horizontal = "ctrl+shift+o"
 split_vertical = "ctrl+shift+e"
 toggle_broadcast = "ctrl+shift+g"
 toggle_broadcast_group_member = "ctrl+shift+b"
+toggle_fullscreen = "f11"
 toggle_zoom = "ctrl+shift+x"
 zoom_in = "ctrl+="
 zoom_out = "ctrl+-"
@@ -163,6 +164,8 @@ smart_copy = false
 disable_mouse_paste = false
 word_chars = "-,./?%&#:_=+@~"
 confirm_close_running = true
+focus = "click"
+ime = true
 "##;
 
 #[test]
@@ -197,6 +200,8 @@ fn an_old_file_without_the_terminal_section_gets_the_documented_defaults() {
     assert!(terminal.copy_on_selection && !terminal.smart_copy && !terminal.disable_mouse_paste);
     assert_eq!(terminal.word_chars, "-,./?%&#:_=+@~");
     assert!(terminal.confirm_close_running);
+    assert_eq!(terminal.focus, FocusMode::Click);
+    assert!(terminal.ime);
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }
 
@@ -239,6 +244,8 @@ fn a_fully_customised_terminal_section_round_trips() {
         disable_mouse_paste: true,
         word_chars: "-_".into(),
         confirm_close_running: false,
+        focus: FocusMode::Sloppy,
+        ime: false,
         },
         ..Config::default()
     };

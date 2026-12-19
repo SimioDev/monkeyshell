@@ -35,6 +35,7 @@ mod ui_panels;
 mod terminal_behavior;
 mod terminal_prefs;
 mod touch;
+mod window_options;
 #[cfg(test)]
 mod test_support;
 mod ui_control;
@@ -661,12 +662,15 @@ fn key_combo_from_event(modifiers: ModifiersState, key: &Key) -> Option<KeyCombo
 }
 
 fn key_combo_from_egui_key(key: egui::Key, modifiers: egui::Modifiers) -> Option<KeyCombo> {
-    if key == egui::Key::Escape || (!modifiers.ctrl && !modifiers.shift) {
+    let name = key.name();
+    let is_function_key = name.strip_prefix('F').and_then(|n| n.parse::<u8>().ok()).is_some_and(|n| (1..=12).contains(&n))
+        && !modifiers.ctrl
+        && !modifiers.shift;
+    if key == egui::Key::Escape || (!modifiers.ctrl && !modifiers.shift && !is_function_key) {
         return None;
     }
-    let name = key.name();
     let is_rebindable_named_key = matches!(name, "PageUp" | "PageDown" | "Home" | "End" | "Space");
-    if name.chars().count() != 1 && !is_rebindable_named_key {
+    if name.chars().count() != 1 && !is_rebindable_named_key && !is_function_key {
         return None;
     }
     Some(KeyCombo::new(modifiers.ctrl, modifiers.shift, name))
@@ -1934,6 +1938,41 @@ mod app_wiring_tests {
 
         app.broadcast_mode = BroadcastMode::Group;
         assert_eq!(app.desired_window_title(), format!("{DEFAULT_WINDOW_TITLE} [broadcast: group]"));
+    }
+
+    #[test]
+    fn a_custom_tab_name_becomes_the_window_title_until_the_shell_sets_one() {
+        let mut app = test_app();
+        app.tabs[0].name = "build".into();
+        app.tabs[0].custom_name = true;
+        assert_eq!(app.desired_window_title(), "build");
+        app.tabs[0].custom_name = false;
+        assert_eq!(app.desired_window_title(), DEFAULT_WINDOW_TITLE);
+    }
+
+    #[test]
+    fn toggling_fullscreen_without_a_window_does_nothing_and_does_not_panic() {
+        let mut app = test_app();
+        app.perform_key_action_without_loop(KeyAction::ToggleFullscreen);
+        app.toggle_fullscreen();
+        assert!(app.window.is_none());
+    }
+
+    #[test]
+    fn function_keys_can_be_captured_as_bindings_without_modifiers() {
+        let none = egui::Modifiers::NONE;
+        assert_eq!(key_combo_from_egui_key(egui::Key::F11, none), Some(KeyCombo::new(false, false, "F11")));
+        assert_eq!(key_combo_from_egui_key(egui::Key::A, none), None);
+        assert_eq!(key_combo_from_egui_key(egui::Key::F13, none), None);
+    }
+
+    #[test]
+    fn f11_is_dispatched_as_toggle_fullscreen_and_not_sent_to_the_program() {
+        let app = test_app();
+        let combo = key_combo_from_event(ModifiersState::empty(), &Key::Named(NamedKey::F11)).unwrap();
+        assert_eq!(app.config.keybindings.action_for(&combo), Some(KeyAction::ToggleFullscreen));
+        let combo = key_combo_from_event(ModifiersState::empty(), &Key::Named(NamedKey::F12)).unwrap();
+        assert_eq!(app.config.keybindings.action_for(&combo), None);
     }
 
     #[test]

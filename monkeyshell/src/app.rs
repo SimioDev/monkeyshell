@@ -215,6 +215,7 @@ pub(crate) close_dont_ask_again: bool,
     pub(crate) ui_control_enabled: bool,
     pub(crate) ui_waiters: Vec<crate::ui_control::UiWaiter>,
     pub(crate) single_instance: Option<crate::single_instance::SingleInstance>,
+    pub(crate) window_plan: crate::window_options::WindowPlan,
 }
 
 type TitleRenderData = (PixelRect, String, Option<String>, bool, bool, Option<AgentStatus>, PaneId);
@@ -252,6 +253,10 @@ impl App {
             tr_args("cli.command_failed", &[("command", &plan.launch.describe()), ("error", &err.to_string())])
         })?;
         let mut app = App::with_first_pane(config, config_path, pane);
+        app.window_plan = crate::window_options::WindowPlan::from_request(request);
+        if app.window_plan.wants_geometry_position() {
+            warnings.push(tr("cli.position_ignored").to_string());
+        }
         if let Some(name) = layout {
             if app.open_saved_layout(name).is_ok() {
                 app.close_tab(0);
@@ -398,6 +403,7 @@ close_dont_ask_again: false,
             ui_control_enabled: crate::ui_control::ui_control_enabled_from_env(),
             ui_waiters: Vec::new(),
             single_instance: None,
+            window_plan: crate::window_options::WindowPlan::default(),
         }
     }
 
@@ -1315,6 +1321,45 @@ close_dont_ask_again: false,
         }
     }
 
+    pub(crate) fn sloppy_focus_blocked(&self) -> bool {
+        let pane_busy = self.tabs.get(self.active_tab).is_some_and(|tab| {
+            tab.panes.iter().filter_map(|id| self.panes.get(id)).any(|pane| {
+                pane.mouse_button_down || pane.reporting_mouse_button.is_some()
+            })
+        });
+        pane_busy
+            || self.divider_drag.is_some()
+            || self.title_drag.is_some()
+            || self.dragging_tab.is_some()
+            || self.context_menu.is_some()
+            || self.palette_open
+            || self.another_modal_is_open()
+    }
+
+    pub(crate) fn sloppy_focus_at_with_size(&mut self, x: f64, y: f64, width: f32, height: f32) {
+        let Some(focused) = self.tabs.get(self.active_tab).map(|tab| tab.focused) else {
+            return;
+        };
+        if self.config.terminal.focus != monkeyshell_config::FocusMode::Sloppy {
+            return;
+        }
+        let blocked = self.sloppy_focus_blocked()
+            || self.tabs.get(self.active_tab).is_some_and(|tab| tab.zoomed.is_some());
+        let rects = self.pane_rects_for_active_tab(width, height);
+        if let Some(hit) = crate::terminal_behavior::pane_to_focus_on_hover(
+            self.config.terminal.focus,
+            &rects,
+            x,
+            y,
+            focused,
+            blocked,
+        ) && let Some(tab) = self.tabs.get_mut(self.active_tab)
+        {
+            tab.focused = hit;
+            self.layout_dirty = true;
+        }
+    }
+
     pub(crate) fn focus_pane_at(&mut self, x: f64, y: f64) {
         let Some(window) = self.window.as_ref() else {
             return;
@@ -1585,6 +1630,13 @@ close_dont_ask_again: false,
             KeyAction::CopyLastOutput => self.copy_last_output(),
             KeyAction::SelectLastOutput => self.select_last_output(),
             KeyAction::ShowAgents => self.open_agents(),
+            KeyAction::ToggleFullscreen => self.toggle_fullscreen(),
+        }
+    }
+
+    pub(crate) fn toggle_fullscreen(&mut self) {
+        if let Some(window) = self.window.as_ref() {
+            window.set_fullscreen(crate::window_options::fullscreen_target(window.fullscreen().is_some()));
         }
     }
 
@@ -2433,6 +2485,7 @@ close_dont_ask_again: false,
             .get(self.active_tab)
             .and_then(|tab| self.panes.get(&tab.focused))
             .and_then(|pane| pane.vt.title())
+            .or_else(|| self.tabs.get(self.active_tab).filter(|tab| tab.custom_name).map(|tab| tab.name.as_str()))
             .unwrap_or(DEFAULT_WINDOW_TITLE);
         format!("{base}{}", broadcast_title_suffix(self.broadcast_mode))
     }

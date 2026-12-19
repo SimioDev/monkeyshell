@@ -1,4 +1,4 @@
-use monkeyshell_config::{CursorShapeSetting, ExitAction, UnfocusedCursor};
+use monkeyshell_config::{CursorShapeSetting, ExitAction, FocusMode, UnfocusedCursor};
 use monkeyshell_ui::tr;
 
 pub(crate) fn exit_action_text(action: ExitAction) -> &'static str {
@@ -6,6 +6,13 @@ pub(crate) fn exit_action_text(action: ExitAction) -> &'static str {
         ExitAction::Close => "exit_action.close",
         ExitAction::Hold => "exit_action.hold",
         ExitAction::Restart => "exit_action.restart",
+    })
+}
+
+pub(crate) fn focus_mode_text(mode: FocusMode) -> &'static str {
+    tr(match mode {
+        FocusMode::Click => "focus_mode.click",
+        FocusMode::Sloppy => "focus_mode.sloppy",
     })
 }
 
@@ -54,6 +61,9 @@ mod tests {
     fn enum_labels_match_the_english_labels_of_the_config_crate() {
         for action in ExitAction::ALL {
             assert_eq!(exit_action_text(action), action.label());
+        }
+        for mode in FocusMode::ALL {
+            assert_eq!(focus_mode_text(mode), mode.label());
         }
         for shape in CursorShapeSetting::ALL {
             assert_eq!(cursor_shape_text(shape), shape.label());

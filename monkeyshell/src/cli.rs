@@ -83,7 +83,7 @@ pub enum Command {
     name = "monkeyshell",
     version,
     about = "GPU-accelerated terminal emulator for Linux Wayland",
-    after_help = "The window options -m, -f, -b and --geometry are accepted and sent with the request, but they have no effect yet.\n\nConfiguration: ~/.config/monkeyshell/monkeyshell.toml",
+    after_help = "Window options apply to a new window. On Wayland the window position of --geometry COLSxROWS+X+Y is ignored, and always-on-top and moving the window are not possible.\n\nConfiguration: ~/.config/monkeyshell/monkeyshell.toml",
     disable_help_subcommand = true
 )]
 pub struct Cli {
@@ -127,16 +127,16 @@ pub struct Cli {
     #[arg(long = "new-instance", visible_alias = "no-single-instance", help = "Start a separate process instead of using the running one")]
     pub new_instance: bool,
 
-    #[arg(short = 'm', long, help = "Maximize the window (no effect yet)")]
+    #[arg(short = 'm', long, help = "Maximize the window")]
     pub maximize: bool,
 
-    #[arg(short = 'f', long, help = "Start full screen (no effect yet)")]
+    #[arg(short = 'f', long, help = "Start full screen")]
     pub fullscreen: bool,
 
-    #[arg(short = 'b', long, help = "Start without window decorations (no effect yet)")]
+    #[arg(short = 'b', long, help = "Start without window decorations")]
     pub borderless: bool,
 
-    #[arg(long, value_name = "GEOMETRY", value_parser = parse_geometry, help = "Initial size, COLSxROWS or WIDTHxHEIGHTpx (no effect yet)")]
+    #[arg(long, value_name = "GEOMETRY", value_parser = parse_geometry, help = "Initial size, COLSxROWS[+X+Y] or WIDTHxHEIGHTpx; the position is ignored on Wayland")]
     pub geometry: Option<Geometry>,
 
     #[arg(long = "list-profiles", help = "Print the profile names and exit")]
@@ -452,7 +452,7 @@ mod tests {
     #[test]
     fn help_lists_the_options_and_the_agent_status_subcommand() {
         let help = parse(&["--help"]).unwrap_err().to_string();
-        for needle in ["Usage: monkeyshell", "--version", "agent-status", "--execute", "--working-directory", "--new-instance", "no effect yet"] {
+        for needle in ["Usage: monkeyshell", "--version", "agent-status", "--execute", "--working-directory", "--new-instance", "ignored on Wayland"] {
             assert!(help.contains(needle), "{needle}\n{help}");
         }
     }

@@ -8,7 +8,10 @@ impl ApplicationHandler for App {
         }
 
         let window_attrs = Window::default_attributes()
-            .with_title(DEFAULT_WINDOW_TITLE)
+            .with_title(self.window_plan.title.as_deref().unwrap_or(DEFAULT_WINDOW_TITLE))
+            .with_maximized(self.window_plan.maximize)
+            .with_fullscreen(self.window_plan.fullscreen_mode())
+            .with_decorations(!self.window_plan.borderless)
             .with_transparent(true)
             .with_window_icon(app_icon())
             .with_name("monkeyshell", "monkeyshell");
@@ -30,6 +33,14 @@ impl ApplicationHandler for App {
             pane.cell_size = self.cell_size;
         }
 
+        if let Some(size) = crate::window_options::startup_size(
+            &self.window_plan,
+            self.cell_size,
+            self.chrome_cell_size.1,
+            self.scale_factor,
+        ) {
+            let _ = window.request_inner_size(size);
+        }
         let size = window.inner_size();
         self.handle_resize(size.width, size.height);
 
@@ -438,6 +449,9 @@ impl App {
                 self.update_hovered_url(position.x, position.y);
                 self.update_divider_cursor(position.x, position.y);
                 self.update_chrome_hover(position.x, position.y);
+                if let Some(size) = self.window.as_ref().map(|w| w.inner_size()) {
+                    self.sloppy_focus_at_with_size(position.x, position.y, size.width as f32, size.height as f32);
+                }
                 if self.divider_drag.is_some() {
                     self.drag_divider(position.x, position.y);
                 } else if let Some(dragging_index) = self.dragging_tab {

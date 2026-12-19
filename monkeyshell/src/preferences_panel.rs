@@ -53,6 +53,8 @@ pub(crate) const SETTINGS: &[SettingEntry] = &[
     entry(2, "prefs.copy_to_the_clipboard_when_a", Some("prefs.the_selection_is_always_copied_to")),
     entry(2, "prefs.ctrl_c_copies_the_selection_when", None),
     entry(2, "prefs.disable_middle_click_paste", None),
+    entry(2, "prefs.pane_focus", Some("prefs.pane_focus_desc")),
+    entry(2, "prefs.ime", Some("prefs.ime_desc")),
     entry(3, "prefs.agent_status_indicator", None),
     entry(3, "prefs.external_input_flash", None),
     entry(3, "prefs.desktop_notifications_on_agent_status_change", None),
@@ -301,6 +303,22 @@ fn page_terminal(ui: &mut egui::Ui, d: &mut Draft) {
         );
         prefs::switch_row(ui, tr("prefs.ctrl_c_copies_the_selection_when"), None, &mut t.smart_copy);
         prefs::switch_row(ui, tr("prefs.disable_middle_click_paste"), None, &mut t.disable_mouse_paste);
+    });
+    prefs::group(ui, Some(tr("prefs.group_input")), |ui| {
+        let modes: Vec<(monkeyshell_config::FocusMode, String)> = monkeyshell_config::FocusMode::ALL
+            .iter()
+            .map(|mode| (*mode, crate::labels::focus_mode_text(*mode).to_string()))
+            .collect();
+        prefs::select_row(
+            ui,
+            tr("prefs.pane_focus"),
+            Some(tr("prefs.pane_focus_desc")),
+            "terminal_focus_mode",
+            &mut t.focus,
+            &modes,
+            190.0,
+        );
+        prefs::switch_row(ui, tr("prefs.ime"), Some(tr("prefs.ime_desc")), &mut t.ime);
     });
 }
 

@@ -26,6 +26,25 @@ impl ExitAction {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FocusMode {
+    #[default]
+    Click,
+    Sloppy,
+}
+
+impl FocusMode {
+    pub const ALL: [FocusMode; 2] = [FocusMode::Click, FocusMode::Sloppy];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            FocusMode::Click => "Click to focus",
+            FocusMode::Sloppy => "Focus follows the mouse",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct BellSettings {
     pub visual: bool,
@@ -87,6 +106,8 @@ pub struct TerminalSettings {
     pub disable_mouse_paste: bool,
     pub word_chars: String,
     pub confirm_close_running: bool,
+    pub focus: FocusMode,
+    pub ime: bool,
 }
 
 impl Default for TerminalSettings {
@@ -106,6 +127,8 @@ impl Default for TerminalSettings {
             disable_mouse_paste: false,
             word_chars: DEFAULT_WORD_CHARS.to_string(),
             confirm_close_running: true,
+            focus: FocusMode::Click,
+            ime: true,
         }
     }
 }
@@ -220,6 +243,10 @@ pub(crate) struct RawTerminal {
     word_chars: Option<String>,
     #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
     confirm_close_running: Option<bool>,
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    focus: Option<FocusMode>,
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    ime: Option<bool>,
 }
 
 impl RawTerminal {
@@ -244,6 +271,8 @@ impl RawTerminal {
             disable_mouse_paste: self.disable_mouse_paste.unwrap_or(defaults.disable_mouse_paste),
             word_chars: self.word_chars.unwrap_or(defaults.word_chars),
             confirm_close_running: self.confirm_close_running.unwrap_or(defaults.confirm_close_running),
+            focus: self.focus.unwrap_or(defaults.focus),
+            ime: self.ime.unwrap_or(defaults.ime),
         }
         .sanitized()
     }
@@ -264,6 +293,8 @@ impl RawTerminal {
             disable_mouse_paste: Some(settings.disable_mouse_paste),
             word_chars: Some(settings.word_chars.clone()),
             confirm_close_running: Some(settings.confirm_close_running),
+            focus: Some(settings.focus),
+            ime: Some(settings.ime),
         }
     }
 }
@@ -306,6 +337,29 @@ mod tests {
         assert!(!parse("[terminal]\nconfirm_close_running = false").confirm_close_running);
         assert!(parse("[terminal]\nconfirm_close_running = \"no\"").confirm_close_running);
         assert!(parse("[terminal]\nconfirm_close_running = 0").confirm_close_running);
+    }
+
+    #[test]
+    fn focus_defaults_to_click_and_ignores_unknown_values() {
+        assert_eq!(parse("").focus, FocusMode::Click);
+        assert_eq!(parse("[terminal]\nfocus = \"sloppy\"").focus, FocusMode::Sloppy);
+        assert_eq!(parse("[terminal]\nfocus = \"click\"").focus, FocusMode::Click);
+        assert_eq!(parse("[terminal]\nfocus = \"hover\"").focus, FocusMode::Click);
+        assert_eq!(parse("[terminal]\nfocus = 3").focus, FocusMode::Click);
+    }
+
+    #[test]
+    fn ime_defaults_to_true_and_tolerates_wrong_types() {
+        assert!(parse("").ime);
+        assert!(!parse("[terminal]\nime = false").ime);
+        assert!(parse("[terminal]\nime = \"off\"").ime);
+    }
+
+    #[test]
+    fn focus_and_ime_round_trip_through_the_raw_form() {
+        let settings = TerminalSettings { focus: FocusMode::Sloppy, ime: false, ..TerminalSettings::default() };
+        let text = toml::to_string(&RawTerminal::from_settings(&settings)).unwrap();
+        assert_eq!(parse(&format!("[terminal]\n{text}")), settings);
     }
 
     #[test]

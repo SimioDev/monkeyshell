@@ -38,7 +38,7 @@ pub use agents::{AgentProfile, AgentsSettings, default_known_agents};
 use agents::RawAgents;
 use appearance::{RawAppearanceColors, RawCursor};
 pub use terminal::{
-    BellSettings, DEFAULT_SCROLLBACK_LINES, DEFAULT_WORD_CHARS, ExitAction, MAX_SCROLLBACK_LINES, TerminalSettings,
+    BellSettings, DEFAULT_SCROLLBACK_LINES, DEFAULT_WORD_CHARS, ExitAction, FocusMode, MAX_SCROLLBACK_LINES, TerminalSettings,
     clamp_scrollback_lines,
 };
 use terminal::RawTerminal;
@@ -74,10 +74,11 @@ pub enum KeyAction {
     CopyLastOutput,
     SelectLastOutput,
     ShowAgents,
+    ToggleFullscreen,
 }
 
 impl KeyAction {
-    pub const ALL: [KeyAction; 29] = [
+    pub const ALL: [KeyAction; 30] = [
         KeyAction::CopySelection,
         KeyAction::PasteClipboard,
         KeyAction::ClosePane,
@@ -107,6 +108,7 @@ impl KeyAction {
         KeyAction::CopyLastOutput,
         KeyAction::SelectLastOutput,
         KeyAction::ShowAgents,
+        KeyAction::ToggleFullscreen,
     ];
 
     pub fn label(self) -> &'static str {
@@ -140,6 +142,7 @@ impl KeyAction {
             KeyAction::CopyLastOutput => "Copy last command output",
             KeyAction::SelectLastOutput => "Select last command output",
             KeyAction::ShowAgents => "Agents overview",
+            KeyAction::ToggleFullscreen => "Toggle fullscreen",
         }
     }
 
@@ -174,6 +177,7 @@ impl KeyAction {
             KeyAction::CopyLastOutput => "copy_last_output",
             KeyAction::SelectLastOutput => "select_last_output",
             KeyAction::ShowAgents => "show_agents",
+            KeyAction::ToggleFullscreen => "toggle_fullscreen",
         }
     }
 
@@ -309,6 +313,7 @@ impl Default for Keybindings {
                 (KeyAction::CopyLastOutput, KeyCombo::new(true, true, "l")),
                 (KeyAction::SelectLastOutput, KeyCombo::new(true, true, "s")),
                 (KeyAction::ShowAgents, KeyCombo::new(true, true, "d")),
+                (KeyAction::ToggleFullscreen, KeyCombo::new(false, false, "f11")),
             ],
         }
     }
@@ -1223,6 +1228,19 @@ mod keybindings_tests {
         assert_eq!(defaults.action_for(combo), Some(KeyAction::OpenPalette));
         assert_eq!(KeyCombo::parse("ctrl+shift+space").as_ref(), Some(combo));
         assert_eq!(KeyAction::from_config_key("open_palette"), Some(KeyAction::OpenPalette));
+    }
+
+    #[test]
+    fn toggle_fullscreen_defaults_to_f11_without_modifiers_and_does_not_collide() {
+        let defaults = Keybindings::default();
+        let combo = defaults.get(KeyAction::ToggleFullscreen);
+        assert!(!combo.ctrl && !combo.shift);
+        assert_eq!(combo.key, "f11");
+        assert_eq!(defaults.action_for(combo), Some(KeyAction::ToggleFullscreen));
+        assert_eq!(KeyCombo::parse("F11").as_ref(), Some(combo));
+        assert_eq!(KeyAction::from_config_key("toggle_fullscreen"), Some(KeyAction::ToggleFullscreen));
+        assert_eq!(KeyAction::ToggleFullscreen.label(), "Toggle fullscreen");
+        assert_eq!(defaults.iter().filter(|(_, other)| *other == combo).count(), 1);
     }
 
     #[test]

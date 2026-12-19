@@ -2,7 +2,11 @@ use std::os::unix::process::ExitStatusExt;
 use std::process::ExitStatus;
 use std::time::Duration;
 
-use monkeyshell_config::{ExitAction, KeyCombo, TerminalSettings};
+use std::collections::HashMap;
+
+use monkeyshell_config::{ExitAction, FocusMode, KeyCombo, TerminalSettings};
+
+use crate::layout::{PaneId, PixelRect, hit_test_pane};
 use monkeyshell_vt::{Scroll, Vt};
 
 pub fn scroll_for_keystroke(vt: &mut Vt, settings: &TerminalSettings) -> bool {
@@ -19,6 +23,20 @@ pub fn scroll_for_output(vt: &mut Vt, settings: &TerminalSettings) -> bool {
         return true;
     }
     false
+}
+
+pub fn pane_to_focus_on_hover(
+    mode: FocusMode,
+    rects: &HashMap<PaneId, PixelRect>,
+    x: f64,
+    y: f64,
+    focused: PaneId,
+    blocked: bool,
+) -> Option<PaneId> {
+    if mode != FocusMode::Sloppy || blocked || !x.is_finite() || !y.is_finite() {
+        return None;
+    }
+    hit_test_pane(rects, x as f32, y as f32).filter(|hit| *hit != focused)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -102,6 +120,35 @@ pub fn restart_loop_message(code: i32) -> String {
 mod tests {
     use super::*;
     use monkeyshell_vt::Rgb;
+
+    fn two_panes() -> HashMap<PaneId, PixelRect> {
+        HashMap::from([
+            (PaneId::new(1), PixelRect { x: 0.0, y: 0.0, width: 100.0, height: 100.0 }),
+            (PaneId::new(2), PixelRect { x: 100.0, y: 0.0, width: 100.0, height: 100.0 }),
+        ])
+    }
+
+    #[test]
+    fn sloppy_focus_picks_the_pane_under_the_pointer_when_it_differs() {
+        let rects = two_panes();
+        let hit = pane_to_focus_on_hover(FocusMode::Sloppy, &rects, 150.0, 50.0, PaneId::new(1), false);
+        assert_eq!(hit, Some(PaneId::new(2)));
+    }
+
+    #[test]
+    fn sloppy_focus_does_nothing_over_the_focused_pane_or_outside_every_pane() {
+        let rects = two_panes();
+        assert_eq!(pane_to_focus_on_hover(FocusMode::Sloppy, &rects, 50.0, 50.0, PaneId::new(1), false), None);
+        assert_eq!(pane_to_focus_on_hover(FocusMode::Sloppy, &rects, 500.0, 50.0, PaneId::new(1), false), None);
+        assert_eq!(pane_to_focus_on_hover(FocusMode::Sloppy, &rects, f64::NAN, 50.0, PaneId::new(1), false), None);
+    }
+
+    #[test]
+    fn click_mode_and_blockers_never_move_the_focus() {
+        let rects = two_panes();
+        assert_eq!(pane_to_focus_on_hover(FocusMode::Click, &rects, 150.0, 50.0, PaneId::new(1), false), None);
+        assert_eq!(pane_to_focus_on_hover(FocusMode::Sloppy, &rects, 150.0, 50.0, PaneId::new(1), true), None);
+    }
 
     fn scrolled_back_vt() -> Vt {
         let mut vt = Vt::new(3, 20, Rgb { r: 255, g: 255, b: 255 }, Rgb { r: 0, g: 0, b: 0 });
