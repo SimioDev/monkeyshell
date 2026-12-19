@@ -18,6 +18,8 @@ Pieces:
   `read_pane(...)`, `zombies()` and `kill()`. Standard library only.
 - `tools/soak.py` is a seeded random tester that checks invariants after every
   step.
+- `tools/latency.py` measures key to echo and key to presented frame, output
+  throughput and idle CPU of a private instance (see `docs/perf/2026-12-latency.md`).
 
 ## Quick start
 
