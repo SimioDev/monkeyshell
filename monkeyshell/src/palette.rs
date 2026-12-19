@@ -87,7 +87,9 @@ impl PaletteEntry {
                 | KeyAction::NextPrompt
                 | KeyAction::CopyLastOutput
                 | KeyAction::SelectLastOutput => PaletteGroup::Terminal,
-                KeyAction::AskClaude | KeyAction::ShowChanges | KeyAction::ShowAgents => PaletteGroup::Claude,
+                KeyAction::AskClaude | KeyAction::ShowChanges | KeyAction::ShowAgents | KeyAction::NextAttention => {
+                    PaletteGroup::Claude
+                }
                 KeyAction::OpenPreferences | KeyAction::OpenPalette | KeyAction::ToggleFullscreen => PaletteGroup::App,
             },
         }
@@ -117,7 +119,7 @@ impl PaletteEntry {
                 KeyAction::ShowChanges => Icon::Branch,
                 KeyAction::PrevPrompt => Icon::ArrowUp,
                 KeyAction::NextPrompt => Icon::ArrowDown,
-                KeyAction::ShowAgents => Icon::Pulse,
+                KeyAction::ShowAgents | KeyAction::NextAttention => Icon::Pulse,
                 KeyAction::ToggleFullscreen => Icon::Zoom,
             },
         }

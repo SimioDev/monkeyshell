@@ -22,6 +22,9 @@ pub struct AgentProfile {
     pub title_working: String,
     pub title_idle: String,
     pub title_blocked: String,
+    pub approve_keys: String,
+    pub deny_keys: String,
+    pub confirm_keys: bool,
 }
 
 impl AgentProfile {
@@ -45,6 +48,9 @@ impl AgentProfile {
             title_working: String::new(),
             title_idle: String::new(),
             title_blocked: String::new(),
+            approve_keys: String::new(),
+            deny_keys: String::new(),
+            confirm_keys: true,
         }
     }
 
@@ -62,6 +68,9 @@ impl AgentProfile {
             title_working: String::new(),
             title_idle: String::new(),
             title_blocked: String::new(),
+            approve_keys: String::new(),
+            deny_keys: String::new(),
+            confirm_keys: true,
         }
     }
 
@@ -99,6 +108,15 @@ impl AgentProfile {
         if let Some(value) = entry.title_blocked.map(clean_text).filter(|value| !value.is_empty()) {
             self.title_blocked = value;
         }
+        if let Some(value) = entry.approve_keys.map(clean_keys) {
+            self.approve_keys = value;
+        }
+        if let Some(value) = entry.deny_keys.map(clean_keys) {
+            self.deny_keys = value;
+        }
+        if let Some(value) = entry.confirm_keys {
+            self.confirm_keys = value;
+        }
     }
 
     fn to_raw(&self) -> RawAgentProfile {
@@ -115,12 +133,29 @@ impl AgentProfile {
             title_working: Some(self.title_working.clone()),
             title_idle: Some(self.title_idle.clone()),
             title_blocked: Some(self.title_blocked.clone()),
+            approve_keys: Some(self.approve_keys.clone()),
+            deny_keys: Some(self.deny_keys.clone()),
+            confirm_keys: Some(self.confirm_keys),
         }
     }
 }
 
 fn clean_text(value: String) -> String {
     value.chars().filter(|c| !c.is_control()).take(MAX_FIELD_LEN).collect::<String>().trim().to_string()
+}
+
+pub const MAX_AGENT_KEYS_LEN: usize = 32;
+
+pub fn sanitize_agent_keys(value: &str) -> String {
+    value
+        .chars()
+        .filter(|c| matches!(c, '\r' | '\n' | '\t') || !c.is_control())
+        .take(MAX_AGENT_KEYS_LEN)
+        .collect()
+}
+
+fn clean_keys(value: String) -> String {
+    sanitize_agent_keys(&value)
 }
 
 fn clean_list(values: Vec<String>) -> Vec<String> {
@@ -280,6 +315,12 @@ pub(crate) struct RawAgentProfile {
     title_idle: Option<String>,
     #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
     title_blocked: Option<String>,
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    approve_keys: Option<String>,
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    deny_keys: Option<String>,
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    confirm_keys: Option<bool>,
 }
 
 #[derive(Deserialize, Serialize, Default)]
@@ -403,6 +444,50 @@ mod tests {
         extra.processes = vec!["mine".to_string()];
         extra.color = Some(Rgb { r: 1, g: 2, b: 3 });
         config.agents.known.push(extra);
+        config.save(&path).unwrap();
+        assert_eq!(Config::load_or_default(&path), config);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn approve_and_deny_keys_are_empty_by_default_for_every_builtin() {
+        for profile in default_known_agents() {
+            assert!(profile.approve_keys.is_empty() && profile.deny_keys.is_empty(), "{}", profile.id);
+            assert!(profile.confirm_keys, "{}", profile.id);
+        }
+    }
+
+    #[test]
+    fn keys_strip_escape_and_control_bytes_but_keep_cr_lf_and_tab() {
+        assert_eq!(sanitize_agent_keys("y"), "y");
+        assert_eq!(sanitize_agent_keys("1\r"), "1\r");
+        assert_eq!(sanitize_agent_keys("a\u{1b}[31mb\u{7}\u{0}\u{7f}\u{9b}c\t\n"), "a[31mbc\t\n");
+        assert_eq!(sanitize_agent_keys(&"x".repeat(500)).len(), MAX_AGENT_KEYS_LEN);
+    }
+
+    #[test]
+    fn profile_keys_load_sanitized_and_broken_values_are_ignored() {
+        let config = load(
+            "[[agents.known]]\nid = \"claude\"\napprove_keys = \"1\\r\"\ndeny_keys = \"\\u001bn\"\nconfirm_keys = false\n[[agents.known]]\nid = \"codex\"\napprove_keys = 5\nconfirm_keys = \"no\"\n",
+        );
+        let claude = config.agents.profile("claude").unwrap();
+        assert_eq!(claude.approve_keys, "1\r");
+        assert_eq!(claude.deny_keys, "n");
+        assert!(!claude.confirm_keys);
+        let codex = config.agents.profile("codex").unwrap();
+        assert!(codex.approve_keys.is_empty());
+        assert!(codex.confirm_keys);
+    }
+
+    #[test]
+    fn profile_keys_round_trip_through_save_and_load() {
+        let dir = std::env::temp_dir().join(format!("monkeyshell_config_agents_keys_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("monkeyshell.toml");
+        let mut config = Config::default();
+        config.agents.known[0].approve_keys = "1\r".to_string();
+        config.agents.known[0].deny_keys = "n".to_string();
+        config.agents.known[0].confirm_keys = false;
         config.save(&path).unwrap();
         assert_eq!(Config::load_or_default(&path), config);
         std::fs::remove_dir_all(&dir).ok();

@@ -1,7 +1,7 @@
 use std::cmp::Reverse;
 use std::time::{Duration, Instant};
 
-use monkeyshell_vt::{AgentStatus, Rgb};
+use monkeyshell_vt::{AgentKind, AgentStatus, Rgb};
 
 use crate::layout::PaneId;
 
@@ -19,6 +19,8 @@ pub(crate) struct PaneSnapshot {
     pub(crate) agent_label: Option<String>,
     pub(crate) agent_color: Option<Rgb>,
     pub(crate) since_secs: Option<u64>,
+    pub(crate) kind: Option<AgentKind>,
+    pub(crate) agent_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,6 +36,8 @@ pub(crate) struct AgentRow {
     pub(crate) agent_label: Option<String>,
     pub(crate) agent_color: Option<Rgb>,
     pub(crate) since_secs: Option<u64>,
+    pub(crate) kind: Option<AgentKind>,
+    pub(crate) agent_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -97,6 +101,8 @@ pub(crate) fn build_agent_rows(
                 agent_label: snapshot.agent_label.clone(),
                 agent_color: snapshot.agent_color,
                 since_secs: snapshot.since_secs,
+                kind: snapshot.kind,
+                agent_id: snapshot.agent_id.clone(),
             }
         })
         .collect();
@@ -220,6 +226,8 @@ mod tests {
             agent_label: None,
             agent_color: None,
             since_secs: None,
+            kind: None,
+            agent_id: None,
         }
     }
 

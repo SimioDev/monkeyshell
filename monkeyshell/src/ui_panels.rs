@@ -204,6 +204,9 @@ impl App {
     }
 
     fn handle_toast_action(&mut self, tag: &str) {
+        if self.handle_agent_toast_action(tag) {
+            return;
+        }
         if tag == "reveal" {
             let dir = self.config_path.parent().map(std::path::Path::to_path_buf);
             if let Some(dir) = dir {

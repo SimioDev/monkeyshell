@@ -36,6 +36,8 @@ impl App {
                     agent_color: pane.agent().and_then(|agent| agent.color),
                     since_secs: (pane.agent_status() != AgentStatus::Idle || pane.agent().is_some())
                         .then(|| pane.agent_status_since.elapsed().as_secs()),
+                    kind: crate::agent_attention::blocked_kind(pane),
+                    agent_id: crate::agent_attention::agent_id_of(pane),
                 });
             }
         }

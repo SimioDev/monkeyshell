@@ -1,5 +1,8 @@
 use crate::overlay::MAX_TOASTS;
 
+pub const MAX_TOAST_ACTIONS: usize = 3;
+const ACTION_GAP: f32 = 14.0;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToastKind {
     Info,
@@ -25,7 +28,7 @@ pub struct Toast {
     pub kind: ToastKind,
     pub title: String,
     pub body: Option<String>,
-    pub action: Option<(String, String)>,
+    pub actions: Vec<(String, String)>,
     remaining: Option<f64>,
 }
 
@@ -55,6 +58,18 @@ impl ToastQueue {
         body: Option<&str>,
         action: Option<(&str, &str)>,
     ) -> u64 {
+        let actions: Vec<(&str, &str)> = action.into_iter().collect();
+        self.push_with_actions(now, kind, title, body, &actions)
+    }
+
+    pub fn push_with_actions(
+        &mut self,
+        now: f64,
+        kind: ToastKind,
+        title: &str,
+        body: Option<&str>,
+        actions: &[(&str, &str)],
+    ) -> u64 {
         self.next_id += 1;
         let id = self.next_id;
         if self.toasts.is_empty() {
@@ -65,7 +80,11 @@ impl ToastQueue {
             kind,
             title: title.to_string(),
             body: body.filter(|b| !b.trim().is_empty()).map(str::to_string),
-            action: action.map(|(label, tag)| (label.to_string(), tag.to_string())),
+            actions: actions
+                .iter()
+                .take(MAX_TOAST_ACTIONS)
+                .map(|(label, tag)| (label.to_string(), tag.to_string()))
+                .collect(),
             remaining: kind.duration(),
         });
         while self.toasts.len() > MAX_TOASTS {
@@ -175,7 +194,7 @@ pub fn heights(ctx: &egui::Context, toasts: &[Toast], width: f32) -> Vec<f32> {
             if let Some(body) = &toast.body {
                 height += 2.0 + body_galley_height(ctx, body, text_width);
             }
-            if toast.action.is_some() {
+            if !toast.actions.is_empty() {
                 height += 6.0 + 18.0;
             }
             height.max(52.0)
@@ -260,19 +279,21 @@ pub fn show(ctx: &egui::Context, toasts: &[Toast]) -> ToastOutput {
                     painter.galley(egui::pos2(text_left, y), galley, color(tokens.text2));
                     y += h + 6.0;
                 }
-                if let Some((label, tag)) = &toast.action {
+                let mut action_x = text_left;
+                for (index, (label, tag)) in toast.actions.iter().enumerate() {
                     let galley = painter.layout_no_wrap(
                         label.clone(),
                         fonts::medium(metrics::TEXT_SMALL),
                         color(tokens.accent_text),
                     );
                     let action_rect = Rect::from_min_size(
-                        egui::pos2(text_left, y),
+                        egui::pos2(action_x, y),
                         vec2(galley.size().x, 18.0),
                     );
+                    action_x += galley.size().x + ACTION_GAP;
                     let action = ui.interact(
                         action_rect,
-                        egui::Id::unique(("ms-toast-action", toast.id)),
+                        egui::Id::unique(("ms-toast-action", toast.id, index)),
                         Sense::click(),
                     );
                     let ink = if action.hovered() {
@@ -344,6 +365,16 @@ mod tests {
         assert_eq!(q.next_expiry_in(), None);
         assert!(q.dismiss(id));
         assert!(!q.dismiss(id));
+    }
+
+    #[test]
+    fn a_toast_keeps_its_actions_in_order_up_to_the_cap() {
+        let mut q = ToastQueue::new();
+        q.push_with_actions(0.0, ToastKind::Warning, "t", None, &[("a", "1"), ("b", "2"), ("c", "3"), ("d", "4")]);
+        let tags: Vec<&str> = q.toasts()[0].actions.iter().map(|(_, tag)| tag.as_str()).collect();
+        assert_eq!(tags, ["1", "2", "3"]);
+        q.push(0.0, ToastKind::Info, "single", None, Some(("x", "y")));
+        assert_eq!(q.toasts()[1].actions, vec![("x".to_string(), "y".to_string())]);
     }
 
     #[test]

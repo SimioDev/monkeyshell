@@ -37,7 +37,7 @@ pub use appearance::{
     MAX_INACTIVE_PANE_DIM, MIN_BLINK_INTERVAL_MS, PALETTE_PRESETS, PalettePreset, UnfocusedCursor,
     clamp_blink_interval_ms, clamp_inactive_pane_dim, resolve_palette,
 };
-pub use agents::{AgentProfile, AgentsSettings, default_known_agents};
+pub use agents::{AgentProfile, AgentsSettings, MAX_AGENT_KEYS_LEN, default_known_agents, sanitize_agent_keys};
 use agents::RawAgents;
 use appearance::{RawAppearanceColors, RawCursor};
 pub use terminal::{
@@ -77,11 +77,12 @@ pub enum KeyAction {
     CopyLastOutput,
     SelectLastOutput,
     ShowAgents,
+    NextAttention,
     ToggleFullscreen,
 }
 
 impl KeyAction {
-    pub const ALL: [KeyAction; 30] = [
+    pub const ALL: [KeyAction; 31] = [
         KeyAction::CopySelection,
         KeyAction::PasteClipboard,
         KeyAction::ClosePane,
@@ -111,6 +112,7 @@ impl KeyAction {
         KeyAction::CopyLastOutput,
         KeyAction::SelectLastOutput,
         KeyAction::ShowAgents,
+        KeyAction::NextAttention,
         KeyAction::ToggleFullscreen,
     ];
 
@@ -145,6 +147,7 @@ impl KeyAction {
             KeyAction::CopyLastOutput => "Copy last command output",
             KeyAction::SelectLastOutput => "Select last command output",
             KeyAction::ShowAgents => "Agents overview",
+            KeyAction::NextAttention => "Jump to the next agent that needs you",
             KeyAction::ToggleFullscreen => "Toggle fullscreen",
         }
     }
@@ -180,6 +183,7 @@ impl KeyAction {
             KeyAction::CopyLastOutput => "copy_last_output",
             KeyAction::SelectLastOutput => "select_last_output",
             KeyAction::ShowAgents => "show_agents",
+            KeyAction::NextAttention => "next_attention",
             KeyAction::ToggleFullscreen => "toggle_fullscreen",
         }
     }
@@ -316,6 +320,7 @@ impl Default for Keybindings {
                 (KeyAction::CopyLastOutput, KeyCombo::new(true, true, "l")),
                 (KeyAction::SelectLastOutput, KeyCombo::new(true, true, "s")),
                 (KeyAction::ShowAgents, KeyCombo::new(true, true, "d")),
+                (KeyAction::NextAttention, KeyCombo::new(true, true, "h")),
                 (KeyAction::ToggleFullscreen, KeyCombo::new(false, false, "f11")),
             ],
         }

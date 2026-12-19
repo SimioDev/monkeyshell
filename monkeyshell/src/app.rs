@@ -188,6 +188,7 @@ pub(crate) preferences_focus_search: bool,
     pub(crate) agents_dirty: bool,
     pub(crate) agents_selected: Option<PaneId>,
     pub(crate) agents_last_refresh: Option<Instant>,
+    pub(crate) agent_send_pending: Option<crate::agent_attention::PendingSend>,
     pub(crate) changes_open: bool,
     pub(crate) changes_dirty: bool,
     pub(crate) changes: crate::git_changes::ChangesState,
@@ -385,6 +386,7 @@ preferences_focus_search: false,
             changes_open: false,
             changes_dirty: false,
             changes: crate::git_changes::ChangesState::default(),
+            agent_send_pending: None,
             claude_dirty: false,
             claude_title: "Claude".to_string(),
             claude_model: None,
@@ -456,7 +458,7 @@ close_dont_ask_again: false,
     }
 
     pub(crate) fn agents_needing_attention(&self) -> u32 {
-        self.panes.values().filter(|pane| pane.agent_status() == AgentStatus::Blocked).count() as u32
+        self.panes.values().filter(|pane| crate::agent_attention::needs_attention(pane.agent_status())).count() as u32
     }
 
     pub(crate) fn update_chrome_hover(&mut self, x: f64, y: f64) {
@@ -1733,6 +1735,7 @@ close_dont_ask_again: false,
 
     pub(crate) fn toggle_fullscreen(&mut self) {
         if let Some(window) = self.window.as_ref() {
+            KeyAction::NextAttention => self.jump_next_attention(),
             window.set_fullscreen(crate::window_options::fullscreen_target(window.fullscreen().is_some()));
         }
     }
@@ -2206,7 +2209,7 @@ close_dont_ask_again: false,
         let mut bell_rung = false;
         let focused_pane = self.tabs.get(self.active_tab).map(|tab| tab.focused);
         let mut long_command_notices: Vec<crate::long_command::LongCommandNotice> = Vec::new();
-        let mut agent_notices: Vec<(Option<String>, AgentStatus)> = Vec::new();
+        let mut agent_notices: Vec<crate::agent_attention::AgentNotice> = Vec::new();
         let detect_now = Instant::now();
         for (pane_id, pane) in self.panes.iter_mut() {
             pane.refresh_agent(&self.config.agents, detect_now);
@@ -2250,7 +2253,12 @@ close_dont_ask_again: false,
                 pane.last_notified_agent_status,
                 status,
             ) {
-                agent_notices.push((pane.vt.title().map(str::to_string), status));
+                agent_notices.push(crate::agent_attention::AgentNotice {
+                    pane: *pane_id,
+                    title: pane.vt.title().map(str::to_string),
+                    status,
+                    kind: crate::agent_attention::blocked_kind(pane),
+                });
             }
             if status != pane.last_notified_agent_status {
                 pane.agent_status_since = Instant::now();
@@ -2286,16 +2294,8 @@ close_dont_ask_again: false,
                 window.request_user_attention(Some(winit::window::UserAttentionType::Informational));
             }
         }
-        for (title, status) in agent_notices {
-            let name = title.clone().unwrap_or_else(|| monkeyshell_ui::tr("agent.pane_fallback").to_string());
-            let body = monkeyshell_ui::tr_args("agent.notice.body", &[("name", &name), ("status", agent_status_text(status))]);
-            let kind = match status {
-                AgentStatus::Blocked => ToastKind::Warning,
-                AgentStatus::Error => ToastKind::Error,
-                AgentStatus::Done => ToastKind::Success,
-                _ => ToastKind::Info,
-            };
-            self.notify(kind, monkeyshell_ui::tr("agent.notice.title"), &body, || notify_agent_status_change(title.as_deref(), status));
+        for notice in agent_notices {
+            self.notify_agent_status(notice);
         }
         for notice in &long_command_notices {
             let kind = if notice.failed { ToastKind::Error } else { ToastKind::Success };

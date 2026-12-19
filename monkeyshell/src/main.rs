@@ -1,3 +1,4 @@
+mod agent_attention;
 mod agent_detect;
 mod agent_status_cmd;
 mod agent_worktree;
