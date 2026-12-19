@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 mod agents;
 mod appearance;
 mod terminal;
+mod font;
+pub use font::FontSettings;
 mod ui;
 pub use ui::{UiLanguage, UiSettings};
 
@@ -28,6 +30,7 @@ impl std::fmt::Display for LoadIssue {
         }
     }
 }
+use font::RawFont;
 use ui::RawUi;
 pub use appearance::{
     Appearance, CursorSettings, CursorShapeSetting, DEFAULT_BLINK_INTERVAL_MS, MAX_BLINK_INTERVAL_MS,
@@ -470,6 +473,7 @@ impl ClaudeSettings {
 pub struct Config {
     pub font_family: String,
     pub font_size: f32,
+    pub font: FontSettings,
     pub colors: Theme,
     pub active_profile: Option<String>,
     pub keybindings: Keybindings,
@@ -486,6 +490,7 @@ impl Default for Config {
         Config {
             font_family: "JetBrainsMono Nerd Font Mono".to_string(),
             font_size: 13.0,
+            font: FontSettings::default(),
             colors: Theme::default(),
             active_profile: None,
             keybindings: Keybindings::default(),
@@ -508,6 +513,8 @@ struct RawConfig {
     font_family: String,
     #[serde(default = "default_font_size")]
     font_size: f32,
+    #[serde(default, deserialize_with = "terminal::lenient", skip_serializing_if = "Option::is_none")]
+    font: Option<RawFont>,
     #[serde(default)]
     colors: RawTheme,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -644,6 +651,7 @@ impl TryFrom<RawConfig> for Config {
         Ok(Config {
             font_family: raw.font_family,
             font_size: clamp_font_size(raw.font_size),
+            font: FontSettings::resolve(raw.font),
             colors: Theme {
                 background: parse_hex_color(&raw.colors.background)?,
                 foreground: parse_hex_color(&raw.colors.foreground)?,
@@ -723,6 +731,7 @@ impl Config {
         RawConfig {
             font_family: self.font_family.clone(),
             font_size: self.font_size,
+            font: self.font.raw_form(),
             colors: RawTheme {
                 background: rgb_to_hex(self.colors.background),
                 foreground: rgb_to_hex(self.colors.foreground),
