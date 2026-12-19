@@ -99,6 +99,25 @@ export const CONFIG: CfgSection[] = [
     rows: [{ k: 'ligatures', type: 'bool', def: 'false' }],
   },
   {
+    id: 'agents',
+    head: '[agents]',
+    rows: [
+      { k: 'detect', type: 'bool', def: 'true' },
+      { k: 'heuristics', type: 'bool', def: 'true' },
+      { k: 'heuristics_output', type: 'bool', def: 'true' },
+      { k: 'launcher', type: 'string', def: '"claude"' },
+    ],
+  },
+  {
+    id: 'agents_known',
+    head: '[[agents.known]]',
+    rows: [
+      { k: 'approve_keys', type: 'string', def: '""' },
+      { k: 'deny_keys', type: 'string', def: '""' },
+      { k: 'confirm_keys', type: 'bool', def: 'true' },
+    ],
+  },
+  {
     id: 'interface',
     head: '[ui]',
     rows: [
@@ -141,6 +160,7 @@ export const BINDABLE: KeyRow[] = [
   { id: 'ask_claude', configKey: 'ask_claude', combos: [[C, S, 'Y']] },
   { id: 'show_changes', configKey: 'show_changes', combos: [[C, S, 'J']] },
   { id: 'show_agents', configKey: 'show_agents', combos: [[C, S, 'D']] },
+  { id: 'next_attention', configKey: 'next_attention', combos: [[C, S, 'H']] },
   { id: 'toggle_fullscreen', configKey: 'toggle_fullscreen', combos: [['F11']] },
   { id: 'prev_prompt', configKey: 'prev_prompt', combos: [[C, S, 'Z']] },
   { id: 'next_prompt', configKey: 'next_prompt', combos: [[C, S, 'N']] },

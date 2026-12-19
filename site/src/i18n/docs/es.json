@@ -177,6 +177,28 @@
           ]
         },
         {
+          "id": "agents",
+          "h": "[agents]",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Agentes de código detectados en un panel. La detección y las heurísticas de estado vienen activadas; mira docs/agents.md en el repositorio para ver qué informa cada agente."
+            },
+            {
+              "t": "cfg",
+              "section": "agents"
+            },
+            {
+              "t": "p",
+              "html": "Perfil por agente, combinado por <code>id</code> con los integrados. <code>approve_keys</code> y <code>deny_keys</code> están vacías a propósito: cada agente cambia su interfaz y MonkeyShell no adivina qué teclas responden a sus preguntas. Las defines tú, por ejemplo <code>approve_keys = \"y\"</code>. Solo entonces aparecen los botones Aprobar y Denegar en un agente bloqueado."
+            },
+            {
+              "t": "cfg",
+              "section": "agents_known"
+            }
+          ]
+        },
+        {
           "id": "interface",
           "h": "[ui]",
           "blocks": [
@@ -1147,6 +1169,38 @@
         "d": "Une secuencias de operadores como -> => != == >= <= === !== :: // con las ligaduras de la fuente, manteniendo cada carácter en su celda. Necesita una fuente con alternativas contextuales: la fuente por defecto, JetBrainsMono Nerd Font Mono, las tiene. La línea del cursor, las filas con caracteres anchos, el dibujo de cajas y los tramos que cambian de color o de estilo se dibujan celda a celda. Un valor incorrecto se ignora."
       }
     },
+    "agents": {
+      "detect": {
+        "range": "true o false",
+        "d": "Reconoce los agentes de código por el proceso en primer plano de cada panel."
+      },
+      "heuristics": {
+        "range": "true o false",
+        "d": "Aproxima el estado del agente con el título de la ventana, las secuencias de progreso y las notificaciones cuando el agente no lo informa."
+      },
+      "heuristics_output": {
+        "range": "true o false",
+        "d": "También deduce trabajando y terminado por la cantidad de salida. Desactivado conserva las demás heurísticas."
+      },
+      "launcher": {
+        "range": "Una cadena",
+        "d": "Id del perfil que arranca el lanzador de worktrees de agentes."
+      }
+    },
+    "agents_known": {
+      "approve_keys": {
+        "range": "Una cadena de hasta 32 caracteres",
+        "d": "Teclas que se envían al panel de un agente bloqueado al pulsar Aprobar, escritas como una cadena TOML como \"y\" o \"1\\r\". Se eliminan Escape y cualquier otro carácter de control; solo se conservan retorno de carro, salto de línea y tabulador, hasta 32 caracteres. Vacío significa sin botón Aprobar."
+      },
+      "deny_keys": {
+        "range": "Una cadena de hasta 32 caracteres",
+        "d": "Teclas que se envían al pulsar Denegar. Mismas reglas que approve_keys. Vacío significa sin botón Denegar."
+      },
+      "confirm_keys": {
+        "range": "true o false",
+        "d": "Pregunta antes de enviar las teclas de este perfil. La confirmación ofrece No preguntar más, que escribe false aquí."
+      }
+    },
     "interface": {
       "accent": {
         "range": "Un color hex o sin definir",
@@ -1208,6 +1262,7 @@
       "ask_claude": "Preguntar a Claude por el último comando",
       "show_changes": "Cambios de git",
       "show_agents": "Resumen de agentes",
+      "next_attention": "Ir al siguiente agente que te necesita",
       "toggle_fullscreen": "Alternar pantalla completa",
       "prev_prompt": "Saltar al prompt anterior",
       "next_prompt": "Saltar al prompt siguiente",

@@ -159,6 +159,30 @@ notifications_command: monkeyshell agent-status done
 
 No hook or notification mechanism was found in their documentation. They rely on the heuristics below.
 
+## Answering from MonkeyShell (attention tray)
+
+The agents view (`Ctrl+Shift+D`) lists every pane, and `next_attention` (default `Ctrl+Shift+H`, rebindable, also in the command palette) jumps to the next pane whose agent is blocked or in error, starting with the one that has waited longest and cycling through them across tabs. If nobody needs you it says so. The counter on the toolbar icon counts blocked and error panes. When a pane reported a blocked `kind` through OSC 7501 (permission, question or sign-in) the row shows it.
+
+A blocked agent's toast has a **Jump** button. That is all MonkeyShell can do on its own: the **Approve** and **Deny** buttons exist only for a profile that defines the keys to send.
+
+**The approve keys are not preconfigured.** Every agent changes its interface between versions, and no key sequence has been checked against a real agent here, so guessing would risk sending the wrong answer to a permission prompt. You define them per profile in `[[agents.known]]`, for example after trying the keys by hand:
+
+```toml
+[[agents.known]]
+id = "claude"
+approve_keys = "1"
+deny_keys = "3"
+confirm_keys = true
+```
+
+The `"1"` and `"3"` above only show the shape of the setting; they are not a recommendation. Use whatever your agent's prompt expects.
+
+- `approve_keys` and `deny_keys` are TOML strings. `"y"` sends one key; `"1\r"` sends the key and Enter. Every control character is removed except carriage return, line feed and tab, so Escape and cursor sequences cannot be sent. At most 32 characters. Empty (the default for every profile) means no button.
+- The keys are written straight to that pane's pty, not pasted, so an agent that reads single keys sees them. They go to the pane that reported the block, whatever pane has the focus, and the focus does not move. Nothing is sent if that pane is no longer blocked when you confirm.
+- `confirm_keys` (default `true`) makes every press ask "Send 'y' to Claude Code in ~/project?" first, in the row or in a toast. The confirmation has a "Don't ask again" button that writes `confirm_keys = false` for that profile. With it off, Approve sends immediately.
+- In the agents view `A` approves and `D` denies the selected row, `Enter` confirms and `Esc` cancels a pending question.
+- A profile is found through the detected agent or, for a pane with no detected process, the `app=` field of the OSC 7501 report, which `monkeyshell agent-status --app ID` sets.
+
 ## Heuristics and their limits
 
 They apply only to a pane with a recognized agent, never when that pane has received an OSC 7501 report, and can be turned off with `[agents] heuristics = false`. `heuristics_output = false` turns off only the output-activity guess.

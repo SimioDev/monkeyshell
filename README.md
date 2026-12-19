@@ -17,7 +17,7 @@ GPU-accelerated terminal emulator for Linux/GNOME/Wayland, built in Rust on top 
 
 - Tabs and a tree of split panes. The 36 px tab bar has rounded tabs (the active one merges with the pane and carries an accent line, inactive ones have their own fill and dimmer text, titles are cut with an ellipsis instead of overlapping), a status dot, a close button that is faint on inactive tabs and lights up on hover, a "+" right after the last tab and, at the right, icon buttons for Agents (with a counter of agents that need you), Changes, Ask Claude and Preferences whose tooltips show the shortcut (`show_toolbar_icons`). Each pane has a 24 px title bar (title with agent status dot, git branch chip, close button on hover or focus, double-click to rename, drag to move) and the focused one is marked with an accent underline. Context menus have icons, key hints, grouped separators and rounded corners with a shadow, never leave the window or sit under the bar, and the tab menu opens right under the bar. Draggable dividers, with per-pane zoom, pane zoom toggle and input broadcast groups.
 - Each tab shows a dot with the most urgent agent status among its panes (blocked, error, working, done; idle shows nothing), controlled by `agent_status_indicator`.
-- Agents overview (`show_agents`): one list with every pane of every tab, ordered blocked, error, working, done, idle, with state dot and text label, folder and git branch. Arrow keys and Enter or click jump to the pane (un-zooming another pane if needed); it refreshes live while open.
+- Agents overview (`show_agents`): one list with every pane of every tab, ordered blocked, error, working, done, idle, with state dot and text label, folder and git branch. Arrow keys and Enter or click jump to the pane (un-zooming another pane if needed); it refreshes live while open. `next_attention` (`Ctrl+Shift+H`) cycles through the agents that are blocked or in error, oldest first. A blocked agent's toast has a Jump button, and Approve and Deny buttons appear only for a profile that sets `approve_keys` and `deny_keys` in `[[agents.known]]` (empty by default, see [docs/agents.md](docs/agents.md)).
 - Mouse selection, PRIMARY and CLIPBOARD paste, large-paste safe, clickable links with a right-click menu.
 - Mouse reporting (X10, 1000/1002/1003, SGR), bracketed paste, focus events, synchronized updates, OSC 52, OSC 8, OSC 133 and the kitty keyboard protocol.
 - Touch input: tap, drag, long-press as right click, two-finger scroll, pinch to zoom.
@@ -241,6 +241,7 @@ Coding agents (Claude Code, Codex, Gemini CLI, Antigravity, OpenCode, Aider and 
 | Ask Claude | `Ctrl+Shift+Y` |
 | Git changes (branch, changed files and their diffs) | `Ctrl+Shift+J` |
 | Agents overview (every pane of every tab by state) | `Ctrl+Shift+D` |
+| Jump to the next agent that needs you | `Ctrl+Shift+H` |
 | Previous / next prompt (needs shell integration) | `Ctrl+Shift+Z` / `Ctrl+Shift+N` |
 | Copy / select last command output | `Ctrl+Shift+L` / `Ctrl+Shift+S` |
 | Command palette | `Ctrl+Shift+Space` |

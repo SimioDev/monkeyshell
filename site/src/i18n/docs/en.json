@@ -177,6 +177,28 @@
           ]
         },
         {
+          "id": "agents",
+          "h": "[agents]",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Coding agents detected in a pane. Detection and the state heuristics are on by default; see docs/agents.md in the repository for what each agent reports."
+            },
+            {
+              "t": "cfg",
+              "section": "agents"
+            },
+            {
+              "t": "p",
+              "html": "Per-agent profile, merged by <code>id</code> with the built-in ones. <code>approve_keys</code> and <code>deny_keys</code> are empty on purpose: every agent changes its interface, so MonkeyShell does not guess which keys answer its prompts. Set them yourself, for example <code>approve_keys = \"y\"</code>. Only then do the Approve and Deny buttons appear on a blocked agent."
+            },
+            {
+              "t": "cfg",
+              "section": "agents_known"
+            }
+          ]
+        },
+        {
           "id": "interface",
           "h": "[ui]",
           "blocks": [
@@ -1147,6 +1169,38 @@
         "d": "Joins runs of operators such as -> => != == >= <= === !== :: // into the ligatures of the font, keeping every character in its cell. It needs a font with contextual alternates: the default JetBrainsMono Nerd Font Mono has them. The cursor line, rows with wide characters, box drawing and runs that change color or style are drawn cell by cell. A bad value is ignored."
       }
     },
+    "agents": {
+      "detect": {
+        "range": "true or false",
+        "d": "Recognize coding agents by the foreground process of each pane."
+      },
+      "heuristics": {
+        "range": "true or false",
+        "d": "Approximate the agent state from the window title, progress sequences and notifications when the agent does not report it."
+      },
+      "heuristics_output": {
+        "range": "true or false",
+        "d": "Also guess working and done from the amount of output. Off keeps the other heuristics."
+      },
+      "launcher": {
+        "range": "A string",
+        "d": "Profile id the agent worktree launcher starts."
+      }
+    },
+    "agents_known": {
+      "approve_keys": {
+        "range": "A string of up to 32 characters",
+        "d": "Keys sent to the pane of a blocked agent when you press Approve, written as a TOML string such as \"y\" or \"1\\r\". Escape and every other control character are removed; only carriage return, line feed and tab are kept, up to 32 characters. Empty means no Approve button."
+      },
+      "deny_keys": {
+        "range": "A string of up to 32 characters",
+        "d": "Keys sent when you press Deny. Same rules as approve_keys. Empty means no Deny button."
+      },
+      "confirm_keys": {
+        "range": "true or false",
+        "d": "Ask before sending the keys of this profile. The confirmation offers Do not ask again, which writes false here."
+      }
+    },
     "interface": {
       "accent": {
         "range": "A hex color or unset",
@@ -1208,6 +1262,7 @@
       "ask_claude": "Ask Claude about the last command",
       "show_changes": "Git changes",
       "show_agents": "Agents overview",
+      "next_attention": "Jump to the next agent that needs you",
       "toggle_fullscreen": "Toggle full screen",
       "prev_prompt": "Jump to previous prompt",
       "next_prompt": "Jump to next prompt",
