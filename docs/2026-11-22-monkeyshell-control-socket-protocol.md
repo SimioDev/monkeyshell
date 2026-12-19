@@ -290,6 +290,7 @@ and mouse events through the same handlers as `WindowEvent`s.
 | `ui_resize` | `{"op":"ui_resize","width":1000,"height":700}` | asks the compositor for a new inner size; poll `ui_state` for the result |
 | `ui_screenshot` | `{"op":"ui_screenshot","path":"/tmp/a.png"}` | replies after the next presented frame was copied back and written as PNG (10 s timeout) |
 | `ui_sync` | `{"op":"ui_sync"}` | replies after the next redraw (`"redrawn": false` after 3 s without one) |
+| `ui_frame_stats` | `{"op":"ui_frame_stats"}` | latency probe: `frames`, `render_us` of the last frame, and monotonic nanoseconds (`now_ns`, `key_ns` of the last `ui_key`, `echo_ns` of the first pty output applied after it, `present_ns` of the first frame presented after that; `null` until reached) |
 | `ui_quit` | `{"op":"ui_quit"}` | exits the application |
 
 Screenshots add `COPY_SRC` to the surface usage when the adapter supports it

@@ -67,6 +67,8 @@ pub(crate) enum UiOp {
     },
     #[serde(rename = "ui_sync")]
     Sync,
+    #[serde(rename = "ui_frame_stats")]
+    FrameStats,
     #[serde(rename = "ui_quit")]
     Quit,
 }
@@ -226,6 +228,10 @@ impl App {
         }
         let response = match op {
             UiOp::State => ok(self.ui_state()),
+            UiOp::FrameStats => {
+                let _ = reply.send(ok(self.latency_probe.snapshot(Instant::now())));
+                return;
+            }
             UiOp::Action { name } => self.ui_action(&name),
             UiOp::Key { key, modifiers, text, state } => {
                 self.ui_key(&key, &modifiers, text.as_deref(), state.as_deref())
@@ -367,6 +373,7 @@ impl App {
         text: Option<&str>,
         state: Option<&str>,
     ) -> Value {
+        self.latency_probe.key_sent(Instant::now());
         let modifiers = parse_modifiers(modifier_names);
         let states: &[ElementState] = match state.map(str::to_ascii_lowercase).as_deref() {
             None | Some("tap") => &[ElementState::Pressed, ElementState::Released],

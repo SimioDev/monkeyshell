@@ -214,6 +214,7 @@ pub(crate) close_dont_ask_again: bool,
     pub(crate) palette_preset_selected: usize,
     pub(crate) ui_control_enabled: bool,
     pub(crate) ui_waiters: Vec<crate::ui_control::UiWaiter>,
+    pub(crate) latency_probe: crate::latency_probe::LatencyProbe,
     pub(crate) single_instance: Option<crate::single_instance::SingleInstance>,
     pub(crate) window_plan: crate::window_options::WindowPlan,
     pub(crate) drop_buffer: Vec<PathBuf>,
@@ -407,6 +408,7 @@ close_dont_ask_again: false,
             palette_preset_selected: 0,
             ui_control_enabled: crate::ui_control::ui_control_enabled_from_env(),
             ui_waiters: Vec::new(),
+            latency_probe: crate::latency_probe::LatencyProbe::new(Instant::now()),
             single_instance: None,
             window_plan: crate::window_options::WindowPlan::default(),
             drop_buffer: Vec::new(),
@@ -2215,6 +2217,7 @@ close_dont_ask_again: false,
                     Ok(0) => break, // child exited; nothing more to read right now
                     Ok(n) => {
                         pane.vt.feed(&buf[..n]);
+                        self.latency_probe.output_applied(Instant::now());
                         crate::terminal_behavior::scroll_for_output(&mut pane.vt, &self.config.terminal);
                         if pane.vt.bell_rung() {
                             bell_rung = true;
@@ -2503,6 +2506,9 @@ close_dont_ask_again: false,
                 let _ = reply.send(self.control_read_block(pane_id, block_id));
             }
             ControlRequest::SendInput { pane_id, bytes, reply } => {
+                if self.ui_control_enabled {
+                    self.latency_probe.key_sent(Instant::now());
+                }
                 let _ = reply.send(self.control_send_input(pane_id, &bytes));
             }
             ControlRequest::Subscribe { pane_id, ack, events } => {
@@ -2950,7 +2956,10 @@ close_dont_ask_again: false,
                 close_hovered: title_hover.is_some_and(|hit| hit.pane == *pane_id && hit.on_close),
             })
             .collect();
+        let render_started = Instant::now();
         let needs_retry = renderer.render(&panels, Some(tab_bar_view), &title_views, context_menu_view, egui_output);
+        let render_finished = Instant::now();
+        self.latency_probe.frame_presented(render_finished, render_finished - render_started);
         if needs_retry {
             window.request_redraw();
         }
