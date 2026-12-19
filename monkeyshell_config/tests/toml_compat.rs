@@ -482,3 +482,25 @@ fn the_ui_table_is_absent_from_saved_output_by_default_and_stable_when_set() {
     assert_eq!(Config::load_or_default(&path), config);
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }
+
+#[test]
+fn the_font_table_is_absent_from_saved_output_by_default_and_stable_when_set() {
+    let path = tmp_path("font_table");
+    std::fs::write(&path, USER_FILE).unwrap();
+    let default_font = Config::load_or_default(&path);
+    assert_eq!(default_font.font, monkeyshell_config::FontSettings::default());
+    default_font.save(&path).unwrap();
+    let default_written = std::fs::read_to_string(&path).unwrap();
+    assert!(!default_written.contains("[font]"));
+    assert_eq!(default_written, GOLDEN_SAVED);
+
+    std::fs::write(&path, format!("{USER_FILE}[font]\nligatures = true\n")).unwrap();
+    let config = Config::load_or_default(&path);
+    assert!(config.font.ligatures);
+    config.save(&path).unwrap();
+    let written = std::fs::read_to_string(&path).unwrap();
+    assert!(written.contains("[font]\nligatures = true\n"));
+    assert_eq!(written.replace("[font]\nligatures = true\n\n", ""), default_written);
+    assert_eq!(Config::load_or_default(&path), config);
+    std::fs::remove_dir_all(path.parent().unwrap()).ok();
+}
