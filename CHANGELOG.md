@@ -2,6 +2,15 @@
 
 All notable changes to MonkeyShell are listed here. The project follows semantic versioning while it is below 1.0: minor versions may change behavior.
 
+## 0.7.2 - 2026-12-21
+
+- Added: `monkeyshell update` checks the latest GitHub release and installs it: it downloads the tarball and its `.sha256`, verifies the checksum before extracting and runs the bundled `install.sh`. `monkeyshell update --check` only reports, `-y` skips the question. Only assets from the official repository are accepted, drafts and prereleases are ignored, and a copy installed under `/usr` (the `.deb`) is never overwritten.
+- Added: Ask AI shows the model it will use in the compose box, or says that the CLI default applies and may cost more.
+- Added: one-line descriptions for 24 preferences that had none (external input flash, agent indicator and notices, pane title bar, login shell, scrolling, bell, copy and paste, bold, opacity, divider, focus border, selection and cursor colors, unfocused cursor), in English and Spanish, also found by the Preferences search.
+- Changed: the pane menu entry "Broadcast Group Member" is now "Include in Broadcast Group".
+- Added: a one-time welcome notice on a fresh install (no config file yet) with the shortcuts for Preferences, the agents view and broadcast.
+- Added: a Quick start section in the README.
+
 ## 0.7.1 - 2026-12-21
 
 - Added: a Provider selector in Preferences, Features, Ask AI (Automatic, Claude, OpenCode, Custom command). A provider set to something else in the file (codex, gemini, antigravity, amp) is shown as "Other" and is left untouched unless you pick another one. `[assistant.custom]` and the per-provider overrides are still edited in the file.

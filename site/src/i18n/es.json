@@ -33,7 +33,7 @@
     "lede": "MonkeyShell es un emulador de terminal para Linux, dibujado sobre wgpu. Paneles divididos con barra de título, paleta de comandos, vista de diferencias de git, plugins y un panel de Claude que no envía nada hasta que se lo pides. Un solo proceso, sin GTK.",
     "build": "Compila en modo release, unos minutos.",
     "binary": "¿Prefieres un binario?",
-    "download": "Descargar v0.7.1",
+    "download": "Descargar v0.7.2",
     "source": "Ver el código",
     "copyLabel": "Copiar los comandos de instalación",
     "meta": [
@@ -328,8 +328,8 @@
     "items": [
       {
         "small": "Última versión",
-        "h": "v0.7.1",
-        "p": "Ask AI con selector de proveedor (Claude, OpenCode o tu propio comando), lanzador de worktree para el agente que elijas, notificaciones de agente por estado y un interruptor de avisos en la ventana, además de la línea de comandos, la bandeja de atención, el eco más rápido, las ligaduras, los plugins endurecidos y el paquete .deb de la 0.7.0."
+        "h": "v0.7.2",
+        "p": "Un comando <code>monkeyshell update</code> que busca la última release y la instala tras verificar su suma de control, el modelo visible antes de que Ask AI envíe nada, una descripción de una línea para 24 preferencias más y una bienvenida única en instalaciones nuevas, sobre los proveedores de Ask AI y los avisos por estado de agente de la 0.7.1."
       },
       {
         "small": "Dirección",
@@ -416,7 +416,7 @@
       "rows": [
         {
           "k": "Versión",
-          "v": "0.7.1"
+          "v": "0.7.2"
         },
         {
           "k": "Licencia",
