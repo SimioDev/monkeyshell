@@ -381,6 +381,12 @@ pub struct Features {
     #[serde(default = "default_true")]
     pub agent_notifications: bool,
     #[serde(default = "default_true")]
+    pub agent_notify_done: bool,
+    #[serde(default = "default_true")]
+    pub agent_notify_blocked: bool,
+    #[serde(default = "default_true")]
+    pub agent_notify_error: bool,
+    #[serde(default = "default_true")]
     pub clickable_urls: bool,
     #[serde(default = "default_true")]
     pub control_socket: bool,
@@ -436,6 +442,9 @@ impl Default for Features {
             external_input_flash: true,
             bell_flash: true,
             agent_notifications: true,
+            agent_notify_done: true,
+            agent_notify_blocked: true,
+            agent_notify_error: true,
             clickable_urls: true,
             control_socket: true,
             pane_titlebar: true,
@@ -1095,6 +1104,29 @@ mod features_tests {
         let off = load_features("branch-off", "pane_branch = false\nbell_flash = false");
         assert!(!off.pane_branch);
         assert!(!off.bell_flash);
+    }
+
+    #[test]
+    fn agent_notification_states_default_to_on_and_load_independently() {
+        let features = Features::default();
+        assert!(features.agent_notify_done && features.agent_notify_blocked && features.agent_notify_error);
+        let loaded = load_features("states", "agent_notify_done = false\nagent_notify_error = false");
+        assert!(!loaded.agent_notify_done);
+        assert!(loaded.agent_notify_blocked);
+        assert!(!loaded.agent_notify_error);
+    }
+
+    #[test]
+    fn agent_notification_states_round_trip_through_save_and_load() {
+        let dir = std::env::temp_dir().join(format!("monkeyshell_config_notify_states_rt_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("monkeyshell.toml");
+        let mut config = Config::default();
+        config.features.agent_notify_done = false;
+        config.features.agent_notify_error = false;
+        config.save(&path).expect("save should succeed");
+        assert_eq!(Config::load_or_default(&path), config);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

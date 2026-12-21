@@ -1139,6 +1139,18 @@
       "long_command_seconds": {
         "range": "3 a 3600",
         "d": "Umbral en segundos. Se ajusta al rango; un valor que no es un número vuelve a 15."
+      },
+      "agent_notify_done": {
+        "range": "true o false",
+        "d": "Avisa cuando un agente que trabajaba termina. Requiere agent_notifications."
+      },
+      "agent_notify_blocked": {
+        "range": "true o false",
+        "d": "Avisa cuando un agente que trabajaba se bloquea y te necesita."
+      },
+      "agent_notify_error": {
+        "range": "true o false",
+        "d": "Avisa cuando un agente que trabajaba informa de un error."
       }
     },
     "claude": {

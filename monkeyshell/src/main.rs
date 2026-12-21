@@ -308,6 +308,15 @@ fn should_fire_agent_status_notification(
     notifications_enabled && should_notify_agent_status_transition(previous, current)
 }
 
+fn agent_status_wanted(features: &monkeyshell_config::Features, status: AgentStatus) -> bool {
+    match status {
+        AgentStatus::Done => features.agent_notify_done,
+        AgentStatus::Blocked => features.agent_notify_blocked,
+        AgentStatus::Error => features.agent_notify_error,
+        AgentStatus::Idle | AgentStatus::Working => true,
+    }
+}
+
 fn agent_status_for_panel(indicator_enabled: bool, status: AgentStatus) -> Option<AgentStatus> {
     indicator_enabled.then_some(status)
 }
@@ -1344,6 +1353,19 @@ mod key_event_tests {
         assert!(!should_fire_agent_status_notification(false, AgentStatus::Working, AgentStatus::Done));
         assert!(!should_fire_agent_status_notification(false, AgentStatus::Working, AgentStatus::Error));
         assert!(!should_fire_agent_status_notification(false, AgentStatus::Working, AgentStatus::Blocked));
+    }
+
+    #[test]
+    fn agent_status_wanted_follows_the_per_state_switches() {
+        let mut features = monkeyshell_config::Features::default();
+        assert!(agent_status_wanted(&features, AgentStatus::Done));
+        features.agent_notify_done = false;
+        features.agent_notify_error = false;
+        assert!(!agent_status_wanted(&features, AgentStatus::Done));
+        assert!(!agent_status_wanted(&features, AgentStatus::Error));
+        assert!(agent_status_wanted(&features, AgentStatus::Blocked));
+        features.agent_notify_blocked = false;
+        assert!(!agent_status_wanted(&features, AgentStatus::Blocked));
     }
 
     #[test]

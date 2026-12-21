@@ -1139,6 +1139,18 @@
       "long_command_seconds": {
         "range": "3 to 3600",
         "d": "Threshold in seconds. Clamped to the range; a value that is not a number resets to 15."
+      },
+      "agent_notify_done": {
+        "range": "true or false",
+        "d": "Raise a notice when an agent that was working finishes. Needs agent_notifications."
+      },
+      "agent_notify_blocked": {
+        "range": "true or false",
+        "d": "Raise a notice when an agent that was working becomes blocked and needs you."
+      },
+      "agent_notify_error": {
+        "range": "true or false",
+        "d": "Raise a notice when an agent that was working reports an error."
       }
     },
     "claude": {

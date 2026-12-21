@@ -2372,11 +2372,13 @@ close_dont_ask_again: false,
             }
             pane.sync_update_was_held = held_now;
             let status = pane.agent_status();
-            if should_fire_agent_status_notification(
-                self.config.features.agent_notifications,
-                pane.last_notified_agent_status,
-                status,
-            ) {
+            if crate::agent_status_wanted(&self.config.features, status)
+                && should_fire_agent_status_notification(
+                    self.config.features.agent_notifications,
+                    pane.last_notified_agent_status,
+                    status,
+                )
+            {
                 agent_notices.push(crate::agent_attention::AgentNotice {
                     pane: *pane_id,
                     title: pane.vt.title().map(str::to_string),

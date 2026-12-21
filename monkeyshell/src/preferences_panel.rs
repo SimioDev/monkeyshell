@@ -59,6 +59,9 @@ pub(crate) const SETTINGS: &[SettingEntry] = &[
     entry(3, "prefs.agent_status_indicator", None),
     entry(3, "prefs.external_input_flash", None),
     entry(3, "prefs.desktop_notifications_on_agent_status_change", None),
+    entry(3, "prefs.notify_agent_done", Some("prefs.notify_agent_states_desc")),
+    entry(3, "prefs.notify_agent_blocked", None),
+    entry(3, "prefs.notify_agent_error", None),
     entry(3, "prefs.in_window_notices", Some("prefs.in_window_notices_desc")),
     entry(3, "prefs.long_command_label", Some("prefs.long_command_desc")),
     entry(3, "prefs.clickable_urls_ctrl_click", None),
@@ -341,6 +344,9 @@ fn page_features(ui: &mut egui::Ui, d: &mut Draft) {
         prefs::switch_row(ui, tr("prefs.agent_status_indicator"), None, &mut f.agent_status_indicator);
         prefs::switch_row(ui, tr("prefs.external_input_flash"), None, &mut f.external_input_flash);
         prefs::switch_row(ui, tr("prefs.desktop_notifications_on_agent_status_change"), None, &mut f.agent_notifications);
+        prefs::switch_row(ui, tr("prefs.notify_agent_done"), Some(tr("prefs.notify_agent_states_desc")), &mut f.agent_notify_done);
+        prefs::switch_row(ui, tr("prefs.notify_agent_blocked"), None, &mut f.agent_notify_blocked);
+        prefs::switch_row(ui, tr("prefs.notify_agent_error"), None, &mut f.agent_notify_error);
         prefs::switch_row(ui, tr("prefs.in_window_notices"), Some(tr("prefs.in_window_notices_desc")), &mut d.ui_toasts);
         prefs::row(ui, tr("prefs.long_command_label"), Some(tr("prefs.long_command_desc")), 150.0, |ui| {
             widgets::toggle(ui, &mut f.long_command_notifications);
