@@ -117,7 +117,7 @@ pub(crate) fn show(ui: &mut egui::Ui, appearance: &mut Appearance, preset_select
             }
         }
         let mut custom = optional_rgb(appearance.cursor.color);
-        if prefs::optional_color_row(ui, tr("prefs.custom_cursor_color"), None, "cursor_color", &mut custom, [255, 255, 255]) {
+        if prefs::optional_color_row(ui, tr("prefs.custom_cursor_color"), Some(tr("prefs.custom_cursor_color_desc")), "cursor_color", &mut custom, [255, 255, 255]) {
             appearance.cursor.color = custom.map(array_to_rgb);
         }
         let modes: Vec<(UnfocusedCursor, String)> =
@@ -125,7 +125,7 @@ pub(crate) fn show(ui: &mut egui::Ui, appearance: &mut Appearance, preset_select
         prefs::select_row(
             ui,
             tr("prefs.when_the_pane_or_window_has"),
-            None,
+            Some(tr("prefs.when_the_pane_or_window_has_desc")),
             "appearance_cursor_unfocused",
             &mut appearance.cursor.unfocused,
             &modes,

@@ -18,12 +18,12 @@ pub(crate) const SETTINGS: &[SettingEntry] = &[
     entry(0, "prefs.language", Some("prefs.language_note")),
     entry(0, "prefs.font_size", None),
     entry(0, "prefs.ligatures", Some("prefs.ligatures_desc")),
-    entry(0, "prefs.background_opacity", None),
+    entry(0, "prefs.background_opacity", Some("prefs.background_opacity_desc")),
     entry(0, "prefs.foreground", None),
     entry(0, "prefs.background", None),
-    entry(0, "prefs.divider", None),
-    entry(0, "prefs.focus_border", None),
-    entry(0, "prefs.custom_selection_color", None),
+    entry(0, "prefs.divider", Some("prefs.divider_desc")),
+    entry(0, "prefs.focus_border", Some("prefs.focus_border_desc")),
+    entry(0, "prefs.custom_selection_color", Some("prefs.custom_selection_color_desc")),
     entry(1, "prefs.preset", Some("prefs.preset_desc")),
     entry(1, "prefs.palette_normal", None),
     entry(1, "prefs.palette_bright", None),
@@ -32,8 +32,8 @@ pub(crate) const SETTINGS: &[SettingEntry] = &[
     entry(1, "prefs.cursor_shape", None),
     entry(1, "prefs.blink", None),
     entry(1, "prefs.blink_interval_ms", None),
-    entry(1, "prefs.custom_cursor_color", None),
-    entry(1, "prefs.when_the_pane_or_window_has", None),
+    entry(1, "prefs.custom_cursor_color", Some("prefs.custom_cursor_color_desc")),
+    entry(1, "prefs.when_the_pane_or_window_has", Some("prefs.when_the_pane_or_window_has_desc")),
     entry(1, "prefs.dim_inactive_panes", Some("prefs.panes_receiving_a_broadcast_are_never")),
     entry(1, "prefs.active_title_color", None),
     entry(1, "prefs.inactive_title_color", None),
@@ -246,15 +246,15 @@ fn page_global(ui: &mut egui::Ui, d: &mut Draft) {
             " pt",
         );
         prefs::switch_row(ui, tr("prefs.ligatures"), Some(tr("prefs.ligatures_desc")), &mut d.ligatures);
-        prefs::slider_row(ui, tr("prefs.background_opacity"), None, &mut d.opacity, 0.0..=1.0, 2, "");
+        prefs::slider_row(ui, tr("prefs.background_opacity"), Some(tr("prefs.background_opacity_desc")), &mut d.opacity, 0.0..=1.0, 2, "");
     });
     prefs::group(ui, Some(tr("prefs.colors")), |ui| {
         prefs::color_row(ui, tr("prefs.foreground"), None, "foreground", &mut d.foreground);
         prefs::color_row(ui, tr("prefs.background"), None, "background", &mut d.background);
-        prefs::color_row(ui, tr("prefs.divider"), None, "divider", &mut d.divider);
-        prefs::color_row(ui, tr("prefs.focus_border"), None, "focus_border", &mut d.focus_border);
+        prefs::color_row(ui, tr("prefs.divider"), Some(tr("prefs.divider_desc")), "divider", &mut d.divider);
+        prefs::color_row(ui, tr("prefs.focus_border"), Some(tr("prefs.focus_border_desc")), "focus_border", &mut d.focus_border);
         let fallback = d.foreground;
-        prefs::optional_color_row(ui, tr("prefs.custom_selection_color"), None, "selection", &mut d.selection, fallback);
+        prefs::optional_color_row(ui, tr("prefs.custom_selection_color"), Some(tr("prefs.custom_selection_color_desc")), "selection", &mut d.selection, fallback);
     });
 }
 

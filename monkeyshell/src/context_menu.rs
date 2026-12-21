@@ -594,7 +594,7 @@ mod context_menu_tests {
         assert_eq!(short, 232.0);
         let wide = context_menu_width(10.0, 16.0, &[MenuAction::ToggleBroadcastGroupMember, MenuAction::Paste]);
         assert!(wide > short);
-        let expected = 10.0 + 16.0 + 10.0 + 22.0 * 10.0 + 12.0 * 10.0 + 24.0 + 10.0;
+        let expected = 10.0 + 16.0 + 10.0 + 26.0 * 10.0 + 12.0 * 10.0 + 24.0 + 10.0;
         assert_eq!(wide, expected);
         assert_eq!(context_menu_width(10.0, 32.0, &[MenuAction::Paste]), 464.0);
     }
