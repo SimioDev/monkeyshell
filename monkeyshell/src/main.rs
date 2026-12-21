@@ -32,6 +32,7 @@ mod palette;
 mod preferences_panel;
 mod single_instance;
 mod plugin_cmd;
+mod update_cmd;
 mod plugin_shortcuts;
 mod plugins;
 mod saved_layouts;
@@ -840,6 +841,12 @@ fn run() -> i32 {
     if let Some(cli::Command::AgentStatus { args }) = cli.command {
         agent_status_cmd::run(&args);
         return 0;
+    }
+    if let Some(cli::Command::Update { check, yes }) = cli.command {
+        let config_path = config_path_from_env();
+        let (config, _) = Config::load_with_issue(&config_path);
+        monkeyshell_ui::i18n::set_language(monkeyshell_ui::i18n::system_language(config.ui.language));
+        return update_cmd::run(update_cmd::UpdateOptions { check, yes });
     }
     if let Some(cli::Command::Plugin { action }) = cli.command {
         let config_path = config_path_from_env();

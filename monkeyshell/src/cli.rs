@@ -81,6 +81,13 @@ pub enum Command {
         #[command(subcommand)]
         action: PluginCommand,
     },
+    #[command(name = "update", about = "Check for a newer release and install it")]
+    Update {
+        #[arg(long, help = "Only report whether a newer release exists; download nothing")]
+        check: bool,
+        #[arg(short = 'y', long, help = "Install without asking")]
+        yes: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -489,6 +496,13 @@ mod tests {
     fn unknown_arguments_are_usage_errors() {
         assert_eq!(exit_code_for_clap_error(&parse(&["--whatever"]).unwrap_err()), 2);
         assert_eq!(exit_code_for_clap_error(&parse(&["file:///tmp/x"]).unwrap_err()), 2);
+    }
+
+    #[test]
+    fn update_takes_check_and_yes() {
+        assert!(matches!(parse(&["update"]).unwrap().command, Some(Command::Update { check: false, yes: false })));
+        assert!(matches!(parse(&["update", "--check"]).unwrap().command, Some(Command::Update { check: true, yes: false })));
+        assert!(matches!(parse(&["update", "-y"]).unwrap().command, Some(Command::Update { check: false, yes: true })));
     }
 
     #[test]
