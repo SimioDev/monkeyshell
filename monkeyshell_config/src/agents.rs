@@ -34,6 +34,8 @@ impl AgentProfile {
         processes: &[&str],
         cmdline_contains: &[&str],
         color: (u8, u8, u8),
+        launch: &[&str],
+        initial_prompt: bool,
     ) -> AgentProfile {
         AgentProfile {
             id: id.to_string(),
@@ -43,8 +45,8 @@ impl AgentProfile {
             cmdline_contains: cmdline_contains.iter().map(|value| value.to_string()).collect(),
             color: Some(Rgb { r: color.0, g: color.1, b: color.2 }),
             icon: None,
-            launch: Vec::new(),
-            initial_prompt: false,
+            launch: launch.iter().map(|value| value.to_string()).collect(),
+            initial_prompt,
             title_working: String::new(),
             title_idle: String::new(),
             title_blocked: String::new(),
@@ -169,21 +171,63 @@ fn clean_list(values: Vec<String>) -> Vec<String> {
 
 pub fn default_known_agents() -> Vec<AgentProfile> {
     vec![
-        AgentProfile::builtin("claude", "Claude Code", &["claude"], &["/@anthropic-ai/claude-code/"], (0xd9, 0x77, 0x57)),
-        AgentProfile::builtin("codex", "Codex", &["codex"], &["/@openai/codex/"], (0x10, 0xa3, 0x7f)),
-        AgentProfile::builtin("gemini", "Gemini CLI", &["gemini"], &["/@google/gemini-cli/"], (0x42, 0x85, 0xf4)),
-        AgentProfile::builtin("antigravity", "Antigravity", &["agy"], &["antigravity"], (0x8e, 0x6c, 0xf0)),
+        AgentProfile::builtin(
+            "claude",
+            "Claude Code",
+            &["claude"],
+            &["/@anthropic-ai/claude-code/"],
+            (0xd9, 0x77, 0x57),
+            &["claude", "{prompt}"],
+            true,
+        ),
+        AgentProfile::builtin(
+            "codex",
+            "Codex",
+            &["codex"],
+            &["/@openai/codex/"],
+            (0x10, 0xa3, 0x7f),
+            &["codex", "{prompt}"],
+            true,
+        ),
+        AgentProfile::builtin(
+            "gemini",
+            "Gemini CLI",
+            &["gemini"],
+            &["/@google/gemini-cli/"],
+            (0x42, 0x85, 0xf4),
+            &["gemini", "-i", "{prompt}"],
+            true,
+        ),
+        AgentProfile::builtin(
+            "antigravity",
+            "Antigravity",
+            &["agy"],
+            &["antigravity"],
+            (0x8e, 0x6c, 0xf0),
+            &["agy", "{prompt}"],
+            true,
+        ),
         AgentProfile::builtin(
             "opencode",
             "OpenCode",
             &["opencode", "opencode-native"],
             &["/opencode-ai/"],
             (0x3b, 0x82, 0xf6),
+            &["opencode", "--prompt", "{prompt}"],
+            true,
         ),
-        AgentProfile::builtin("amp", "Amp", &["amp"], &["/@sourcegraph/amp/"], (0xf3, 0x4e, 0x3f)),
-        AgentProfile::builtin("aider", "Aider", &["aider"], &["aider"], (0x14, 0xb8, 0xa6)),
-        AgentProfile::builtin("goose", "Goose", &["goose"], &[], (0xf5, 0x9e, 0x0b)),
-        AgentProfile::builtin("cursor", "Cursor CLI", &["cursor-agent"], &["cursor-agent"], (0xa3, 0xa3, 0xa3)),
+        AgentProfile::builtin("amp", "Amp", &["amp"], &["/@sourcegraph/amp/"], (0xf3, 0x4e, 0x3f), &["amp"], false),
+        AgentProfile::builtin("aider", "Aider", &["aider"], &["aider"], (0x14, 0xb8, 0xa6), &["aider"], false),
+        AgentProfile::builtin("goose", "Goose", &["goose"], &[], (0xf5, 0x9e, 0x0b), &["goose"], false),
+        AgentProfile::builtin(
+            "cursor",
+            "Cursor CLI",
+            &["cursor-agent"],
+            &["cursor-agent"],
+            (0xa3, 0xa3, 0xa3),
+            &["cursor-agent"],
+            false,
+        ),
     ]
 }
 
@@ -211,6 +255,10 @@ impl Default for AgentsSettings {
 impl AgentsSettings {
     pub fn profile(&self, id: &str) -> Option<&AgentProfile> {
         self.known.iter().find(|profile| profile.id == id)
+    }
+
+    pub fn launcher_profile(&self) -> Option<&AgentProfile> {
+        self.profile(&self.launcher)
     }
 
     pub(crate) fn resolve(raw: Option<RawAgents>) -> AgentsSettings {
@@ -446,6 +494,60 @@ mod tests {
         config.agents.known.push(extra);
         config.save(&path).unwrap();
         assert_eq!(Config::load_or_default(&path), config);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn launch_defaults_follow_the_spec_and_only_prompt_capable_agents_take_a_prompt() {
+        let known = default_known_agents();
+        let launch = |id: &str| known.iter().find(|profile| profile.id == id).unwrap().launch.clone();
+        assert_eq!(launch("claude"), ["claude", "{prompt}"]);
+        assert_eq!(launch("codex"), ["codex", "{prompt}"]);
+        assert_eq!(launch("gemini"), ["gemini", "-i", "{prompt}"]);
+        assert_eq!(launch("antigravity"), ["agy", "{prompt}"]);
+        assert_eq!(launch("opencode"), ["opencode", "--prompt", "{prompt}"]);
+        assert_eq!(launch("cursor"), ["cursor-agent"]);
+        for profile in &known {
+            let has_marker = profile.launch.iter().any(|token| token.contains("{prompt}"));
+            assert_eq!(profile.initial_prompt, has_marker, "{}", profile.id);
+            assert!(!profile.launch.is_empty(), "{}", profile.id);
+        }
+        for id in ["amp", "aider", "goose", "cursor"] {
+            assert!(!known.iter().find(|profile| profile.id == id).unwrap().initial_prompt, "{id}");
+        }
+    }
+
+    #[test]
+    fn launch_and_initial_prompt_merge_sanitize_and_ignore_broken_values() {
+        let config = load(
+            "[[agents.known]]\nid = \"codex\"\nlaunch = [\"codex\", \"--flag\", \"{prompt}\"]\ninitial_prompt = false\n[[agents.known]]\nid = \"gemini\"\nlaunch = \"gemini\"\ninitial_prompt = \"yes\"\n[[agents.known]]\nid = \"amp\"\nlaunch = []\n",
+        );
+        let codex = config.agents.profile("codex").unwrap();
+        assert_eq!(codex.launch, ["codex", "--flag", "{prompt}"]);
+        assert!(!codex.initial_prompt);
+        let gemini = config.agents.profile("gemini").unwrap();
+        assert_eq!(gemini.launch, ["gemini", "-i", "{prompt}"]);
+        assert!(gemini.initial_prompt);
+        assert_eq!(config.agents.profile("amp").unwrap().launch, ["amp"]);
+    }
+
+    #[test]
+    fn launch_settings_and_the_launcher_round_trip_through_save_and_load() {
+        let dir = std::env::temp_dir().join(format!("monkeyshell_config_agents_launch_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("monkeyshell.toml");
+        let mut config = Config::default();
+        config.agents.launcher = "mine".to_string();
+        config.agents.known[1].launch = vec!["codex".to_string(), "--auto".to_string(), "{prompt}".to_string()];
+        config.agents.known[5].initial_prompt = true;
+        let mut extra = AgentProfile::blank("mine".to_string());
+        extra.launch = vec!["mine".to_string(), "{prompt}".to_string()];
+        extra.initial_prompt = true;
+        config.agents.known.push(extra);
+        config.save(&path).unwrap();
+        let loaded = Config::load_or_default(&path);
+        assert_eq!(loaded, config);
+        assert_eq!(loaded.agents.launcher_profile().unwrap().id, "mine");
         std::fs::remove_dir_all(&dir).ok();
     }
 
