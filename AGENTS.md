@@ -10,7 +10,7 @@ Workspace Cargo, un crate por responsabilidad:
 - `monkeyshell_pty` — spawn y manejo de PTY real (`forkpty`, `execvpe`).
 - `monkeyshell_renderer` — wgpu + glyphon + cosmic-text. Dibuja N paneles (multi-pane) + barra de tabs + overlays (menú contextual, preferencias) con el mismo mecanismo de quads+texto.
 - `monkeyshell_config` — TOML + serde, `Theme`/`Config`, carga tolerante a fallos (nunca panic por un archivo de config roto).
-- `monkeyshell_panel` — capa Claude: `ClaudeRun` lanza `claude -p` con streaming y cancelación, y `build_prompt` arma el contexto.
+- `monkeyshell_panel` — capa de asistente con proveedores: `AssistantRun` lanza el CLI del proveedor elegido (`claude -p` con streaming para Claude, texto plano para OpenCode y comandos propios) con cancelación, y `build_prompt` arma el contexto. Solo Claude tiene la garantía "sin herramientas" verificada; el resto exige `acknowledge_tool_access`.
 - `monkeyshell` (binario) — winit + `App`: `Vec<Tab>`, cada `Tab` con un árbol de splits (`layout.rs`) y cada hoja un `Pane` (`session.rs`) con su propio Pty+Vt.
 
 ## Reglas duras (no negociables, verificadas y repetidas toda la sesión de origen)

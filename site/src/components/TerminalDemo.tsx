@@ -98,7 +98,7 @@ const GIT_FILES: { name: string; stat: string; diff: [string, string][] }[] = [
       ['hk', '@@ ## Unreleased @@'],
       ['', ' - Pane titles are centered in their bar.'],
       ['a', '+- Git changes view, opened from the command palette.'],
-      ['a', '+- Ask Claude shows model, tokens, cost and context.'],
+      ['a', '+- Ask AI shows model, tokens, cost and context.'],
     ],
   },
   {
@@ -130,7 +130,7 @@ const ACTIONS: Action[] = [
   { id: 'zoom', label: 'Zoom pane', keys: 'Ctrl+Shift+X' },
   { id: 'bcast', label: 'Toggle broadcast', keys: 'Ctrl+Shift+G' },
   { id: 'git', label: 'Git changes', keys: 'Ctrl+Shift+J' },
-  { id: 'ask', label: 'Ask Claude', keys: 'Ctrl+Shift+Y' },
+  { id: 'ask', label: 'Ask AI', keys: 'Ctrl+Shift+Y' },
   { id: 'plugin', label: 'Copy as Markdown', keys: 'Ctrl+Shift+M', plugin: true },
   { id: 'search', label: 'Search scrollback', keys: 'Ctrl+Shift+F' },
   { id: 'tab', label: 'New tab', keys: 'Ctrl+Shift+T' },

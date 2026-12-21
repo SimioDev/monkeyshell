@@ -75,7 +75,7 @@
     ]
   },
   "claude": {
-    "eyebrow": "Ask Claude",
+    "eyebrow": "Ask AI",
     "h2": "Ask about what is on screen. Pay for what you ask.",
     "p1": "Select some text, or use the last finished command or the visible screen, and press <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Y</kbd>. MonkeyShell hands it to the <code>claude</code> CLI and streams the answer into a panel whose header shows model, time, tokens, cost and context use. Choose the model in Preferences or with <code>[claude] model</code> in the config.",
     "h3a": "Nothing leaves until you press the key",
@@ -88,12 +88,12 @@
     "tokens": "tokens"
   },
   "ask": {
-    "label": "Illustration of the Ask Claude panel",
+    "label": "Illustration of the Ask AI panel",
     "termLabel": "Terminal output with an error, the selected part highlighted",
     "idle": "Idle. Nothing has left this terminal.",
     "sent": "Sent: selection, 36 characters. Streaming the answer.",
     "done": "Answer received. Nothing else was sent.",
-    "button": "Ask Claude",
+    "button": "Ask AI",
     "reset": "Reset",
     "answer": "The match in event_handler.rs does not cover the new KeyAction::OpenPalette variant. Add an arm for it that opens the palette, or end the match with a wildcard arm if you want a default.",
     "tokens": "~3.1k tokens"
@@ -177,7 +177,7 @@
       {
         "name": "monkeyshell",
         "note": "app, winit",
-        "detail": "The binary. A winit event loop that owns the tabs, a tree of split panes and one PTY plus one terminal state per pane. It also hosts the Preferences, palette and Ask Claude overlays."
+        "detail": "The binary. A winit event loop that owns the tabs, a tree of split panes and one PTY plus one terminal state per pane. It also hosts the Preferences, palette and Ask AI overlays."
       },
       {
         "name": "monkeyshell_vt",
@@ -257,7 +257,7 @@
     "or": "or",
     "rows": {
       "palette": "Command palette",
-      "ask": "Ask Claude",
+      "ask": "Ask AI",
       "git": "Git changes",
       "splitV": "Split vertical",
       "splitH": "Split horizontal",
@@ -367,7 +367,7 @@
         ]
       },
       {
-        "q": "Does Ask Claude send my terminal contents anywhere?",
+        "q": "Does Ask AI send my terminal contents anywhere?",
         "a": [
           "Only when you ask. Pressing Ctrl+Shift+Y sends the current selection, the last finished command block or the visible screen to the claude CLI installed on your machine, which talks to Anthropic under your own account. Until you press it, nothing is sent.",
           "The CLI runs without tools, MCP servers, slash commands, session files or user settings, so text in your terminal cannot make it run anything. The panel header shows model, tokens, cost and context use."
@@ -395,7 +395,7 @@
       {
         "q": "Does it work with AI coding agents?",
         "a": [
-          "It is built with them in mind. The pane title bar carries a status dot driven by OSC 7501 agent-status reports, shell integration marks command blocks with OSC 133, and a local control socket lets scripts read from and send to panes. The Ask Claude panel is separate and opt-in."
+          "It is built with them in mind. The pane title bar carries a status dot driven by OSC 7501 agent-status reports, shell integration marks command blocks with OSC 133, and a local control socket lets scripts read from and send to panes. The Ask AI panel is separate and opt-in."
         ]
       },
       {

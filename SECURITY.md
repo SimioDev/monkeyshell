@@ -8,7 +8,7 @@ You can expect an acknowledgement within a few days. Fixes are released as a new
 
 ## Scope
 
-- The terminal, its control socket, the Claude panel and the plugin system are in scope.
+- The terminal, its control socket, the Ask AI panel and the plugin system are in scope.
 - Plugins run with the permissions of the user who enabled them. The permission list in a plugin manifest is informed consent, not a sandbox, so a plugin doing what its manifest says is not a vulnerability. Escaping the plugin folder while importing an archive, or running anything before the user confirms, is.
 - A plugin is trusted code today. MonkeyShell runs it with a clean environment, a time limit with a process-group kill and a 1 MiB output cap, but it does not isolate it: a plugin, being a process of the same user, can still open the control socket by its path and read or type into any pane, read your files and use the network. This is a known limit, documented in `docs/plugins.md`, and not a vulnerability to report on its own. A way to make a plugin do more than the consent screen showed without touching the socket or the user's files (for example, bypassing the clean environment, the limits or the confirmation) is in scope.
 - The control socket is local to the user's runtime directory and rejects other users. Anything that lets another user or another origin reach it is in scope.

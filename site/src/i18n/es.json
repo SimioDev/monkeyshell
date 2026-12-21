@@ -75,7 +75,7 @@
     ]
   },
   "claude": {
-    "eyebrow": "Ask Claude",
+    "eyebrow": "Ask AI",
     "h2": "Pregunta por lo que ves en pantalla. Paga solo lo que preguntas.",
     "p1": "Selecciona texto, o usa el último comando terminado o la pantalla visible, y pulsa <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Y</kbd>. MonkeyShell se lo pasa al CLI <code>claude</code> y va mostrando la respuesta en un panel cuya cabecera indica modelo, tiempo, tokens, coste y uso de contexto. El modelo se elige en Preferencias o con <code>[claude] model</code> en la configuración.",
     "h3a": "Nada sale hasta que pulsas la tecla",
@@ -88,12 +88,12 @@
     "tokens": "tokens"
   },
   "ask": {
-    "label": "Ilustración del panel Ask Claude",
+    "label": "Ilustración del panel Ask AI",
     "termLabel": "Salida de la terminal con un error, con la parte seleccionada resaltada",
     "idle": "En reposo. Nada ha salido de esta terminal.",
     "sent": "Enviado: selección, 36 caracteres. Recibiendo la respuesta.",
     "done": "Respuesta recibida. No se envió nada más.",
-    "button": "Ask Claude",
+    "button": "Ask AI",
     "reset": "Reiniciar",
     "answer": "El match de event_handler.rs no cubre la nueva variante KeyAction::OpenPalette. Añade una rama que abra la paleta, o cierra el match con una rama comodín si quieres un comportamiento por defecto.",
     "tokens": "~3,1k tokens"
@@ -177,7 +177,7 @@
       {
         "name": "monkeyshell",
         "note": "aplicación, winit",
-        "detail": "El binario. Un bucle de eventos de winit que gestiona las tabs, un árbol de splits y un PTY con su estado de terminal por cada pane. También aloja Preferencias, la paleta y las superposiciones de Ask Claude."
+        "detail": "El binario. Un bucle de eventos de winit que gestiona las tabs, un árbol de splits y un PTY con su estado de terminal por cada pane. También aloja Preferencias, la paleta y las superposiciones de Ask AI."
       },
       {
         "name": "monkeyshell_vt",
@@ -257,7 +257,7 @@
     "or": "o",
     "rows": {
       "palette": "Paleta de comandos",
-      "ask": "Ask Claude",
+      "ask": "Ask AI",
       "git": "Cambios de git",
       "splitV": "Split vertical",
       "splitH": "Split horizontal",
@@ -367,7 +367,7 @@
         ]
       },
       {
-        "q": "¿Ask Claude envía el contenido de mi terminal a algún sitio?",
+        "q": "¿Ask AI envía el contenido de mi terminal a algún sitio?",
         "a": [
           "Solo cuando se lo pides. Al pulsar Ctrl+Shift+Y se envía la selección actual, el último bloque de comando terminado o la pantalla visible al CLI claude instalado en tu equipo, que habla con Anthropic con tu propia cuenta. Mientras no lo pulses, no se envía nada.",
           "El CLI se ejecuta sin herramientas, sin servidores MCP, sin slash commands, sin archivos de sesión y sin ajustes de usuario, así que el texto de tu terminal no puede hacer que ejecute nada. La cabecera del panel muestra modelo, tokens, coste y uso de contexto."
@@ -395,7 +395,7 @@
       {
         "q": "¿Funciona con agentes de programación con IA?",
         "a": [
-          "Está pensado para ellos. La barra de título del pane lleva un punto de estado alimentado por los reportes de estado de agente OSC 7501, la integración con el shell marca los bloques de comandos con OSC 133 y un socket de control local permite que los scripts lean de los panes y les envíen texto. El panel Ask Claude es aparte y opcional."
+          "Está pensado para ellos. La barra de título del pane lleva un punto de estado alimentado por los reportes de estado de agente OSC 7501, la integración con el shell marca los bloques de comandos con OSC 133 y un socket de control local permite que los scripts lean de los panes y les envíen texto. El panel Ask AI es aparte y opcional."
         ]
       },
       {

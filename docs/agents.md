@@ -201,4 +201,15 @@ Honest limits:
 
 ## Not done yet in this batch
 
-The "Ask AI" panel for providers other than Claude and the per-agent worktree launcher are separate work items. The panel and the launcher still only know Claude, so no provider guarantees are documented here.
+## Ask AI providers
+
+The Ask AI panel (`Ctrl+Shift+Y`) sends text only when you ask. `[assistant] provider` picks the CLI that answers (`auto` by default: the agent detected in the focused pane, then the first verified one in `PATH`, `claude` before `opencode`). `MONKEYSHELL_ASK_BIN` overrides the binary of any provider.
+
+| Provider | Command | Output | Without tools | Status |
+|---|---|---|---|---|
+| `claude` | `claude -p` with `--tools ""`, no MCP, no settings, no persistence | stream-json | Yes | Verified |
+| `opencode` | `opencode run [--model M] <prompt>` | plain text, ANSI removed | No guarantee | Command exists in the installed 2.6.6; no successful run could be captured (no provider configured here), so its output is not verified |
+| `codex`, `gemini`, `antigravity`, `amp` | none | none | No guarantee | Not verified: the panel answers "provider not verified" and does not run them |
+| `custom` | `[assistant.custom] command = [...]` with `stdin`, `parser` (`plain`, `claude_stream` or `ndjson_text`) and `text_pointer` | yours | None, it is your command | Yours |
+
+Only `claude` is run without tools. Every other provider can read files and run commands as you, so the panel refuses to run it until `[assistant] acknowledge_tool_access = true` (Preferences, Features) and then shows a "Can use tools" badge. No provider other than `claude` has a verified read-only mode. The old `[claude]` table, the `ask_claude` shortcut name and `MONKEYSHELL_CLAUDE_BIN` keep working; `ask_ai` and `ask_assistant` are accepted too.

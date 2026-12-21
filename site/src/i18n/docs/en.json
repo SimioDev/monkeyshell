@@ -29,7 +29,7 @@
   },
   "index": {
     "title": "Documentation | MonkeyShell",
-    "description": "Guides for MonkeyShell, the GPU terminal for Linux Wayland: the full configuration reference, every keyboard shortcut, plugins, panes and tabs, the Ask Claude panel and the changelog.",
+    "description": "Guides for MonkeyShell, the GPU terminal for Linux Wayland: the full configuration reference, every keyboard shortcut, plugins, panes and tabs, the Ask AI panel and the changelog.",
     "eyebrow": "Documentation",
     "h1": "Everything you can configure, bind and extend.",
     "lede": "Reference pages written against the source code, not the marketing. If a page and the code ever disagree, the code is right and the page is a bug: please open an issue.",
@@ -150,11 +150,11 @@
         },
         {
           "id": "claude",
-          "h": "[claude]",
+          "h": "[assistant]",
           "blocks": [
             {
               "t": "p",
-              "html": "Settings for the Ask Claude panel. See the <a href=\"{docs}claude/\">Ask Claude guide</a> for what the panel does."
+              "html": "Settings for the Ask AI panel. See the <a href=\"{docs}claude/\">Ask AI guide</a> for what the panel does."
             },
             {
               "t": "cfg",
@@ -781,12 +781,12 @@
       ]
     },
     "claude": {
-      "title": "Ask Claude",
-      "short": "Ask Claude",
-      "meta": "Ask Claude panel guide | MonkeyShell",
-      "description": "What the MonkeyShell Ask Claude panel sends, which safety flags the claude CLI runs with, what it costs, how to choose the model and how to read the usage header.",
+      "title": "Ask AI",
+      "short": "Ask AI",
+      "meta": "Ask AI panel guide | MonkeyShell",
+      "description": "What the MonkeyShell Ask AI panel sends, which safety flags the claude CLI runs with, what it costs, how to choose the model and how to read the usage header.",
       "card": "What is sent, the safety flags, the cost, the model and the usage header.",
-      "lede": "Ask Claude sends terminal text to the claude command-line tool installed on your machine and shows the answer in a panel, without leaving the terminal. Nothing is sent until you ask.",
+      "lede": "Ask AI sends terminal text to the claude command-line tool installed on your machine and shows the answer in a panel, without leaving the terminal. Nothing is sent until you ask. Only claude is run without tools and without MCP servers; opencode is supported but cannot be guaranteed read-only, so the panel asks you to acknowledge that first, and codex, gemini, antigravity and amp are not verified yet. The flags below are those of claude.",
       "sections": [
         {
           "id": "use",
@@ -794,7 +794,7 @@
           "blocks": [
             {
               "t": "p",
-              "html": "Press <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Y</kbd>, choose Ask Claude in the right-click menu or find it in the command palette. You need the <code>claude</code> CLI installed and signed in: the request is made by that tool under your own account, and MonkeyShell talks to no service itself."
+              "html": "Press <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Y</kbd>, choose Ask AI in the right-click menu or find it in the command palette. You need the <code>claude</code> CLI installed and signed in: the request is made by that tool under your own account, and MonkeyShell talks to no service itself."
             },
             {
               "t": "p",
@@ -1144,7 +1144,7 @@
     "claude": {
       "model": {
         "range": "A model name or alias",
-        "d": "Passed to the claude CLI as --model. Empty or unset uses the CLI's own default."
+        "d": "Passed to the CLI as --model. Empty or unset uses the CLI's own default."
       },
       "show_usage": {
         "range": "true or false",
@@ -1152,7 +1152,7 @@
       },
       "enabled": {
         "range": "true or false",
-        "d": "Turns Ask Claude on. Off by default; when off there is no menu entry, palette action or shortcut. A file with a [claude] table and no enabled key counts as enabled."
+        "d": "Turns Ask AI on. Off by default; when off there is no menu entry, palette action or shortcut. A file with an old [claude] table and no enabled key counts as enabled. The old [claude] table still loads and is rewritten as [assistant] on the next save."
       },
       "reply_language": {
         "range": "Up to 40 characters",
@@ -1161,6 +1161,14 @@
       "confirm_before_send": {
         "range": "true or false",
         "d": "Opens a compose box before sending, with an optional question and a read-only preview of what will be sent. Enter sends, Esc cancels. false sends immediately."
+      },
+      "provider": {
+        "range": "One of auto, claude, opencode, codex, gemini, antigravity, amp or custom.",
+        "d": "Which agent CLI answers. auto uses the agent detected in the focused pane, then the first verified one found in PATH (claude, then opencode). Only claude and opencode are verified; codex, gemini, antigravity and amp report \"provider not verified\" until their output has been checked against the real tool. custom runs the command in [assistant.custom]."
+      },
+      "acknowledge_tool_access": {
+        "range": "true or false",
+        "d": "Providers other than claude cannot be guaranteed to run without tools or read-only. Until this is true the panel refuses to run them; once true it shows a \"Can use tools\" badge."
       }
     },
     "font": {
@@ -1208,7 +1216,7 @@
       },
       "show_toolbar_icons": {
         "range": "true or false",
-        "d": "Shows the icon buttons for Agents (with a counter of agents that need you), Changes, Ask Claude and Preferences at the right of the tab bar; each opens its panel and its tooltip shows the shortcut. false hides them and gives the room back to the tabs. The shortcuts and the menu entries are not affected."
+        "d": "Shows the icon buttons for Agents (with a counter of agents that need you), Changes, Ask AI and Preferences at the right of the tab bar; each opens its panel and its tooltip shows the shortcut. false hides them and gives the room back to the tabs. The shortcuts and the menu entries are not affected."
       },
       "toasts": {
         "range": "true or false",
@@ -1259,7 +1267,7 @@
       "open_search": "Search scrollback",
       "open_palette": "Command palette",
       "open_preferences": "Open preferences",
-      "ask_claude": "Ask Claude about the last command",
+      "ask_claude": "Ask AI about the last command",
       "show_changes": "Git changes",
       "show_agents": "Agents overview",
       "next_attention": "Jump to the next agent that needs you",
@@ -1336,7 +1344,7 @@
       "deps": "Dependencies and CI"
     },
     "summaries": {
-      "unreleased": "Terminal and appearance settings, a configurable palette and cursor, an agents overview, git branch in pane titles, prompt navigation, plugin shortcuts and a cheaper, streaming Ask Claude. Also dependency and security updates.",
+      "unreleased": "Terminal and appearance settings, a configurable palette and cursor, an agents overview, git branch in pane titles, prompt navigation, plugin shortcuts and a cheaper, streaming Ask AI. Also dependency and security updates.",
       "0.3.0": "Pane title bars with drag to swap, resizing by keyboard or divider, and the command palette.",
       "0.2.0": "The project becomes MonkeyShell: new crate, binary and config names, with a migration for existing setups.",
       "0.1.0": "The first public release: tabs, splits, mouse and touch input, clipboard, links, scrollback search, live preferences, the Claude panel, plugins and the control socket."

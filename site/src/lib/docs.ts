@@ -84,8 +84,10 @@ export const CONFIG: CfgSection[] = [
   },
   {
     id: 'claude',
-    head: '[claude]',
+    head: '[assistant]',
     rows: [
+      { k: 'provider', type: 'string', def: '"auto"' },
+      { k: 'acknowledge_tool_access', type: 'bool', def: 'false' },
       { k: 'model', type: 'string', def: 'unset' },
       { k: 'show_usage', type: 'bool', def: 'true' },
       { k: 'enabled', type: 'bool', def: 'false' },
@@ -242,7 +244,7 @@ pane_branch = true
 long_command_notifications = true
 long_command_seconds = 15
 
-[claude]
+[assistant]
 enabled = true
 model = "haiku"
 show_usage = true
@@ -326,7 +328,8 @@ cd monkeyshell-*-x86_64-linux
   'claude-model': {
     lang: 'toml',
     title: 'monkeyshell.toml',
-    code: `[claude]
+    code: `[assistant]
+provider = "claude"
 model = "haiku"
 show_usage = false
 `,

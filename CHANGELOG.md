@@ -2,6 +2,11 @@
 
 All notable changes to MonkeyShell are listed here. The project follows semantic versioning while it is below 1.0: minor versions may change behavior.
 
+## Unreleased
+
+- Changed: Ask Claude is now Ask AI. `[assistant]` replaces `[claude]` (`provider`, `model`, `show_usage`, `enabled`, `reply_language`, `confirm_before_send`, `acknowledge_tool_access`, per-provider `binary`/`model`/`extra_args` and `[assistant.custom]`); an old `[claude]` table still loads with the same values and is rewritten as `[assistant]` on save. `ask_claude`, `ask_ai` and `ask_assistant` are accepted as shortcut names (saved as `ask_assistant`), `MONKEYSHELL_CLAUDE_BIN` keeps working and `MONKEYSHELL_ASK_BIN` overrides the binary of any provider. `provider = "auto"` uses the agent detected in the focused pane, then the first verified CLI in `PATH`. `ui_state` reports `overlays.assistant` next to `overlays.claude`.
+- Added: providers for Ask AI. `claude` is unchanged (no tools, no MCP). `opencode` runs `opencode run` with plain text output. `custom` runs your own command with a `plain`, `claude_stream` or `ndjson_text` parser. Every provider except `claude` needs `acknowledge_tool_access = true` (Preferences, Features) and shows a "Can use tools" badge, because none has a verified read-only mode. Not verified: the output of a successful `opencode` run (no provider was configured on the test machine, only its error event was captured); `codex`, `gemini`, `antigravity` and `amp` answer "provider not verified" until their real output is captured.
+
 ## 0.7.0 - 2026-12-21
 
 - Added: Preferences, Features, "In-window notices" switch (`[ui] toasts`, default on). It turns the small notices inside the window (agent finished, blocked agent, long command, config problems) on or off at once; desktop notifications keep their own switches (`agent_notifications`, `long_command_notifications`).

@@ -5,7 +5,7 @@ const S = 'Shift';
 
 export const KEYS: (KeyRow & { id: string })[] = [
   { id: 'palette', action: 'Command palette', combos: [[C, S, 'Space']] },
-  { id: 'ask', action: 'Ask Claude', combos: [[C, S, 'Y']] },
+  { id: 'ask', action: 'Ask AI', combos: [[C, S, 'Y']] },
   { id: 'git', action: 'Git changes', combos: [[C, S, 'J']] },
   { id: 'splitV', action: 'Split vertical', combos: [[C, S, 'E']] },
   { id: 'splitH', action: 'Split horizontal', combos: [[C, S, 'O']] },
