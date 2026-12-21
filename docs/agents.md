@@ -201,6 +201,19 @@ Honest limits:
 
 ## Not done yet in this batch
 
+## Launcher
+
+New Agent Worktree types the launch command of `[agents] launcher` (default `claude`) in the new tab and leaves it for you to review; it never presses Enter. Each profile in `[[agents.known]]` has `launch`, an argv with a `{prompt}` marker, and `initial_prompt`. With `initial_prompt = false` only the bare command is typed and the task is dropped.
+
+| Agent | Typed command | Status |
+|---|---|---|
+| `claude` | `claude '<task>'` | Verified with `--help` of the installed binary (interactive by default) |
+| `opencode` | `opencode --prompt '<task>'` | Verified: `--prompt` exists on the root command (`opencode run` takes a message instead) |
+| `codex` | `codex '<task>'` | Not verified (binary not installed here) |
+| `gemini` | `gemini -i '<task>'` | Not verified |
+| `antigravity` | `agy '<task>'` | Not verified |
+| `amp`, `aider`, `goose`, `cursor-agent` | the bare command | Not verified, no initial prompt |
+
 ## Ask AI providers
 
 The Ask AI panel (`Ctrl+Shift+Y`) sends text only when you ask. `[assistant] provider` picks the CLI that answers (`auto` by default: the agent detected in the focused pane, then the first verified one in `PATH`, `claude` before `opencode`). `MONKEYSHELL_ASK_BIN` overrides the binary of any provider.
