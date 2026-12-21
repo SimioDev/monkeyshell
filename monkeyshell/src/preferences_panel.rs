@@ -69,6 +69,7 @@ pub(crate) const SETTINGS: &[SettingEntry] = &[
     entry(3, "prefs.git_branch_in_the_pane_title", None),
     entry(3, "prefs.control_socket", Some("prefs.lets_other_processes_running_as_you")),
     entry(3, "prefs.enable_ask_claude", Some("prefs.sends_the_last_command_and_its")),
+    entry(3, "prefs.assistant_provider", Some("prefs.assistant_provider_desc")),
     entry(3, "prefs.allow_tool_access", Some("prefs.allow_tool_access_hint")),
     entry(3, "prefs.review_and_edit_the_question_before", None),
     entry(3, "prefs.model", None),
@@ -162,6 +163,7 @@ struct Draft {
     assistant_model_text: String,
     assistant_show_usage: bool,
     assistant_enabled: bool,
+    assistant_provider_index: usize,
     assistant_confirm: bool,
     assistant_ack_tools: bool,
     assistant_reply_language: String,
@@ -209,6 +211,12 @@ struct Draft {
 
 fn rgb(value: monkeyshell_vt::Rgb) -> [u8; 3] {
     [value.r, value.g, value.b]
+}
+
+const ASSISTANT_PROVIDERS: [&str; 4] = ["auto", "claude", "opencode", "custom"];
+
+fn assistant_provider_index(provider: &str) -> usize {
+    ASSISTANT_PROVIDERS.iter().position(|known| *known == provider).unwrap_or(ASSISTANT_PROVIDERS.len())
 }
 
 fn to_rgb(value: [u8; 3]) -> monkeyshell_vt::Rgb {
@@ -368,6 +376,24 @@ fn page_features(ui: &mut egui::Ui, d: &mut Draft) {
     });
     prefs::group(ui, Some(tr("prefs.ask_claude")), |ui| {
         prefs::switch_row(ui, tr("prefs.enable_ask_claude"), Some(tr("prefs.sends_the_last_command_and_its")), &mut d.assistant_enabled);
+        let mut provider_options: Vec<(usize, String)> = vec![
+            (0, tr("prefs.assistant_provider_auto").to_string()),
+            (1, "Claude".to_string()),
+            (2, "OpenCode".to_string()),
+            (3, tr("prefs.assistant_provider_custom").to_string()),
+        ];
+        if d.assistant_provider_index == ASSISTANT_PROVIDERS.len() {
+            provider_options.push((ASSISTANT_PROVIDERS.len(), tr("prefs.assistant_provider_other").to_string()));
+        }
+        prefs::select_row(
+            ui,
+            tr("prefs.assistant_provider"),
+            Some(tr("prefs.assistant_provider_desc")),
+            "assistant_provider",
+            &mut d.assistant_provider_index,
+            &provider_options,
+            170.0,
+        );
         prefs::switch_row(ui, tr("prefs.allow_tool_access"), Some(tr("prefs.allow_tool_access_hint")), &mut d.assistant_ack_tools);
         prefs::switch_row(ui, tr("prefs.review_and_edit_the_question_before"), None, &mut d.assistant_confirm);
         prefs::text_row(ui, tr("prefs.model"), None, &mut d.assistant_model_text, tr("prefs.cli_default"), 190.0);
@@ -1020,6 +1046,7 @@ impl App {
             assistant_model_text: self.config.assistant.model.clone().unwrap_or_default(),
             assistant_show_usage: self.config.assistant.show_usage,
             assistant_enabled: self.config.assistant.enabled,
+            assistant_provider_index: assistant_provider_index(&self.config.assistant.provider),
             assistant_confirm: self.config.assistant.confirm_before_send,
             assistant_ack_tools: self.config.assistant.acknowledge_tool_access,
             assistant_reply_language: self.config.assistant.reply_language.clone(),
@@ -1271,6 +1298,11 @@ impl App {
         if d.assistant_ack_tools != self.config.assistant.acknowledge_tool_access {
             self.config.assistant.acknowledge_tool_access = d.assistant_ack_tools;
         }
+        if let Some(provider) = ASSISTANT_PROVIDERS.get(d.assistant_provider_index)
+            && *provider != self.config.assistant.provider
+        {
+            self.config.assistant.provider = (*provider).to_string();
+        }
         if d.assistant_enabled != self.config.assistant.enabled {
             self.config.assistant.enabled = d.assistant_enabled;
         }
@@ -1424,6 +1456,14 @@ mod tests {
         assert!(hits.iter().any(|i| SETTINGS[*i].page == 2));
         let hits = prefs::search_settings(Lang::En, SETTINGS, &PAGE_KEYS, "bell");
         assert!(hits.iter().any(|i| SETTINGS[*i].label == "prefs.play_the_system_bell_sound"));
+    }
+
+    #[test]
+    fn the_provider_index_maps_known_providers_and_flags_any_other() {
+        assert_eq!(assistant_provider_index("auto"), 0);
+        assert_eq!(assistant_provider_index("opencode"), 2);
+        assert_eq!(assistant_provider_index("custom"), 3);
+        assert_eq!(assistant_provider_index("codex"), ASSISTANT_PROVIDERS.len());
     }
 
     #[test]
