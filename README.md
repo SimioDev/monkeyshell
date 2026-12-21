@@ -13,6 +13,13 @@
 
 GPU-accelerated terminal emulator for Linux/GNOME/Wayland, built in Rust on top of `alacritty_terminal`, `wgpu` and `glyphon`.
 
+## Quick start
+
+1. Download `monkeyshell-<version>-x86_64-linux.tar.gz` and its `.sha256` from the [latest release](https://github.com/SimioDev/monkeyshell/releases/latest), then `tar xzf` it and run `./install.sh`. No Rust and no `sudo`. Debian and Ubuntu users can use the `.deb` instead.
+2. Open **MonkeyShell** from the launcher, or run `monkeyshell`.
+3. Update later with `monkeyshell update` (`monkeyshell update --check` only reports). A copy installed from the `.deb` is never overwritten; install the newer `.deb` instead.
+4. Press `Ctrl+Shift+P` for Preferences. Everything is documented below; the first things most people look for are Ask AI (Preferences, Features), the agents view (`Ctrl+Shift+D`) and broadcast to several panes (`Ctrl+Shift+G`).
+
 ## Features
 
 - Tabs and a tree of split panes. The 36 px tab bar has rounded tabs (the active one merges with the pane and carries an accent line, inactive ones have their own fill and dimmer text, titles are cut with an ellipsis instead of overlapping), a status dot, a close button that is faint on inactive tabs and lights up on hover, a "+" right after the last tab and, at the right, icon buttons for Agents (with a counter of agents that need you), Changes, Ask Claude and Preferences whose tooltips show the shortcut (`show_toolbar_icons`). Each pane has a 24 px title bar (title with agent status dot, git branch chip, close button on hover or focus, double-click to rename, drag to move) and the focused one is marked with an accent underline. Context menus have icons, key hints, grouped separators and rounded corners with a shadow, never leave the window or sit under the bar, and the tab menu opens right under the bar. Draggable dividers, with per-pane zoom, pane zoom toggle and input broadcast groups.
@@ -75,7 +82,7 @@ cd monkeyshell
 ./install.sh
 ```
 
-`install.sh` installs the binary to `~/.local/bin`, the icons and a desktop entry. Inside a release it installs the bundled binary; in a clone it builds in release mode first (several minutes). Run it again to update.
+`install.sh` installs the binary to `~/.local/bin`, the icons and a desktop entry. Inside a release it installs the bundled binary; in a clone it builds in release mode first (several minutes). Run `monkeyshell update` to update to the latest release, or run `install.sh` again from a newer tarball.
 
 ### Packages
 
