@@ -174,10 +174,7 @@ mod tests {
     fn a_closed_fd_does_not_spin_the_thread() {
         let (count, on_ready) = counter();
         let watch = PtyWatch::spawn(on_ready).unwrap();
-        let (_writer, reader) = UnixStream::pair().unwrap();
-        let fd = reader.as_raw_fd();
-        drop(reader);
-        watch.set_fds(vec![fd]);
+        watch.set_fds(vec![RawFd::MAX]);
         std::thread::sleep(Duration::from_millis(100));
         assert_eq!(count.load(Ordering::SeqCst), 0);
     }
