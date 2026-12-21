@@ -1738,12 +1738,12 @@ close_dont_ask_again: false,
             KeyAction::SelectLastOutput => self.select_last_output(),
             KeyAction::ShowAgents => self.open_agents(),
             KeyAction::ToggleFullscreen => self.toggle_fullscreen(),
+            KeyAction::NextAttention => self.jump_next_attention(),
         }
     }
 
     pub(crate) fn toggle_fullscreen(&mut self) {
         if let Some(window) = self.window.as_ref() {
-            KeyAction::NextAttention => self.jump_next_attention(),
             window.set_fullscreen(crate::window_options::fullscreen_target(window.fullscreen().is_some()));
         }
     }
