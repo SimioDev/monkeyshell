@@ -2456,7 +2456,7 @@ mod agent_worktree_app_tests {
     }
 
     #[test]
-    fn request_agent_worktree_with_a_task_description_types_but_does_not_submit_the_claude_command() {
+    fn request_agent_worktree_with_a_task_description_types_but_does_not_submit_the_launch_command() {
         let repo = TempRepo::new("typed-command");
         let mut app = test_app();
         set_focused_pane_cwd(&mut app, &repo.dir);
@@ -2469,6 +2469,37 @@ mod agent_worktree_app_tests {
             test_support::read_until_contains(&mut app, pane_id, "claude 'fix the login bug'"),
             "expected the claude command to be typed into the new pane"
         );
+    }
+
+    #[test]
+    fn request_agent_worktree_types_the_command_of_the_configured_launcher() {
+        let repo = TempRepo::new("typed-opencode");
+        let mut app = test_app();
+        app.config.agents.launcher = "opencode".to_string();
+        set_focused_pane_cwd(&mut app, &repo.dir);
+
+        app.request_agent_worktree("do-the-task", "fix it");
+
+        assert_eq!(app.agent_worktree_error, None);
+        let pane_id = app.tabs[app.active_tab].focused;
+        assert!(
+            test_support::read_until_contains(&mut app, pane_id, "opencode --prompt 'fix it'"),
+            "expected the opencode command to be typed into the new pane"
+        );
+    }
+
+    #[test]
+    fn request_agent_worktree_with_an_unknown_launcher_opens_the_tab_and_reports_the_error() {
+        let repo = TempRepo::new("unknown-launcher");
+        let mut app = test_app();
+        app.config.agents.launcher = "nope".to_string();
+        set_focused_pane_cwd(&mut app, &repo.dir);
+        let tabs_before = app.tabs.len();
+
+        app.request_agent_worktree("do-the-task", "fix it");
+
+        assert_eq!(app.tabs.len(), tabs_before + 1);
+        assert!(app.agent_worktree_error.as_deref().is_some_and(|error| error.contains("nope")));
     }
 
     #[test]

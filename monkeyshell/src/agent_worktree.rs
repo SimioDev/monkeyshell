@@ -2,6 +2,8 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use monkeyshell_config::AgentProfile;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorktreeEntry {
     pub path: PathBuf,
@@ -179,11 +181,44 @@ fn sanitize_task_description_for_typing(text: &str) -> String {
     text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect()
 }
 
-pub fn claude_launch_keystrokes(task_description: &str) -> Vec<u8> {
+const PROMPT_MARKER: &str = "{prompt}";
+
+fn template_token_is_plain(token: &str) -> bool {
+    !token.is_empty()
+        && token.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '/' | '=' | ':' | '-'))
+}
+
+pub fn launch_argv(profile: &AgentProfile) -> Vec<String> {
+    if !profile.launch.is_empty() {
+        return profile.launch.clone();
+    }
+    let program = profile.processes.first().cloned().unwrap_or_else(|| profile.id.clone());
+    let mut argv = vec![program];
+    if profile.initial_prompt {
+        argv.push(PROMPT_MARKER.to_string());
+    }
+    argv
+}
+
+pub fn launch_binary(profile: &AgentProfile) -> Option<String> {
+    launch_argv(profile).into_iter().next().filter(|program| !program.is_empty())
+}
+
+pub fn launch_keystrokes(profile: &AgentProfile, task_description: &str) -> Vec<u8> {
     let safe = sanitize_task_description_for_typing(task_description);
-    let mut line = String::from("claude ");
-    line.push_str(&shell_single_quote(&safe));
-    line.into_bytes()
+    let mut parts: Vec<String> = Vec::new();
+    for token in launch_argv(profile) {
+        if token.contains(PROMPT_MARKER) {
+            if profile.initial_prompt {
+                parts.push(shell_single_quote(&token.replace(PROMPT_MARKER, &safe)));
+            }
+        } else if template_token_is_plain(&token) {
+            parts.push(token);
+        } else {
+            parts.push(shell_single_quote(&token));
+        }
+    }
+    parts.join(" ").into_bytes()
 }
 
 #[cfg(test)]
@@ -341,22 +376,26 @@ mod tests {
         assert_eq!(shell_single_quote("it's here"), "'it'\\''s here'");
     }
 
+    fn profile(id: &str) -> AgentProfile {
+        monkeyshell_config::default_known_agents().into_iter().find(|p| p.id == id).unwrap()
+    }
+
     #[test]
-    fn claude_launch_keystrokes_wraps_the_task_description_in_single_quotes() {
-        let bytes = claude_launch_keystrokes("fix the login bug");
+    fn launch_keystrokes_for_claude_wraps_the_task_description_in_single_quotes() {
+        let bytes = launch_keystrokes(&profile("claude"), "fix the login bug");
         assert_eq!(String::from_utf8(bytes).unwrap(), "claude 'fix the login bug'");
     }
 
     #[test]
-    fn claude_launch_keystrokes_never_lets_a_quote_break_out_of_the_argument() {
-        let bytes = claude_launch_keystrokes("say 'hi' then `whoami`");
+    fn launch_keystrokes_for_claude_never_lets_a_quote_break_out_of_the_argument() {
+        let bytes = launch_keystrokes(&profile("claude"), "say 'hi' then `whoami`");
         let text = String::from_utf8(bytes).unwrap();
         assert_eq!(text, "claude 'say '\\''hi'\\'' then `whoami`'");
     }
 
     #[test]
-    fn claude_launch_keystrokes_strips_embedded_control_characters_so_newlines_cannot_submit_early() {
-        let bytes = claude_launch_keystrokes("line one\nrm -rf /\r\ttab");
+    fn launch_keystrokes_for_claude_strips_embedded_control_characters_so_newlines_cannot_submit_early() {
+        let bytes = launch_keystrokes(&profile("claude"), "line one\nrm -rf /\r\ttab");
         let text = String::from_utf8(bytes).unwrap();
         assert!(!text.contains('\n'));
         assert!(!text.contains('\r'));
@@ -364,8 +403,57 @@ mod tests {
     }
 
     #[test]
-    fn claude_launch_keystrokes_never_includes_a_trailing_newline_so_the_user_must_confirm() {
-        let bytes = claude_launch_keystrokes("do the thing");
+    fn launch_keystrokes_for_claude_never_includes_a_trailing_newline_so_the_user_must_confirm() {
+        let bytes = launch_keystrokes(&profile("claude"), "do the thing");
         assert!(!bytes.ends_with(b"\n"));
+    }
+
+    #[test]
+    fn launch_keystrokes_keeps_flags_and_quotes_only_the_prompt() {
+        let text = String::from_utf8(launch_keystrokes(&profile("opencode"), "fix it")).unwrap();
+        assert_eq!(text, "opencode --prompt 'fix it'");
+        let text = String::from_utf8(launch_keystrokes(&profile("gemini"), "a")).unwrap();
+        assert_eq!(text, "gemini -i 'a'");
+    }
+
+    #[test]
+    fn launch_keystrokes_quotes_template_tokens_with_unsafe_characters() {
+        let mut custom = profile("claude");
+        custom.launch = vec!["my agent".to_string(), "--x=$HOME".to_string(), "a/b_c.d=e:f-g".to_string(), "{prompt}".to_string()];
+        let text = String::from_utf8(launch_keystrokes(&custom, "t")).unwrap();
+        assert_eq!(text, "'my agent' '--x=$HOME' a/b_c.d=e:f-g 't'");
+    }
+
+    #[test]
+    fn launch_keystrokes_embeds_the_prompt_inside_a_larger_token_and_still_quotes_it() {
+        let mut custom = profile("claude");
+        custom.launch = vec!["agent".to_string(), "--prompt={prompt}".to_string()];
+        let text = String::from_utf8(launch_keystrokes(&custom, "it's; rm -rf /")).unwrap();
+        assert_eq!(text, "agent '--prompt=it'\\''s; rm -rf /'");
+    }
+
+    #[test]
+    fn launch_keystrokes_without_initial_prompt_types_only_the_command() {
+        for id in ["amp", "aider", "goose", "cursor"] {
+            let text = String::from_utf8(launch_keystrokes(&profile(id), "ignored task")).unwrap();
+            assert!(!text.contains("ignored"), "{id}");
+            assert!(!text.contains(' '), "{id}");
+        }
+        let mut forced = profile("claude");
+        forced.initial_prompt = false;
+        assert_eq!(String::from_utf8(launch_keystrokes(&forced, "x")).unwrap(), "claude");
+    }
+
+    #[test]
+    fn launch_keystrokes_falls_back_to_the_process_name_when_launch_is_empty() {
+        let mut custom = profile("claude");
+        custom.launch.clear();
+        custom.processes = vec!["mine".to_string()];
+        assert_eq!(String::from_utf8(launch_keystrokes(&custom, "t")).unwrap(), "mine 't'");
+        custom.initial_prompt = false;
+        assert_eq!(String::from_utf8(launch_keystrokes(&custom, "t")).unwrap(), "mine");
+        custom.processes.clear();
+        custom.id = "ident".to_string();
+        assert_eq!(launch_binary(&custom).as_deref(), Some("ident"));
     }
 }

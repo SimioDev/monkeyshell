@@ -188,6 +188,12 @@ struct Draft {
     agent_repo_root: Option<PathBuf>,
     agent_worktrees: Vec<agent_worktree::WorktreeEntry>,
     agent_create_requested: bool,
+    agent_launcher: String,
+    agent_launcher_options: Vec<(String, String)>,
+    agent_launcher_label: String,
+    agent_launcher_known: bool,
+    agent_launcher_prompt: bool,
+    agent_launcher_missing_binary: Option<String>,
     agent_open_requested: Option<PathBuf>,
     profiles: Vec<String>,
     active_profile: Option<String>,
@@ -463,8 +469,33 @@ fn page_layouts(ui: &mut egui::Ui, d: &mut Draft) {
     prefs::note(ui, tr("prefs.saves_the_structure_of_your_tabs"));
 }
 
+const CUSTOM_LAUNCHER_ID: &str = "custom";
+
 fn page_agents(ui: &mut egui::Ui, d: &mut Draft) {
     prefs::group(ui, Some(tr("prefs.new_worktree")), |ui| {
+        let custom_index = d.agent_launcher_options.len();
+        let mut selected = d
+            .agent_launcher_options
+            .iter()
+            .position(|(id, _)| *id == d.agent_launcher)
+            .unwrap_or(custom_index);
+        let mut choices: Vec<(usize, String)> = d
+            .agent_launcher_options
+            .iter()
+            .enumerate()
+            .map(|(index, (_, label))| (index, label.clone()))
+            .collect();
+        choices.push((custom_index, tr("prefs.agent_custom").to_string()));
+        if prefs::select_row(ui, tr("prefs.agent"), None, "agent_launcher", &mut selected, &choices, 190.0) {
+            d.agent_launcher = match d.agent_launcher_options.get(selected) {
+                Some((id, _)) => id.clone(),
+                None => CUSTOM_LAUNCHER_ID.to_string(),
+            };
+        }
+        if selected == custom_index {
+            prefs::text_row(ui, tr("prefs.agent_custom_id"), None, &mut d.agent_launcher, CUSTOM_LAUNCHER_ID, 190.0);
+            d.agent_launcher.truncate(d.agent_launcher.char_indices().nth(64).map_or(d.agent_launcher.len(), |(i, _)| i));
+        }
         prefs::text_row(ui, tr("prefs.branch"), None, &mut d.agent_branch_input, "feature/name", 230.0);
         prefs::text_row(ui, tr("prefs.task_optional"), None, &mut d.agent_task_input, "", 230.0);
         prefs::row(ui, tr("prefs.create_worktree_pane"), None, 190.0, |ui| {
@@ -480,6 +511,16 @@ fn page_agents(ui: &mut egui::Ui, d: &mut Draft) {
             }
         });
     });
+    if !d.agent_launcher_known {
+        prefs::warn_banner(ui, &tr_args("prefs.agent_unknown", &[("id", &d.agent_launcher)]));
+    } else {
+        if !d.agent_launcher_prompt {
+            prefs::warn_banner(ui, &tr_args("prefs.agent_no_initial_prompt", &[("agent", &d.agent_launcher_label)]));
+        }
+        if let Some(binary) = &d.agent_launcher_missing_binary {
+            prefs::warn_banner(ui, &tr_args("prefs.agent_binary_missing", &[("binary", binary)]));
+        }
+    }
     if let Some(error) = &d.agent_worktree_error {
         prefs::warn_banner(ui, &tr_args("prefs.error_prefix", &[("error", error)]));
     }
@@ -500,7 +541,7 @@ fn page_agents(ui: &mut egui::Ui, d: &mut Draft) {
             });
         }
     });
-    prefs::note(ui, tr("prefs.creates_a_git_worktree_for_a"));
+    prefs::note(ui, &tr_args("prefs.creates_a_git_worktree_for_a", &[("agent", &d.agent_launcher_label)]));
 }
 
 fn page_keybindings(ui: &mut egui::Ui, d: &mut Draft, ctx: &egui::Context) {
@@ -928,6 +969,20 @@ impl App {
         let agent_repo_root =
             (self.preferences_section == PreferencesSection::Agents).then(|| agent_worktree::repo_toplevel(&focused_pane_cwd)).flatten();
         let agent_worktrees = agent_repo_root.as_deref().map(agent_worktree::list_agent_worktrees).unwrap_or_default();
+        let agent_launcher_options: Vec<(String, String)> = self
+            .config
+            .agents
+            .known
+            .iter()
+            .filter(|profile| profile.enabled)
+            .map(|profile| (profile.id.clone(), profile.label.clone()))
+            .collect();
+        let launcher_profile = self.config.agents.launcher_profile();
+        let agent_launcher_missing_binary = (self.preferences_section == PreferencesSection::Agents)
+            .then_some(launcher_profile)
+            .flatten()
+            .and_then(agent_worktree::launch_binary)
+            .filter(|binary| !monkeyshell_panel::binary_is_available(binary));
         let layouts_dir = layouts_dir_for(&self.config_path);
         let about_texture = self.about_icon_texture.get_or_insert_with(|| {
             ctx.load_texture(
@@ -985,6 +1040,12 @@ impl App {
             agent_branch_input: self.agent_branch_input.clone(),
             agent_task_input: self.agent_task_input.clone(),
             agent_worktree_error: self.agent_worktree_error.clone(),
+            agent_launcher: self.config.agents.launcher.clone(),
+            agent_launcher_options,
+            agent_launcher_label: launcher_profile.map(|profile| profile.label.clone()).unwrap_or_else(|| self.config.agents.launcher.clone()),
+            agent_launcher_known: launcher_profile.is_some(),
+            agent_launcher_prompt: launcher_profile.is_some_and(|profile| profile.initial_prompt),
+            agent_launcher_missing_binary,
             agent_repo_root,
             agent_worktrees,
             agent_create_requested: false,
@@ -1209,6 +1270,10 @@ impl App {
         }
         if d.assistant_reply_language != self.config.assistant.reply_language {
             self.config.assistant.reply_language = d.assistant_reply_language;
+        }
+        let new_launcher = d.agent_launcher.trim().to_string();
+        if new_launcher != self.config.agents.launcher {
+            self.config.agents.launcher = new_launcher;
         }
         self.layout_name_input = d.layout_name_input;
         self.agent_branch_input = d.agent_branch_input;

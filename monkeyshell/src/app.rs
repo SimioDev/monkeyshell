@@ -2232,8 +2232,16 @@ close_dont_ask_again: false,
         new_pane.font_size = self.config.font_size;
         new_pane.cell_size = self.cell_size;
         if !task_description.is_empty() {
-            let keystrokes = agent_worktree::claude_launch_keystrokes(task_description);
-            new_pane.queue_write(&keystrokes);
+            match self.config.agents.launcher_profile() {
+                Some(profile) => {
+                    let keystrokes = agent_worktree::launch_keystrokes(profile, task_description);
+                    new_pane.queue_write(&keystrokes);
+                }
+                None => {
+                    self.agent_worktree_error =
+                        Some(tr_args("prefs.agent_unknown", &[("id", &self.config.agents.launcher)]));
+                }
+            }
         }
         let pane_id = self.alloc_pane_id();
         self.panes.insert(pane_id, new_pane);
