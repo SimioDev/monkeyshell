@@ -34,7 +34,7 @@ jobs:
       - uses: actions/configure-pages@v5.0.0
       - run: npm ci --ignore-scripts
       - run: npm run build
-      - uses: actions/upload-pages-artifact@v3.0.1
+      - uses: actions/upload-pages-artifact@v5.0.1
         with:
           path: site/dist
 
