@@ -2719,6 +2719,9 @@ mod control_socket_app_tests {
             !app.panes.get_mut(&pane_id).unwrap().vt.sync_update_held()
         });
         assert!(!app.panes.get_mut(&pane_id).unwrap().vt.sync_update_held());
+        if app.pump_pty() {
+            saw_catch_up_redraw = true;
+        }
         assert!(saw_catch_up_redraw, "expected a dirty redraw once the safety timeout released the hold");
     }
 
