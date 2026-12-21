@@ -69,7 +69,7 @@ pub enum KeyAction {
     ZoomIn,
     ZoomOut,
     ZoomReset,
-    AskClaude,
+    AskAssistant,
     OpenPalette,
     ShowChanges,
     PrevPrompt,
@@ -104,7 +104,7 @@ impl KeyAction {
         KeyAction::ZoomIn,
         KeyAction::ZoomOut,
         KeyAction::ZoomReset,
-        KeyAction::AskClaude,
+        KeyAction::AskAssistant,
         KeyAction::OpenPalette,
         KeyAction::ShowChanges,
         KeyAction::PrevPrompt,
@@ -139,7 +139,7 @@ impl KeyAction {
             KeyAction::ZoomIn => "Zoom in (focused pane)",
             KeyAction::ZoomOut => "Zoom out (focused pane)",
             KeyAction::ZoomReset => "Reset zoom (focused pane)",
-            KeyAction::AskClaude => "Ask Claude about the last command",
+            KeyAction::AskAssistant => "Ask AI about the last command",
             KeyAction::OpenPalette => "Command palette",
             KeyAction::ShowChanges => "Git changes",
             KeyAction::PrevPrompt => "Jump to previous prompt",
@@ -175,7 +175,7 @@ impl KeyAction {
             KeyAction::ZoomIn => "zoom_in",
             KeyAction::ZoomOut => "zoom_out",
             KeyAction::ZoomReset => "zoom_reset",
-            KeyAction::AskClaude => "ask_claude",
+            KeyAction::AskAssistant => "ask_assistant",
             KeyAction::OpenPalette => "open_palette",
             KeyAction::ShowChanges => "show_changes",
             KeyAction::PrevPrompt => "prev_prompt",
@@ -189,6 +189,10 @@ impl KeyAction {
     }
 
     pub fn from_config_key(key: &str) -> Option<KeyAction> {
+        let key = match key {
+            "ask_claude" | "ask_ai" => "ask_assistant",
+            other => other,
+        };
         KeyAction::ALL.into_iter().find(|action| action.config_key() == key)
     }
 }
@@ -312,7 +316,7 @@ impl Default for Keybindings {
                 (KeyAction::ZoomIn, KeyCombo::new(true, false, "=")),
                 (KeyAction::ZoomOut, KeyCombo::new(true, false, "-")),
                 (KeyAction::ZoomReset, KeyCombo::new(true, false, "0")),
-                (KeyAction::AskClaude, KeyCombo::new(true, true, "y")),
+                (KeyAction::AskAssistant, KeyCombo::new(true, true, "y")),
                 (KeyAction::OpenPalette, KeyCombo::new(true, true, "space")),
                 (KeyAction::ShowChanges, KeyCombo::new(true, true, "j")),
                 (KeyAction::PrevPrompt, KeyCombo::new(true, true, "z")),
@@ -442,36 +446,160 @@ impl Default for Features {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
-pub struct ClaudeSettings {
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+pub struct ProviderOverrides {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub binary: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
-    #[serde(default = "default_true")]
-    pub show_usage: bool,
-    #[serde(default = "default_true")]
-    pub enabled: bool,
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub reply_language: String,
-    #[serde(default = "default_true")]
-    pub confirm_before_send: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extra_args: Vec<String>,
 }
 
-impl Default for ClaudeSettings {
+fn default_custom_parser() -> String {
+    "plain".to_string()
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+pub struct CustomCommand {
+    #[serde(default)]
+    pub command: Vec<String>,
+    #[serde(default)]
+    pub stdin: bool,
+    #[serde(default = "default_custom_parser")]
+    pub parser: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_pointer: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AssistantSettings {
+    pub provider: String,
+    pub model: Option<String>,
+    pub show_usage: bool,
+    pub enabled: bool,
+    pub reply_language: String,
+    pub confirm_before_send: bool,
+    pub acknowledge_tool_access: bool,
+    pub providers: BTreeMap<String, ProviderOverrides>,
+    pub custom: Option<CustomCommand>,
+}
+
+impl Default for AssistantSettings {
     fn default() -> Self {
-        ClaudeSettings {
+        AssistantSettings {
+            provider: "auto".to_string(),
             model: None,
             show_usage: true,
             enabled: false,
             reply_language: String::new(),
             confirm_before_send: true,
+            acknowledge_tool_access: false,
+            providers: BTreeMap::new(),
+            custom: None,
         }
     }
 }
 
-impl ClaudeSettings {
+impl AssistantSettings {
     pub fn effective_model(&self) -> Option<&str> {
         self.model.as_deref().map(str::trim).filter(|m| !m.is_empty())
     }
+
+    pub fn overrides_for(&self, provider_id: &str) -> Option<&ProviderOverrides> {
+        self.providers.get(provider_id)
+    }
+
+    fn resolve(assistant: Option<RawAssistant>, legacy: Option<RawAssistant>) -> AssistantSettings {
+        let defaults = AssistantSettings::default();
+        let present = assistant.is_some() || legacy.is_some();
+        let had_legacy = legacy.is_some();
+        let assistant = assistant.unwrap_or_default();
+        let legacy = legacy.unwrap_or_default();
+        let mut providers = BTreeMap::new();
+        for (id, value) in [
+            ("claude", assistant.claude),
+            ("codex", assistant.codex),
+            ("gemini", assistant.gemini),
+            ("antigravity", assistant.antigravity),
+            ("opencode", assistant.opencode),
+            ("amp", assistant.amp),
+        ] {
+            if let Some(value) = value {
+                providers.insert(id.to_string(), value);
+            }
+        }
+        AssistantSettings {
+            provider: assistant
+                .provider
+                .map(|p| p.trim().to_string())
+                .filter(|p| !p.is_empty())
+                .unwrap_or_else(|| if had_legacy { "claude".to_string() } else { defaults.provider.clone() }),
+            model: assistant.model.or(legacy.model),
+            show_usage: assistant.show_usage.or(legacy.show_usage).unwrap_or(defaults.show_usage),
+            enabled: assistant.enabled.or(legacy.enabled).unwrap_or(present),
+            reply_language: assistant.reply_language.or(legacy.reply_language).unwrap_or_default(),
+            confirm_before_send: assistant
+                .confirm_before_send
+                .or(legacy.confirm_before_send)
+                .unwrap_or(defaults.confirm_before_send),
+            acknowledge_tool_access: assistant.acknowledge_tool_access.unwrap_or(false),
+            providers,
+            custom: assistant.custom,
+        }
+    }
+
+    fn to_raw(&self) -> RawAssistant {
+        let provider = |id: &str| self.providers.get(id).cloned();
+        RawAssistant {
+            provider: Some(self.provider.clone()),
+            model: self.model.clone(),
+            show_usage: Some(self.show_usage),
+            enabled: Some(self.enabled),
+            reply_language: Some(self.reply_language.clone()).filter(|l| !l.is_empty()),
+            confirm_before_send: Some(self.confirm_before_send),
+            acknowledge_tool_access: Some(self.acknowledge_tool_access),
+            claude: provider("claude"),
+            codex: provider("codex"),
+            gemini: provider("gemini"),
+            antigravity: provider("antigravity"),
+            opencode: provider("opencode"),
+            amp: provider("amp"),
+            custom: self.custom.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+struct RawAssistant {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    provider: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    show_usage: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    enabled: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    reply_language: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    confirm_before_send: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    acknowledge_tool_access: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    claude: Option<ProviderOverrides>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    codex: Option<ProviderOverrides>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    gemini: Option<ProviderOverrides>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    antigravity: Option<ProviderOverrides>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    opencode: Option<ProviderOverrides>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    amp: Option<ProviderOverrides>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    custom: Option<CustomCommand>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -483,7 +611,7 @@ pub struct Config {
     pub active_profile: Option<String>,
     pub keybindings: Keybindings,
     pub features: Features,
-    pub claude: ClaudeSettings,
+    pub assistant: AssistantSettings,
     pub agents: AgentsSettings,
     pub terminal: TerminalSettings,
     pub appearance: Appearance,
@@ -500,7 +628,7 @@ impl Default for Config {
             active_profile: None,
             keybindings: Keybindings::default(),
             features: Features::default(),
-            claude: ClaudeSettings::default(),
+            assistant: AssistantSettings::default(),
             agents: AgentsSettings::default(),
             terminal: TerminalSettings::default(),
             appearance: Appearance::default(),
@@ -529,7 +657,9 @@ struct RawConfig {
     #[serde(default)]
     features: Features,
     #[serde(default)]
-    claude: ClaudeSettings,
+    assistant: Option<RawAssistant>,
+    #[serde(default, skip_serializing)]
+    claude: Option<RawAssistant>,
     #[serde(default, deserialize_with = "terminal::lenient", skip_serializing_if = "Option::is_none")]
     agents: Option<RawAgents>,
     #[serde(default)]
@@ -677,7 +807,7 @@ impl TryFrom<RawConfig> for Config {
                 bell_flash: terminal.bell.visual,
                 ..raw.features
             },
-            claude: raw.claude,
+            assistant: AssistantSettings::resolve(raw.assistant, raw.claude),
             agents: AgentsSettings::resolve(raw.agents),
             terminal,
             appearance,
@@ -753,7 +883,8 @@ impl Config {
                 .map(|(action, combo)| (action.config_key().to_string(), combo.format()))
                 .collect(),
             features: Features { bell_flash: self.terminal.bell.visual, ..self.features },
-            claude: self.claude.clone(),
+            assistant: Some(self.assistant.to_raw()),
+            claude: None,
             agents: self.agents.to_raw(),
             terminal: RawTerminal::from_settings(&self.terminal),
             cursor,
@@ -1047,28 +1178,28 @@ mod claude_settings_tests {
 
     #[test]
     fn claude_defaults_to_no_model_and_visible_usage() {
-        let settings = ClaudeSettings::default();
+        let settings = AssistantSettings::default();
         assert_eq!(settings.model, None);
         assert!(settings.show_usage);
-        assert_eq!(Config::default().claude, settings);
+        assert_eq!(Config::default().assistant, settings);
         assert_eq!(settings.effective_model(), None);
     }
 
     #[test]
     fn a_missing_claude_table_loads_the_defaults() {
         let (dir, path) = temp_toml("missing", "font_family = \"x\"\n");
-        assert_eq!(Config::load_or_default(&path).claude, ClaudeSettings::default());
+        assert_eq!(Config::load_or_default(&path).assistant, AssistantSettings::default());
         std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
     fn a_partial_claude_table_keeps_the_other_default() {
         let (dir, path) = temp_toml("partial", "[claude]\nmodel = \"haiku\"\n");
-        let claude = Config::load_or_default(&path).claude;
+        let claude = Config::load_or_default(&path).assistant;
         assert_eq!(claude.model.as_deref(), Some("haiku"));
         assert!(claude.show_usage);
         let (dir2, path2) = temp_toml("partial2", "[claude]\nshow_usage = false\n");
-        let claude = Config::load_or_default(&path2).claude;
+        let claude = Config::load_or_default(&path2).assistant;
         assert_eq!(claude.model, None);
         assert!(!claude.show_usage);
         std::fs::remove_dir_all(&dir).ok();
@@ -1077,9 +1208,9 @@ mod claude_settings_tests {
 
     #[test]
     fn a_blank_model_means_the_cli_default() {
-        let settings = ClaudeSettings { model: Some("   ".to_string()), ..ClaudeSettings::default() };
+        let settings = AssistantSettings { model: Some("   ".to_string()), ..AssistantSettings::default() };
         assert_eq!(settings.effective_model(), None);
-        let named = ClaudeSettings { model: Some(" opus ".to_string()), ..ClaudeSettings::default() };
+        let named = AssistantSettings { model: Some(" opus ".to_string()), ..AssistantSettings::default() };
         assert_eq!(named.effective_model(), Some("opus"));
     }
 
@@ -1096,11 +1227,11 @@ mod claude_settings_tests {
     fn claude_settings_round_trip_through_save_and_load() {
         let (dir, path) = temp_toml("roundtrip", "");
         let mut config = Config::default();
-        config.claude.model = Some("claude-haiku-4-5".to_string());
-        config.claude.show_usage = false;
-        config.claude.enabled = true;
-        config.claude.reply_language = "Spanish".to_string();
-        config.claude.confirm_before_send = false;
+        config.assistant.model = Some("claude-haiku-4-5".to_string());
+        config.assistant.show_usage = false;
+        config.assistant.enabled = true;
+        config.assistant.reply_language = "Spanish".to_string();
+        config.assistant.confirm_before_send = false;
         config.save(&path).unwrap();
         assert_eq!(Config::load_or_default(&path), config);
         std::fs::remove_dir_all(&dir).ok();
@@ -1108,40 +1239,40 @@ mod claude_settings_tests {
 
     #[test]
     fn ask_claude_is_off_by_default() {
-        let settings = ClaudeSettings::default();
+        let settings = AssistantSettings::default();
         assert!(!settings.enabled);
         assert!(settings.reply_language.is_empty());
-        assert!(!Config::default().claude.enabled);
+        assert!(!Config::default().assistant.enabled);
     }
 
     #[test]
     fn confirm_before_send_defaults_to_true_and_tolerates_bad_values() {
-        assert!(ClaudeSettings::default().confirm_before_send);
+        assert!(AssistantSettings::default().confirm_before_send);
         let (dir, path) = temp_toml("confirm_absent", "[claude]\nenabled = true\n");
-        assert!(Config::load_or_default(&path).claude.confirm_before_send);
+        assert!(Config::load_or_default(&path).assistant.confirm_before_send);
         std::fs::write(&path, "[claude]\nenabled = true\nconfirm_before_send = false\n").unwrap();
         let loaded = Config::load_or_default(&path);
-        assert!(!loaded.claude.confirm_before_send);
-        assert!(loaded.claude.enabled);
+        assert!(!loaded.assistant.confirm_before_send);
+        assert!(loaded.assistant.enabled);
         std::fs::write(&path, "[claude]\nenabled = true\nconfirm_before_send = \"maybe\"\n").unwrap();
         let broken = Config::load_or_default(&path);
-        assert!(broken.claude.confirm_before_send);
+        assert!(broken.assistant.confirm_before_send);
         std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
     fn an_absent_claude_table_leaves_it_disabled() {
         let (dir, path) = temp_toml("absent_enabled", "font_size = 14.0\n");
-        assert!(!Config::load_or_default(&path).claude.enabled);
+        assert!(!Config::load_or_default(&path).assistant.enabled);
         std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
     fn a_claude_table_without_the_key_counts_as_enabled() {
         let (dir, path) = temp_toml("legacy_enabled", "[claude]\nmodel = \"haiku\"\n");
-        assert!(Config::load_or_default(&path).claude.enabled);
+        assert!(Config::load_or_default(&path).assistant.enabled);
         let (dir2, path2) = temp_toml("legacy_enabled_empty", "[claude]\n");
-        assert!(Config::load_or_default(&path2).claude.enabled);
+        assert!(Config::load_or_default(&path2).assistant.enabled);
         std::fs::remove_dir_all(&dir).ok();
         std::fs::remove_dir_all(&dir2).ok();
     }
@@ -1149,9 +1280,9 @@ mod claude_settings_tests {
     #[test]
     fn an_explicit_enabled_value_wins() {
         let (dir, path) = temp_toml("explicit_false", "[claude]\nenabled = false\nmodel = \"haiku\"\n");
-        assert!(!Config::load_or_default(&path).claude.enabled);
+        assert!(!Config::load_or_default(&path).assistant.enabled);
         let (dir2, path2) = temp_toml("explicit_true", "[claude]\nenabled = true\n");
-        assert!(Config::load_or_default(&path2).claude.enabled);
+        assert!(Config::load_or_default(&path2).assistant.enabled);
         std::fs::remove_dir_all(&dir).ok();
         std::fs::remove_dir_all(&dir2).ok();
     }
@@ -1160,7 +1291,7 @@ mod claude_settings_tests {
     fn a_wrongly_typed_enabled_does_not_panic() {
         let (dir, path) = temp_toml("bad_enabled", "[claude]\nenabled = \"yes\"\n");
         let (config, status) = Config::load_with_status(&path);
-        assert!(!config.claude.enabled);
+        assert!(!config.assistant.enabled);
         assert!(status.is_some());
         std::fs::remove_dir_all(&dir).ok();
     }
@@ -1171,8 +1302,145 @@ mod claude_settings_tests {
         Config::default().save(&path).unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.contains("enabled = false"));
-        assert!(!Config::load_or_default(&path).claude.enabled);
+        assert!(!Config::load_or_default(&path).assistant.enabled);
         std::fs::remove_dir_all(&dir).ok();
+    }
+}
+
+#[cfg(test)]
+mod assistant_settings_tests {
+    use super::*;
+
+    fn temp_toml(tag: &str, body: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("monkeyshell_config_assistant_{tag}_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("monkeyshell.toml");
+        std::fs::write(&path, body).unwrap();
+        (dir, path)
+    }
+
+    fn load(tag: &str, body: &str) -> Config {
+        let (dir, path) = temp_toml(tag, body);
+        let config = Config::load_or_default(&path);
+        std::fs::remove_dir_all(&dir).ok();
+        config
+    }
+
+    #[test]
+    fn the_default_provider_is_auto() {
+        assert_eq!(AssistantSettings::default().provider, "auto");
+        assert_eq!(load("default", "").assistant.provider, "auto");
+        assert!(!AssistantSettings::default().acknowledge_tool_access);
+    }
+
+    #[test]
+    fn a_legacy_claude_table_converts_to_the_claude_provider_with_the_same_values() {
+        let settings = load("legacy", "[claude]\nmodel = \"opus\"\nshow_usage = false\nreply_language = \"Spanish\"\n").assistant;
+        assert_eq!(settings.provider, "claude");
+        assert_eq!(settings.model.as_deref(), Some("opus"));
+        assert!(!settings.show_usage);
+        assert!(settings.enabled);
+        assert_eq!(settings.reply_language, "Spanish");
+        assert!(settings.confirm_before_send);
+    }
+
+    #[test]
+    fn the_assistant_table_wins_over_the_claude_table_field_by_field() {
+        let settings = load(
+            "both",
+            "[claude]\nmodel = \"opus\"\nshow_usage = false\nconfirm_before_send = false\n[assistant]\nmodel = \"haiku\"\nprovider = \"opencode\"\n",
+        )
+        .assistant;
+        assert_eq!(settings.model.as_deref(), Some("haiku"));
+        assert_eq!(settings.provider, "opencode");
+        assert!(!settings.show_usage);
+        assert!(!settings.confirm_before_send);
+        assert!(settings.enabled);
+    }
+
+    #[test]
+    fn an_assistant_table_without_a_provider_next_to_a_claude_table_keeps_claude() {
+        let settings = load("both_noprov", "[claude]\nenabled = true\n[assistant]\nshow_usage = false\n").assistant;
+        assert_eq!(settings.provider, "claude");
+        let alone = load("alone_noprov", "[assistant]\nshow_usage = false\n").assistant;
+        assert_eq!(alone.provider, "auto");
+        assert!(alone.enabled);
+    }
+
+    #[test]
+    fn a_legacy_enabled_value_survives_the_migration() {
+        assert!(load("legacy_on", "[claude]\nenabled = true\n").assistant.enabled);
+        assert!(!load("legacy_off", "[claude]\nenabled = false\nmodel = \"x\"\n").assistant.enabled);
+        assert!(!load("legacy_absent", "").assistant.enabled);
+    }
+
+    #[test]
+    fn saving_writes_assistant_and_omits_claude() {
+        let (dir, path) = temp_toml("save", "[claude]\nmodel = \"opus\"\nenabled = true\n");
+        let config = Config::load_or_default(&path);
+        config.save(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("[assistant]"));
+        assert!(!text.contains("[claude]"));
+        assert!(text.contains("provider = \"claude\""));
+        assert!(text.contains("ask_assistant"));
+        assert_eq!(Config::load_or_default(&path), config);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn provider_tables_and_the_custom_command_round_trip() {
+        let (dir, path) = temp_toml(
+            "providers",
+            "[assistant]\nprovider = \"codex\"\nacknowledge_tool_access = true\n[assistant.codex]\nbinary = \"/opt/codex\"\nextra_args = [\"--x\"]\n[assistant.custom]\ncommand = [\"my-agent\", \"--ask\"]\nstdin = true\nparser = \"ndjson_text\"\ntext_pointer = \"/a/b\"\n",
+        );
+        let config = Config::load_or_default(&path);
+        let settings = &config.assistant;
+        assert!(settings.acknowledge_tool_access);
+        let codex = settings.overrides_for("codex").unwrap();
+        assert_eq!(codex.binary.as_deref(), Some("/opt/codex"));
+        assert_eq!(codex.extra_args, vec!["--x".to_string()]);
+        let custom = settings.custom.as_ref().unwrap();
+        assert_eq!(custom.command, vec!["my-agent".to_string(), "--ask".to_string()]);
+        assert!(custom.stdin);
+        assert_eq!(custom.text_pointer.as_deref(), Some("/a/b"));
+        config.save(&path).unwrap();
+        assert_eq!(Config::load_or_default(&path), config);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn broken_assistant_values_fall_back_without_panicking() {
+        for (tag, body) in [
+            ("b1", "[assistant]\nprovider = 5\n"),
+            ("b2", "[assistant]\nacknowledge_tool_access = \"yes\"\n"),
+            ("b3", "[assistant.codex]\nextra_args = 7\n"),
+            ("b4", "[assistant.custom]\ncommand = \"x\"\n"),
+            ("b5", "assistant = 3\n"),
+        ] {
+            let (dir, path) = temp_toml(tag, body);
+            let (config, status) = Config::load_with_status(&path);
+            assert_eq!(config, Config::default(), "{tag}");
+            assert!(status.is_some(), "{tag}");
+            std::fs::remove_dir_all(&dir).ok();
+        }
+    }
+
+    #[test]
+    fn a_blank_provider_falls_back_to_auto() {
+        assert_eq!(load("blank", "[assistant]\nprovider = \"  \"\n").assistant.provider, "auto");
+    }
+
+    #[test]
+    fn the_ask_shortcut_accepts_every_alias_and_saves_the_canonical_key() {
+        for key in ["ask_claude", "ask_ai", "ask_assistant"] {
+            assert_eq!(KeyAction::from_config_key(key), Some(KeyAction::AskAssistant), "{key}");
+        }
+        assert_eq!(KeyAction::AskAssistant.config_key(), "ask_assistant");
+        for key in ["ask_claude", "ask_ai", "ask_assistant"] {
+            let config = load(key, &format!("[keybindings]\n{key} = \"ctrl+shift+u\"\n"));
+            assert_eq!(config.keybindings.get(KeyAction::AskAssistant).format(), "ctrl+shift+u", "{key}");
+        }
     }
 }
 

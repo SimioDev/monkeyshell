@@ -53,9 +53,9 @@ fn a_config_written_by_an_older_release_loads_with_every_section_intact() {
     assert!(!config.features.bell_flash);
     assert!(config.features.pane_branch);
     assert_eq!(config.features.long_command_seconds, 45);
-    assert_eq!(config.claude.model.as_deref(), Some("opus"));
-    assert!(!config.claude.show_usage);
-    assert!(config.claude.enabled);
+    assert_eq!(config.assistant.model.as_deref(), Some("opus"));
+    assert!(!config.assistant.show_usage);
+    assert!(config.assistant.enabled);
     assert_eq!(
         config.keybindings.get(KeyAction::NewTab).format(),
         KeyCombo::parse("ctrl+shift+t").unwrap().format()
@@ -100,7 +100,7 @@ divider_color = "#585b70"
 focus_border_color = "#89b4fa"
 
 [keybindings]
-ask_claude = "ctrl+shift+y"
+ask_assistant = "ctrl+shift+y"
 clear_scrollback = "ctrl+shift+k"
 close_pane = "ctrl+shift+w"
 copy_last_output = "ctrl+shift+l"
@@ -144,11 +144,13 @@ pane_branch = true
 long_command_notifications = true
 long_command_seconds = 45
 
-[claude]
+[assistant]
+provider = "claude"
 model = "opus"
 show_usage = false
 enabled = true
 confirm_before_send = true
+acknowledge_tool_access = false
 
 [terminal]
 shell = ""
