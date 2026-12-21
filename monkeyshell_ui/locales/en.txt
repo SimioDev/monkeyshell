@@ -564,3 +564,5 @@ prefs.focus_border_desc = The outline drawn around the pane that has focus
 prefs.custom_selection_color_desc = Highlight color of selected text. Off uses the theme default
 prefs.custom_cursor_color_desc = Color of the cursor. Off uses the theme default
 prefs.when_the_pane_or_window_has_desc = How the cursor looks in a pane or window that does not have focus
+toast.welcome_title = Welcome to MonkeyShell
+toast.welcome_body = Ctrl+Shift+P opens Preferences, Ctrl+Shift+D shows your coding agents, Ctrl+Shift+G types in several panes at once. Update any time with `monkeyshell update`.

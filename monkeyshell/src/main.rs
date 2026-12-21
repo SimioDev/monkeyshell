@@ -33,6 +33,7 @@ mod preferences_panel;
 mod single_instance;
 mod plugin_cmd;
 mod update_cmd;
+mod welcome;
 mod plugin_shortcuts;
 mod plugins;
 mod saved_layouts;
@@ -855,6 +856,7 @@ fn run() -> i32 {
         return plugin_cmd::run(action, &plugins_dir_for(&config_path));
     }
     let config_path = config_path_from_env();
+    let first_run = !cli.list_profiles && !cli.list_layouts && welcome::take_first_run(&config_path);
     if cli.list_profiles || cli.list_layouts {
         let text = list_output_for(&config_path, cli.list_profiles, cli.list_layouts);
         if !text.is_empty() {
@@ -942,6 +944,14 @@ fn run() -> i32 {
             monkeyshell_ui::tr("toast.config_problem"),
             Some(&issue),
             Some((monkeyshell_ui::tr("toast.reveal_file"), "reveal")),
+        );
+    }
+    if first_run {
+        app.push_toast(
+            monkeyshell_ui::toast::ToastKind::Success,
+            monkeyshell_ui::tr("toast.welcome_title"),
+            Some(monkeyshell_ui::tr("toast.welcome_body")),
+            None,
         );
     }
     if let Err(err) = event_loop.run_app(&mut app) {

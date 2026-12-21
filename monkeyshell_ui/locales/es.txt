@@ -564,3 +564,5 @@ prefs.focus_border_desc = El contorno que rodea al panel con el foco
 prefs.custom_selection_color_desc = Color de resaltado del texto seleccionado. Apagado usa el del tema
 prefs.custom_cursor_color_desc = Color del cursor. Apagado usa el del tema
 prefs.when_the_pane_or_window_has_desc = Cómo se ve el cursor en un panel o ventana sin el foco
+toast.welcome_title = Bienvenido a MonkeyShell
+toast.welcome_body = Ctrl+Shift+P abre Preferencias, Ctrl+Shift+D muestra tus agentes de código, Ctrl+Shift+G escribe en varios paneles a la vez. Actualiza cuando quieras con `monkeyshell update`.
