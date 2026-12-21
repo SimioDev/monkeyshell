@@ -9,17 +9,28 @@ use std::thread;
 
 pub const MAX_BLOCK_CHARS: usize = 12_000;
 
+mod provider;
+
+pub use provider::{
+    AUTO_ORDER, CustomCommand, Guarantees, PlainParser, ProviderConfig, ProviderError, ProviderKind, resolve_auto,
+};
+
+pub trait OutputParser: Send {
+    fn feed(&mut self, bytes: &[u8]) -> Vec<AssistantEvent>;
+    fn finish(&mut self) -> Vec<AssistantEvent>;
+}
+
 #[derive(Debug, Clone, PartialEq)]
-pub enum ClaudeEvent {
+pub enum AssistantEvent {
     Chunk(String),
     Model(String),
-    Usage(ClaudeUsage),
+    Usage(AssistantUsage),
     Finished { success: bool },
     Failed(String),
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct ClaudeUsage {
+pub struct AssistantUsage {
     pub model: Option<String>,
     pub input_tokens: Option<u64>,
     pub output_tokens: Option<u64>,
@@ -29,7 +40,7 @@ pub struct ClaudeUsage {
     pub is_error: bool,
 }
 
-impl ClaudeUsage {
+impl AssistantUsage {
     pub fn context_percent(&self) -> Option<f64> {
         let used = self.input_tokens?;
         let window = self.context_window.filter(|w| *w > 0)?;
@@ -71,19 +82,29 @@ pub fn format_elapsed_ms(ms: u64) -> String {
 }
 
 #[derive(Debug, Default)]
-pub struct StreamParser {
+pub struct ClaudeStreamParser {
     buffer: Vec<u8>,
     partial_seen: bool,
     text_emitted: bool,
     model_announced: bool,
 }
 
-impl StreamParser {
-    pub fn new() -> StreamParser {
-        StreamParser::default()
+impl OutputParser for ClaudeStreamParser {
+    fn feed(&mut self, bytes: &[u8]) -> Vec<AssistantEvent> {
+        ClaudeStreamParser::feed(self, bytes)
     }
 
-    pub fn feed(&mut self, bytes: &[u8]) -> Vec<ClaudeEvent> {
+    fn finish(&mut self) -> Vec<AssistantEvent> {
+        ClaudeStreamParser::finish(self)
+    }
+}
+
+impl ClaudeStreamParser {
+    pub fn new() -> ClaudeStreamParser {
+        ClaudeStreamParser::default()
+    }
+
+    pub fn feed(&mut self, bytes: &[u8]) -> Vec<AssistantEvent> {
         self.buffer.extend_from_slice(bytes);
         let mut events = Vec::new();
         while let Some(newline) = self.buffer.iter().position(|b| *b == b'\n') {
@@ -93,7 +114,7 @@ impl StreamParser {
         events
     }
 
-    pub fn finish(&mut self) -> Vec<ClaudeEvent> {
+    pub fn finish(&mut self) -> Vec<AssistantEvent> {
         let rest = std::mem::take(&mut self.buffer);
         let mut events = Vec::new();
         if !rest.is_empty() {
@@ -102,24 +123,24 @@ impl StreamParser {
         events
     }
 
-    fn push_text(&mut self, text: String, events: &mut Vec<ClaudeEvent>) {
+    fn push_text(&mut self, text: String, events: &mut Vec<AssistantEvent>) {
         if !text.is_empty() {
             self.text_emitted = true;
-            events.push(ClaudeEvent::Chunk(text));
+            events.push(AssistantEvent::Chunk(text));
         }
     }
 
-    fn announce_model(&mut self, model: Option<&str>, events: &mut Vec<ClaudeEvent>) {
+    fn announce_model(&mut self, model: Option<&str>, events: &mut Vec<AssistantEvent>) {
         if self.model_announced {
             return;
         }
         if let Some(model) = model.filter(|m| !m.is_empty()) {
             self.model_announced = true;
-            events.push(ClaudeEvent::Model(model.to_string()));
+            events.push(AssistantEvent::Model(model.to_string()));
         }
     }
 
-    fn handle_line(&mut self, raw: &str, events: &mut Vec<ClaudeEvent>) {
+    fn handle_line(&mut self, raw: &str, events: &mut Vec<AssistantEvent>) {
         let line = raw.trim_end_matches(['\n', '\r']);
         if line.trim().is_empty() {
             return;
@@ -178,7 +199,7 @@ impl StreamParser {
         }
     }
 
-    fn handle_result(&mut self, value: &serde_json::Value, events: &mut Vec<ClaudeEvent>) {
+    fn handle_result(&mut self, value: &serde_json::Value, events: &mut Vec<AssistantEvent>) {
         let is_error = value.get("is_error").and_then(|v| v.as_bool()).unwrap_or(false)
             || value.get("subtype").and_then(|v| v.as_str()).is_some_and(|s| s.starts_with("error"));
         let result_text = value.get("result").and_then(|r| r.as_str()).unwrap_or("").to_string();
@@ -196,7 +217,7 @@ impl StreamParser {
             (None, None, None) => None,
             (a, b, c) => Some(a.unwrap_or(0) + b.unwrap_or(0) + c.unwrap_or(0)),
         };
-        let info = ClaudeUsage {
+        let info = AssistantUsage {
             model: best_model.map(|(name, _)| name.clone()),
             input_tokens: input,
             output_tokens: field("output_tokens"),
@@ -208,14 +229,14 @@ impl StreamParser {
         if !self.text_emitted && !is_error {
             self.push_text(result_text.clone(), events);
         }
-        events.push(ClaudeEvent::Usage(info));
+        events.push(AssistantEvent::Usage(info));
         if is_error {
             let message = if result_text.trim().is_empty() {
                 FAILURE_CLAUDE_ERROR.to_string()
             } else {
                 result_text.trim().to_string()
             };
-            events.push(ClaudeEvent::Failed(message));
+            events.push(AssistantEvent::Failed(message));
         }
     }
 }
@@ -261,8 +282,8 @@ pub fn ask_args(prompt: &str, model: Option<&str>) -> Vec<String> {
     args
 }
 
-pub struct ClaudeRun {
-    events: Receiver<ClaudeEvent>,
+pub struct AssistantRun {
+    events: Receiver<AssistantEvent>,
     child: Arc<Mutex<Option<Child>>>,
 }
 
@@ -277,6 +298,8 @@ pub struct CommandSpec {
     pub timeout: Option<std::time::Duration>,
     pub max_output: Option<usize>,
 }
+
+pub const ASK_ENV: &str = "MONKEYSHELL_ASK";
 
 pub const STDERR_CAP: u64 = 64 * 1024;
 
@@ -384,11 +407,11 @@ pub fn build_prompt(
     }
 }
 
-fn push_valid_utf8(pending: &mut Vec<u8>, tx: &Sender<ClaudeEvent>) {
+fn push_valid_utf8(pending: &mut Vec<u8>, tx: &Sender<AssistantEvent>) {
     match std::str::from_utf8(pending) {
         Ok(text) => {
             if !text.is_empty() {
-                let _ = tx.send(ClaudeEvent::Chunk(text.to_string()));
+                let _ = tx.send(AssistantEvent::Chunk(text.to_string()));
             }
             pending.clear();
         }
@@ -396,12 +419,12 @@ fn push_valid_utf8(pending: &mut Vec<u8>, tx: &Sender<ClaudeEvent>) {
             let valid = err.valid_up_to();
             if valid > 0 {
                 let text = String::from_utf8_lossy(&pending[..valid]).into_owned();
-                let _ = tx.send(ClaudeEvent::Chunk(text));
+                let _ = tx.send(AssistantEvent::Chunk(text));
                 pending.drain(..valid);
             }
             if err.error_len().is_some() {
                 let text = String::from_utf8_lossy(pending).into_owned();
-                let _ = tx.send(ClaudeEvent::Chunk(text));
+                let _ = tx.send(AssistantEvent::Chunk(text));
                 pending.clear();
             }
         }
@@ -438,23 +461,35 @@ fn spawn_with_retry(spec: &CommandSpec) -> io::Result<Child> {
     }
 }
 
-impl ClaudeRun {
-    pub fn start(binary: &str, prompt: &str, model: Option<&str>) -> ClaudeRun {
-        ClaudeRun::launch(
+impl AssistantRun {
+    pub fn start(binary: &str, prompt: &str, model: Option<&str>) -> AssistantRun {
+        AssistantRun::launch(
             CommandSpec {
                 program: binary.to_string(),
                 args: ask_args(prompt, model),
+                env: vec![(ASK_ENV.to_string(), "1".to_string())],
                 ..CommandSpec::default()
             },
-            true,
+            Some(Box::new(ClaudeStreamParser::new())),
         )
     }
 
-    pub fn start_command(spec: CommandSpec) -> ClaudeRun {
-        ClaudeRun::launch(spec, false)
+    pub fn start_provider(provider: &ProviderConfig, prompt: &str) -> AssistantRun {
+        match provider.command(prompt) {
+            Ok(spec) => AssistantRun::launch(spec, Some(provider.parser())),
+            Err(error) => {
+                let (tx, rx) = channel();
+                let _ = tx.send(AssistantEvent::Failed(error.failure_code()));
+                AssistantRun { events: rx, child: Arc::new(Mutex::new(None)) }
+            }
+        }
     }
 
-    fn launch(spec: CommandSpec, stream_json: bool) -> ClaudeRun {
+    pub fn start_command(spec: CommandSpec) -> AssistantRun {
+        AssistantRun::launch(spec, None)
+    }
+
+    fn launch(spec: CommandSpec, mut parser: Option<Box<dyn OutputParser>>) -> AssistantRun {
         let (tx, rx) = channel();
         let child_slot: Arc<Mutex<Option<Child>>> = Arc::new(Mutex::new(None));
 
@@ -462,8 +497,8 @@ impl ClaudeRun {
         let mut child = match spawned {
             Ok(child) => child,
             Err(err) => {
-                let _ = tx.send(ClaudeEvent::Failed(failure_start(&spec.program, &err.to_string())));
-                return ClaudeRun { events: rx, child: child_slot };
+                let _ = tx.send(AssistantEvent::Failed(failure_start(&spec.program, &err.to_string())));
+                return AssistantRun { events: rx, child: child_slot };
             }
         };
         if let (Some(text), Some(mut pipe)) = (spec.stdin, child.stdin.take()) {
@@ -507,14 +542,24 @@ impl ClaudeRun {
             if let Some(mut pipe) = stdout {
                 let mut buf = [0u8; 4096];
                 let mut pending: Vec<u8> = Vec::new();
-                let mut parser = StreamParser::new();
                 let mut total: usize = 0;
                 loop {
                     match pipe.read(&mut buf) {
                         Ok(0) | Err(_) => break,
-                        Ok(n) if stream_json => {
-                            for event in parser.feed(&buf[..n]) {
-                                let _ = tx.send(event);
+                        Ok(n) if parser.is_some() => {
+                            let allowed = max_output.map_or(n, |cap| cap.saturating_sub(total).min(n));
+                            total += allowed;
+                            if let Some(parser) = parser.as_mut() {
+                                for event in parser.feed(&buf[..allowed]) {
+                                    let _ = tx.send(event);
+                                }
+                            }
+                            if allowed < n {
+                                truncated = true;
+                                unsafe {
+                                    libc::killpg(group, libc::SIGKILL);
+                                }
+                                break;
                             }
                         }
                         Ok(n) => {
@@ -532,12 +577,12 @@ impl ClaudeRun {
                         }
                     }
                 }
-                if stream_json {
+                if let Some(parser) = parser.as_mut() {
                     for event in parser.finish() {
                         let _ = tx.send(event);
                     }
                 } else if !pending.is_empty() {
-                    let _ = tx.send(ClaudeEvent::Chunk(String::from_utf8_lossy(&pending).into_owned()));
+                    let _ = tx.send(AssistantEvent::Chunk(String::from_utf8_lossy(&pending).into_owned()));
                 }
             }
             let status = waiter_slot.lock().ok().and_then(|mut slot| slot.take()).and_then(|mut c| c.wait().ok());
@@ -546,21 +591,21 @@ impl ClaudeRun {
             let success = status.is_some_and(|s| s.success());
             if timed_out.load(Ordering::SeqCst) {
                 let seconds = timeout.map_or(0, |limit| limit.as_secs());
-                let _ = tx.send(ClaudeEvent::Failed(failure_timeout(seconds)));
+                let _ = tx.send(AssistantEvent::Failed(failure_timeout(seconds)));
             } else if truncated {
                 let cap = max_output.unwrap_or(0);
-                let _ = tx.send(ClaudeEvent::Failed(failure_output_cap(cap)));
+                let _ = tx.send(AssistantEvent::Failed(failure_output_cap(cap)));
             } else if !success && !stderr_text.trim().is_empty() {
-                let _ = tx.send(ClaudeEvent::Failed(stderr_text.trim().to_string()));
+                let _ = tx.send(AssistantEvent::Failed(stderr_text.trim().to_string()));
             } else {
-                let _ = tx.send(ClaudeEvent::Finished { success });
+                let _ = tx.send(AssistantEvent::Finished { success });
             }
         });
 
-        ClaudeRun { events: rx, child: child_slot }
+        AssistantRun { events: rx, child: child_slot }
     }
 
-    pub fn poll(&self) -> Vec<ClaudeEvent> {
+    pub fn poll(&self) -> Vec<AssistantEvent> {
         self.events.try_iter().collect()
     }
 
@@ -577,7 +622,7 @@ impl ClaudeRun {
     }
 }
 
-impl Drop for ClaudeRun {
+impl Drop for AssistantRun {
     fn drop(&mut self) {
         self.cancel();
     }
@@ -598,12 +643,12 @@ mod tests {
         path.to_string_lossy().into_owned()
     }
 
-    fn collect_until_done(run: &ClaudeRun) -> Vec<ClaudeEvent> {
+    fn collect_until_done(run: &AssistantRun) -> Vec<AssistantEvent> {
         let deadline = Instant::now() + Duration::from_secs(30);
         let mut all = Vec::new();
         while Instant::now() < deadline {
             let batch = run.poll();
-            let done = batch.iter().any(|e| matches!(e, ClaudeEvent::Finished { .. } | ClaudeEvent::Failed(_)));
+            let done = batch.iter().any(|e| matches!(e, AssistantEvent::Finished { .. } | AssistantEvent::Failed(_)));
             all.extend(batch);
             if done {
                 return all;
@@ -613,10 +658,10 @@ mod tests {
         panic!("run never finished: {all:?}");
     }
 
-    fn joined_text(events: &[ClaudeEvent]) -> String {
+    fn joined_text(events: &[AssistantEvent]) -> String {
         events
             .iter()
-            .filter_map(|e| if let ClaudeEvent::Chunk(t) = e { Some(t.as_str()) } else { None })
+            .filter_map(|e| if let AssistantEvent::Chunk(t) = e { Some(t.as_str()) } else { None })
             .collect()
     }
 
@@ -628,26 +673,26 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
     #[test]
     fn streams_stream_json_and_reports_text_model_and_usage() {
         let bin = fake_binary("ok", STREAM_OK);
-        let run = ClaudeRun::start(&bin, "ignored", None);
+        let run = AssistantRun::start(&bin, "ignored", None);
         let events = collect_until_done(&run);
         assert_eq!(joined_text(&events), "hello from claude");
-        assert!(events.contains(&ClaudeEvent::Model("claude-sonnet-5-5".to_string())));
+        assert!(events.contains(&AssistantEvent::Model("claude-sonnet-5-5".to_string())));
         let usage = events
             .iter()
-            .find_map(|e| if let ClaudeEvent::Usage(u) = e { Some(u.clone()) } else { None })
+            .find_map(|e| if let AssistantEvent::Usage(u) = e { Some(u.clone()) } else { None })
             .expect("a usage event");
         assert_eq!(usage.input_tokens, Some(2923));
         assert_eq!(usage.output_tokens, Some(11));
         assert_eq!(usage.context_window, Some(1_000_000));
         assert_eq!(usage.duration_ms, Some(900));
         assert_eq!(usage.model.as_deref(), Some("claude-sonnet-5-5"));
-        assert_eq!(events.last(), Some(&ClaudeEvent::Finished { success: true }));
+        assert_eq!(events.last(), Some(&AssistantEvent::Finished { success: true }));
     }
 
     #[test]
     fn passes_the_prompt_and_the_hardening_flags_without_shell_interpretation() {
         let bin = fake_binary("args", "for a in \"$@\"; do printf '%s\\n' \"$a\"; done");
-        let run = ClaudeRun::start(&bin, "a b; $(touch /tmp/should_never_exist_mc)", Some("haiku"));
+        let run = AssistantRun::start(&bin, "a b; $(touch /tmp/should_never_exist_mc)", Some("haiku"));
         let events = collect_until_done(&run);
         let text = joined_text(&events);
         let lines: Vec<&str> = text.lines().collect();
@@ -679,34 +724,34 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
             "errresult",
             "echo '{\"type\":\"result\",\"is_error\":true,\"result\":\"Not logged in\"}'\nexit 1",
         );
-        let run = ClaudeRun::start(&bin, "x", None);
+        let run = AssistantRun::start(&bin, "x", None);
         let events = collect_until_done(&run);
-        assert!(events.iter().any(|e| matches!(e, ClaudeEvent::Usage(u) if u.is_error)));
-        assert!(events.contains(&ClaudeEvent::Failed("Not logged in".to_string())));
+        assert!(events.iter().any(|e| matches!(e, AssistantEvent::Usage(u) if u.is_error)));
+        assert!(events.contains(&AssistantEvent::Failed("Not logged in".to_string())));
     }
 
     #[test]
     fn a_failing_command_reports_stderr_as_the_failure() {
         let bin = fake_binary("fail", "echo \"not logged in\" >&2\nexit 1");
-        let run = ClaudeRun::start(&bin, "x", None);
+        let run = AssistantRun::start(&bin, "x", None);
         let events = collect_until_done(&run);
-        assert_eq!(events.last(), Some(&ClaudeEvent::Failed("not logged in".to_string())));
+        assert_eq!(events.last(), Some(&AssistantEvent::Failed("not logged in".to_string())));
     }
 
     #[test]
     fn a_failing_command_without_stderr_is_finished_unsuccessfully() {
         let bin = fake_binary("silent_fail", "exit 3");
-        let run = ClaudeRun::start(&bin, "x", None);
+        let run = AssistantRun::start(&bin, "x", None);
         let events = collect_until_done(&run);
-        assert_eq!(events.last(), Some(&ClaudeEvent::Finished { success: false }));
+        assert_eq!(events.last(), Some(&AssistantEvent::Finished { success: false }));
     }
 
     #[test]
     fn a_missing_binary_fails_cleanly_instead_of_panicking() {
-        let run = ClaudeRun::start("/nonexistent/definitely-not-claude", "x", None);
+        let run = AssistantRun::start("/nonexistent/definitely-not-claude", "x", None);
         let events = collect_until_done(&run);
         match events.last() {
-            Some(ClaudeEvent::Failed(message)) => assert!(message.starts_with("@code:start_failed:"), "{message}"),
+            Some(AssistantEvent::Failed(message)) => assert!(message.starts_with("@code:start_failed:"), "{message}"),
             other => panic!("expected a Failed event, got {other:?}"),
         }
     }
@@ -714,7 +759,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
     #[test]
     fn cancel_kills_a_long_running_process() {
         let bin = fake_binary("slow", "echo started\nsleep 30\necho never");
-        let run = ClaudeRun::start(&bin, "x", None);
+        let run = AssistantRun::start(&bin, "x", None);
         let deadline = Instant::now() + Duration::from_secs(30);
         let mut seen = String::new();
         while Instant::now() < deadline && !seen.contains("started") {
@@ -733,7 +778,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
     #[test]
     fn multibyte_characters_split_across_reads_are_not_corrupted_in_plain_commands() {
         let bin = fake_binary("utf8", "printf 'caf\\303'\nsleep 0.2\nprintf '\\251 ok'");
-        let run = ClaudeRun::start_command(CommandSpec { program: bin, ..CommandSpec::default() });
+        let run = AssistantRun::start_command(CommandSpec { program: bin, ..CommandSpec::default() });
         let events = collect_until_done(&run);
         assert_eq!(joined_text(&events), "café ok");
     }
@@ -891,7 +936,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         std::fs::write(&script, "#!/bin/sh\necho \"kind=$MC_KIND\"\necho \"cwd=$(pwd)\"\ncat\n").unwrap();
         std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
 
-        let run = ClaudeRun::start_command(CommandSpec {
+        let run = AssistantRun::start_command(CommandSpec {
             program: "./run.sh".to_string(),
             stdin: Some("hello from the terminal".to_string()),
             cwd: Some(dir.clone()),
@@ -908,7 +953,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
     #[test]
     fn a_command_that_ignores_a_large_stdin_does_not_deadlock() {
         let binary = fake_binary("ignorestdin", "echo done");
-        let run = ClaudeRun::start_command(CommandSpec {
+        let run = AssistantRun::start_command(CommandSpec {
             program: binary,
             stdin: Some("x".repeat(2_000_000)),
             ..CommandSpec::default()
@@ -919,19 +964,19 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
 
     #[test]
     fn a_missing_command_is_reported_as_a_failure() {
-        let run = ClaudeRun::start_command(CommandSpec {
+        let run = AssistantRun::start_command(CommandSpec {
             program: "/nonexistent/plugin-command".to_string(),
             ..CommandSpec::default()
         });
         let events = collect_until_done(&run);
-        assert!(events.iter().any(|e| matches!(e, ClaudeEvent::Failed(m) if m.starts_with("@code:start_failed:"))));
+        assert!(events.iter().any(|e| matches!(e, AssistantEvent::Failed(m) if m.starts_with("@code:start_failed:"))));
     }
 
     fn delta(text: &str) -> String {
         serde_json::json!({"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":text}}}).to_string()
     }
 
-    fn feed_all(parser: &mut StreamParser, text: &str) -> Vec<ClaudeEvent> {
+    fn feed_all(parser: &mut ClaudeStreamParser, text: &str) -> Vec<AssistantEvent> {
         let mut events = parser.feed(text.as_bytes());
         events.extend(parser.finish());
         events
@@ -939,33 +984,33 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
 
     #[test]
     fn partial_text_deltas_become_chunks_and_the_final_assistant_message_is_not_duplicated() {
-        let mut parser = StreamParser::new();
+        let mut parser = ClaudeStreamParser::new();
         let assistant = serde_json::json!({"type":"assistant","message":{"model":"m","content":[{"type":"text","text":"ab"}]}});
         let input = format!("{}\n{}\n{}\n", delta("a"), delta("b"), assistant);
         let events = feed_all(&mut parser, &input);
         assert_eq!(joined_text(&events), "ab");
-        assert!(!events.iter().any(|e| matches!(e, ClaudeEvent::Model(_))));
+        assert!(!events.iter().any(|e| matches!(e, AssistantEvent::Model(_))));
     }
 
     #[test]
     fn without_partial_messages_the_assistant_message_supplies_the_text() {
-        let mut parser = StreamParser::new();
+        let mut parser = ClaudeStreamParser::new();
         let assistant = serde_json::json!({"type":"assistant","message":{"model":"claude-x","content":[{"type":"thinking","thinking":"hmm"},{"type":"text","text":"answer"}]}});
         let events = feed_all(&mut parser, &format!("{assistant}\n"));
         assert_eq!(joined_text(&events), "answer");
-        assert!(events.contains(&ClaudeEvent::Model("claude-x".to_string())));
+        assert!(events.contains(&AssistantEvent::Model("claude-x".to_string())));
     }
 
     #[test]
     fn the_result_event_reports_usage_with_the_priciest_model_and_its_window() {
-        let mut parser = StreamParser::new();
+        let mut parser = ClaudeStreamParser::new();
         let result = serde_json::json!({
             "type":"result","subtype":"success","is_error":false,"result":"ok","duration_ms":1234,"total_cost_usd":0.5,
             "usage":{"input_tokens":10,"cache_creation_input_tokens":20,"cache_read_input_tokens":30,"output_tokens":7},
             "modelUsage":{"cheap":{"costUSD":0.01,"contextWindow":200000},"big":{"costUSD":0.49,"contextWindow":1000000}}
         });
         let events = feed_all(&mut parser, &format!("{result}\n"));
-        let usage = events.iter().find_map(|e| if let ClaudeEvent::Usage(u) = e { Some(u.clone()) } else { None }).unwrap();
+        let usage = events.iter().find_map(|e| if let AssistantEvent::Usage(u) = e { Some(u.clone()) } else { None }).unwrap();
         assert_eq!(usage.model.as_deref(), Some("big"));
         assert_eq!(usage.input_tokens, Some(60));
         assert_eq!(usage.output_tokens, Some(7));
@@ -974,32 +1019,32 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         assert_eq!(usage.context_window, Some(1_000_000));
         assert!(!usage.is_error);
         assert_eq!(joined_text(&events), "ok");
-        assert!(!events.iter().any(|e| matches!(e, ClaudeEvent::Failed(_))));
+        assert!(!events.iter().any(|e| matches!(e, AssistantEvent::Failed(_))));
     }
 
     #[test]
     fn a_result_without_usage_fields_leaves_them_unknown_instead_of_zero() {
-        let mut parser = StreamParser::new();
+        let mut parser = ClaudeStreamParser::new();
         let events = feed_all(&mut parser, "{\"type\":\"result\",\"result\":\"x\"}\n");
-        let usage = events.iter().find_map(|e| if let ClaudeEvent::Usage(u) = e { Some(u.clone()) } else { None }).unwrap();
-        assert_eq!(usage, ClaudeUsage::default());
+        let usage = events.iter().find_map(|e| if let AssistantEvent::Usage(u) = e { Some(u.clone()) } else { None }).unwrap();
+        assert_eq!(usage, AssistantUsage::default());
         assert_eq!(usage.context_percent(), None);
     }
 
     #[test]
     fn an_error_result_emits_usage_then_failed() {
-        let mut parser = StreamParser::new();
+        let mut parser = ClaudeStreamParser::new();
         let events = feed_all(&mut parser, "{\"type\":\"result\",\"subtype\":\"error_during_execution\",\"is_error\":true,\"result\":\"boom\"}\n");
-        assert!(matches!(&events[0], ClaudeEvent::Usage(u) if u.is_error));
-        assert_eq!(events[1], ClaudeEvent::Failed("boom".to_string()));
-        let mut parser = StreamParser::new();
+        assert!(matches!(&events[0], AssistantEvent::Usage(u) if u.is_error));
+        assert_eq!(events[1], AssistantEvent::Failed("boom".to_string()));
+        let mut parser = ClaudeStreamParser::new();
         let events = feed_all(&mut parser, "{\"type\":\"result\",\"is_error\":true}\n");
-        assert_eq!(events.last(), Some(&ClaudeEvent::Failed(FAILURE_CLAUDE_ERROR.to_string())));
+        assert_eq!(events.last(), Some(&AssistantEvent::Failed(FAILURE_CLAUDE_ERROR.to_string())));
     }
 
     #[test]
     fn garbage_lines_degrade_to_text_and_unknown_events_are_ignored() {
-        let mut parser = StreamParser::new();
+        let mut parser = ClaudeStreamParser::new();
         let input = format!(
             "not json at all\n{{\"type\":\"mystery\",\"x\":1}}\n42\n[1,2]\n{{\"no_type\":true}}\n\n{{broken\n{}\n{{\"type\":\"stream_event\"}}\n{{\"type\":\"stream_event\",\"event\":{{\"type\":\"content_block_delta\",\"delta\":{{\"type\":\"input_json_delta\"}}}}}}\n",
             delta("fine")
@@ -1010,7 +1055,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
 
     #[test]
     fn a_line_cut_between_chunks_is_reassembled() {
-        let mut parser = StreamParser::new();
+        let mut parser = ClaudeStreamParser::new();
         let line = format!("{}\n", delta("hello"));
         let (a, b) = line.as_bytes().split_at(17);
         assert!(parser.feed(a).is_empty());
@@ -1020,7 +1065,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
 
     #[test]
     fn unicode_split_inside_a_multibyte_character_survives() {
-        let mut parser = StreamParser::new();
+        let mut parser = ClaudeStreamParser::new();
         let line = format!("{}\n", delta("caf\u{e9} \u{1f412} \u{4e2d}\u{6587}"));
         let bytes = line.as_bytes();
         let mut events = Vec::new();
@@ -1033,14 +1078,14 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
 
     #[test]
     fn a_final_line_without_a_newline_is_flushed_on_finish() {
-        let mut parser = StreamParser::new();
+        let mut parser = ClaudeStreamParser::new();
         assert!(parser.feed(delta("tail").as_bytes()).is_empty());
         assert_eq!(joined_text(&parser.finish()), "tail");
     }
 
     #[test]
     fn invalid_utf8_bytes_never_panic() {
-        let mut parser = StreamParser::new();
+        let mut parser = ClaudeStreamParser::new();
         let events = parser.feed(&[0xff, 0xfe, b'\n']);
         assert!(joined_text(&events).contains('\u{fffd}'));
     }
@@ -1058,9 +1103,9 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         assert_eq!(format_elapsed_ms(900), "0.9s");
         assert_eq!(format_elapsed_ms(12_000), "12s");
         assert_eq!(format_elapsed_ms(125_000), "2m05s");
-        let usage = ClaudeUsage { input_tokens: Some(50_000), context_window: Some(200_000), ..ClaudeUsage::default() };
+        let usage = AssistantUsage { input_tokens: Some(50_000), context_window: Some(200_000), ..AssistantUsage::default() };
         assert_eq!(usage.context_percent(), Some(25.0));
-        let zero = ClaudeUsage { input_tokens: Some(5), context_window: Some(0), ..ClaudeUsage::default() };
+        let zero = AssistantUsage { input_tokens: Some(5), context_window: Some(0), ..AssistantUsage::default() };
         assert_eq!(zero.context_percent(), None);
     }
 
@@ -1107,13 +1152,13 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         let mut spec = sh("echo \"secret=[$MS_PANEL_TEST_SECRET_TOKEN] rt=[$XDG_RUNTIME_DIR] kind=[$MC_KIND] path=[${PATH:+set}]\"");
         spec.clean_env = true;
         spec.env = vec![("MC_KIND".to_string(), "selection".to_string())];
-        let text = joined_text(&collect_until_done(&ClaudeRun::start_command(spec)));
+        let text = joined_text(&collect_until_done(&AssistantRun::start_command(spec)));
         assert!(text.contains("secret=[]"), "{text}");
         assert!(text.contains("rt=[]"), "{text}");
         assert!(text.contains("kind=[selection]"), "{text}");
         assert!(text.contains("path=[set]"), "{text}");
 
-        let leaky = joined_text(&collect_until_done(&ClaudeRun::start_command(sh("echo \"secret=[$MS_PANEL_TEST_SECRET_TOKEN]\""))));
+        let leaky = joined_text(&collect_until_done(&AssistantRun::start_command(sh("echo \"secret=[$MS_PANEL_TEST_SECRET_TOKEN]\""))));
         assert!(leaky.contains("secret=[hunter2]"), "{leaky}");
     }
 
@@ -1125,9 +1170,9 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         let mut spec = sh(&format!("sleep 300 & echo $! > '{}'; wait", pidfile.display()));
         spec.timeout = Some(Duration::from_millis(600));
         let started = Instant::now();
-        let events = collect_until_done(&ClaudeRun::start_command(spec));
+        let events = collect_until_done(&AssistantRun::start_command(spec));
         assert!(started.elapsed() < Duration::from_secs(20));
-        assert!(matches!(events.last(), Some(ClaudeEvent::Failed(message)) if message.starts_with(FAILURE_CODE_PREFIX) && message.contains("timeout:")), "{events:?}");
+        assert!(matches!(events.last(), Some(AssistantEvent::Failed(message)) if message.starts_with(FAILURE_CODE_PREFIX) && message.contains("timeout:")), "{events:?}");
         let pid: i32 = std::fs::read_to_string(&pidfile).unwrap().trim().parse().unwrap();
         let deadline = Instant::now() + Duration::from_secs(10);
         while process_alive(pid) && Instant::now() < deadline {
@@ -1141,9 +1186,9 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
     fn a_run_that_finishes_before_its_timeout_is_not_failed() {
         let mut spec = sh("echo quick");
         spec.timeout = Some(Duration::from_secs(30));
-        let events = collect_until_done(&ClaudeRun::start_command(spec));
+        let events = collect_until_done(&AssistantRun::start_command(spec));
         assert_eq!(joined_text(&events), "quick\n");
-        assert!(matches!(events.last(), Some(ClaudeEvent::Finished { success: true })), "{events:?}");
+        assert!(matches!(events.last(), Some(AssistantEvent::Finished { success: true })), "{events:?}");
     }
 
     #[test]
@@ -1158,18 +1203,18 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         let mut spec = sh("yes");
         spec.max_output = Some(1000);
         spec.timeout = Some(Duration::from_secs(30));
-        let events = collect_until_done(&ClaudeRun::start_command(spec));
+        let events = collect_until_done(&AssistantRun::start_command(spec));
         assert_eq!(joined_text(&events).len(), 1000);
-        assert!(matches!(events.last(), Some(ClaudeEvent::Failed(message)) if *message == failure_output_cap(1000)), "{events:?}");
+        assert!(matches!(events.last(), Some(AssistantEvent::Failed(message)) if *message == failure_output_cap(1000)), "{events:?}");
     }
 
     #[test]
     fn output_exactly_at_the_cap_is_not_truncated() {
         let mut spec = sh("printf aaaaaaaaaa");
         spec.max_output = Some(10);
-        let events = collect_until_done(&ClaudeRun::start_command(spec));
+        let events = collect_until_done(&AssistantRun::start_command(spec));
         assert_eq!(joined_text(&events), "aaaaaaaaaa");
-        assert!(matches!(events.last(), Some(ClaudeEvent::Finished { success: true })), "{events:?}");
+        assert!(matches!(events.last(), Some(AssistantEvent::Finished { success: true })), "{events:?}");
     }
 
     #[test]
@@ -1187,7 +1232,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
             ..CommandSpec::default()
         };
         spec.timeout = Some(Duration::from_secs(30));
-        let text = joined_text(&collect_until_done(&ClaudeRun::start_command(spec)));
+        let text = joined_text(&collect_until_done(&AssistantRun::start_command(spec)));
         assert_eq!(text, format!("two words|{}", dir.display()));
         std::fs::remove_dir_all(&dir).ok();
     }
