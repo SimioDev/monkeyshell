@@ -87,7 +87,7 @@ impl PaletteEntry {
                 | KeyAction::NextPrompt
                 | KeyAction::CopyLastOutput
                 | KeyAction::SelectLastOutput => PaletteGroup::Terminal,
-                KeyAction::AskClaude | KeyAction::ShowChanges | KeyAction::ShowAgents | KeyAction::NextAttention => {
+                KeyAction::AskAssistant | KeyAction::ShowChanges | KeyAction::ShowAgents | KeyAction::NextAttention => {
                     PaletteGroup::Claude
                 }
                 KeyAction::OpenPreferences | KeyAction::OpenPalette | KeyAction::ToggleFullscreen => PaletteGroup::App,
@@ -114,7 +114,7 @@ impl PaletteEntry {
                 KeyAction::RenameTab => Icon::Rename,
                 KeyAction::ClearScrollback => Icon::Trash,
                 KeyAction::SelectAll | KeyAction::SelectLastOutput => Icon::Select,
-                KeyAction::AskClaude => Icon::Sparkle,
+                KeyAction::AskAssistant => Icon::Sparkle,
                 KeyAction::OpenPalette => Icon::Keyboard,
                 KeyAction::ShowChanges => Icon::Branch,
                 KeyAction::PrevPrompt => Icon::ArrowUp,
@@ -235,7 +235,7 @@ impl App {
         let mut entries: Vec<PaletteEntry> = KeyAction::ALL
             .into_iter()
             .filter(|action| *action != KeyAction::OpenPalette)
-            .filter(|action| *action != KeyAction::AskClaude || self.config.claude.enabled)
+            .filter(|action| *action != KeyAction::AskAssistant || self.config.assistant.enabled)
             .map(|action| PaletteEntry {
                 label: action_label(action),
                 shortcut: Some(self.config.keybindings.get(action).format()),
@@ -258,7 +258,7 @@ impl App {
             || self.search_open
             || self.tab_rename_open
             || self.pending_close.is_some()
-            || self.claude_open
+            || self.assistant_open
             || self.changes_open
             || self.agents_open
     }
@@ -404,11 +404,11 @@ mod tests {
             action_entry("New tab", KeyAction::NewTab),
             action_entry("Split vertical", KeyAction::SplitVertical),
             action_entry("Close pane", KeyAction::ClosePane),
-            action_entry("Ask Claude", KeyAction::AskClaude),
+            action_entry("Ask AI", KeyAction::AskAssistant),
         ];
         let matches = filter_entries(&entries, "");
         let ordered = grouped_order(&entries, &matches, "");
-        assert_eq!(labels(&entries, &ordered), vec!["Split vertical", "Close pane", "New tab", "Ask Claude"]);
+        assert_eq!(labels(&entries, &ordered), vec!["Split vertical", "Close pane", "New tab", "Ask AI"]);
     }
 
     #[test]
@@ -493,10 +493,10 @@ mod tests {
         let has = |app: &App| {
             app.build_palette_entries()
                 .iter()
-                .any(|e| e.command == PaletteCommand::Action(KeyAction::AskClaude))
+                .any(|e| e.command == PaletteCommand::Action(KeyAction::AskAssistant))
         };
         assert!(!has(&app));
-        app.config.claude.enabled = true;
+        app.config.assistant.enabled = true;
         assert!(has(&app));
         assert_eq!(app.build_palette_entries().len(), KeyAction::ALL.len() - 1);
     }
@@ -589,7 +589,7 @@ mod tests {
             (|a: &mut App| a.preferences_open = true) as fn(&mut App),
             |a| a.search_open = true,
             |a| a.tab_rename_open = true,
-            |a| a.claude_open = true,
+            |a| a.assistant_open = true,
             |a| a.changes_open = true,
             |a| a.pending_close = Some(app::CloseRequest::Window),
         ] {
@@ -654,13 +654,13 @@ mod tests {
 
         assert!(!app.palette_open);
         assert!(app.palette_pending_action.is_none());
-        assert!(app.claude_run.is_some());
-        assert_eq!(app.claude_title, "Shout");
+        assert!(app.assistant_run.is_some());
+        assert_eq!(app.assistant_title, "Shout");
         crate::test_support::wait_until(crate::test_support::test_timeout(), || {
-            app.poll_claude();
-            app.claude_run.is_none()
+            app.poll_assistant();
+            app.assistant_run.is_none()
         });
-        assert!(app.claude_text.contains("from-palette"), "{}", app.claude_text);
+        assert!(app.assistant_text.contains("from-palette"), "{}", app.assistant_text);
     }
 
     #[test]

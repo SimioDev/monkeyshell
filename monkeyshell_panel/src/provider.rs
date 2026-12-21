@@ -1,5 +1,5 @@
 use crate::{
-    ASK_ENV, AssistantEvent, ClaudeStreamParser, CommandSpec, OutputParser, ask_args, binary_is_available,
+    ASK_ENV, AssistantEvent, ClaudeStreamParser, CommandSpec, OutputParser, ask_args,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -239,10 +239,6 @@ pub fn resolve_auto(detected: Option<ProviderKind>, available: impl Fn(&str) -> 
         return Some(kind);
     }
     AUTO_ORDER.iter().copied().find(usable)
-}
-
-pub fn binary_for(kind: ProviderKind) -> bool {
-    binary_is_available(kind.default_binary())
 }
 
 pub struct PlainParser {

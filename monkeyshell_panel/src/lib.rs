@@ -256,6 +256,10 @@ pub fn failure_start(program: &str, error: &str) -> String {
     format!("{FAILURE_CODE_PREFIX}start_failed:{program}\u{1f}{error}")
 }
 
+pub fn failure_tool_access(label: &str) -> String {
+    format!("{FAILURE_CODE_PREFIX}tool_access_required:{label}")
+}
+
 pub fn ask_args(prompt: &str, model: Option<&str>) -> Vec<String> {
     let mut args: Vec<String> = [
         "-p",

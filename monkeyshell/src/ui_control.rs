@@ -370,7 +370,7 @@ impl App {
         self.search_dirty = true;
         self.changes_dirty = true;
         self.agents_dirty = true;
-        self.claude_dirty = true;
+        self.assistant_dirty = true;
         self.tab_rename_dirty = true;
         self.pending_close_dirty = true;
     }
@@ -400,7 +400,7 @@ impl App {
             };
             if self.modal_is_open() {
                 if state == ElementState::Pressed {
-                    if self.claude_compose_key(&input.logical_key) {
+                    if self.assistant_compose_key(&input.logical_key) {
                         self.mark_modals_dirty();
                         continue;
                     }
@@ -692,7 +692,8 @@ impl App {
                 "preferences": self.preferences_open,
                 "changes": self.changes_open,
                 "agents": self.agents_open,
-                "claude": self.claude_open,
+                "claude": self.assistant_open,
+                "assistant": self.assistant_open,
                 "rename": self.tab_rename_open,
                 "close_confirm": close_confirm,
                 "context_menu": context_menu,

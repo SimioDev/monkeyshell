@@ -1,6 +1,6 @@
 use super::*;
-use app::ClaudeStatus;
-use monkeyshell_panel::{ClaudeRun, CommandSpec};
+use app::AssistantStatus;
+use monkeyshell_panel::{AssistantRun, CommandSpec};
 use crate::plugin_shortcuts::{
     ShortcutCandidate, ShortcutNote, ShortcutResolution, parse_plugin_shortcut, resolve_plugin_shortcuts,
 };
@@ -129,17 +129,17 @@ impl App {
     pub(crate) fn retry_ask(&mut self) {
         match self.plugin_retry.clone() {
             Some((plugin_id, action_id)) => self.run_plugin_action(&plugin_id, &action_id),
-            None => self.ask_claude(),
+            None => self.ask_assistant(),
         }
     }
 
     fn show_plugin_failure(&mut self, title: &str, message: &str) {
-        self.claude_open = true;
-        self.claude_dirty = true;
-        self.claude_title = title.to_string();
-        self.reset_claude_stats();
-        self.claude_text.clear();
-        self.claude_status = Some(ClaudeStatus::Failed(message.to_string()));
+        self.assistant_open = true;
+        self.assistant_dirty = true;
+        self.assistant_title = title.to_string();
+        self.reset_assistant_stats();
+        self.assistant_text.clear();
+        self.assistant_status = Some(AssistantStatus::Failed(message.to_string()));
     }
 
     pub(crate) fn run_plugin_action(&mut self, plugin_id: &str, action_id: &str) {
@@ -165,7 +165,7 @@ impl App {
             self.show_plugin_failure(&action.label, missing_input_message(action.input));
             return;
         };
-        if let Some(run) = self.claude_run.take() {
+        if let Some(run) = self.assistant_run.take() {
             run.cancel();
         }
         let Some((program, args)) = action.command.split_first() else {
@@ -184,21 +184,21 @@ impl App {
             timeout: Some(std::time::Duration::from_secs(u64::from(action.timeout_secs_or_default()))),
             max_output: Some(PLUGIN_MAX_OUTPUT_BYTES),
         };
-        self.claude_text.clear();
-        self.reset_claude_stats();
-        self.claude_title = action.label.clone();
-        self.claude_run = Some(ClaudeRun::start_command(spec));
-        self.claude_status = Some(ClaudeStatus::Running);
+        self.assistant_text.clear();
+        self.reset_assistant_stats();
+        self.assistant_title = action.label.clone();
+        self.assistant_run = Some(AssistantRun::start_command(spec));
+        self.assistant_status = Some(AssistantStatus::Running);
         self.plugin_target = Some((action.output, pane_id));
-        self.claude_open = action.output == Output::Panel;
-        self.claude_dirty = true;
+        self.assistant_open = action.output == Output::Panel;
+        self.assistant_dirty = true;
     }
 
     pub(crate) fn deliver_plugin_output(&mut self) {
         let Some((output, pane_id)) = self.plugin_target.take() else {
             return;
         };
-        let text = self.claude_text.trim_end_matches(['\n', '\r']).to_string();
+        let text = self.assistant_text.trim_end_matches(['\n', '\r']).to_string();
         match output {
             Output::Clipboard => copy_to_clipboard(&mut self.clipboard, &text),
             Output::Paste => {
@@ -314,10 +314,10 @@ mod tests {
 
     fn wait_for_run(app: &mut App) {
         crate::test_support::wait_until(crate::test_support::test_timeout(), || {
-            app.poll_claude();
-            app.claude_run.is_none()
+            app.poll_assistant();
+            app.assistant_run.is_none()
         });
-        assert!(app.claude_run.is_none(), "the plugin run never finished");
+        assert!(app.assistant_run.is_none(), "the plugin run never finished");
     }
 
     fn install_with_shortcut(app: &mut App, root: &std::path::Path, shortcut: &str, input: &str, output: &str, script: &str) {
@@ -356,7 +356,7 @@ mod tests {
         assert_eq!(app.plugin_pending.as_ref().map(|m| m.id.as_str()), Some("demo"));
         assert!(app.plugin_menu_entries().is_empty(), "an unconfirmed plugin must not reach the menu");
         app.run_plugin_action("demo", "go");
-        assert!(app.claude_run.is_none(), "an unconfirmed plugin must never run");
+        assert!(app.assistant_run.is_none(), "an unconfirmed plugin must never run");
 
         app.confirm_pending_plugin();
         assert!(app.plugin_pending.is_none());
@@ -401,12 +401,12 @@ mod tests {
         pane.vt.select_all();
 
         app.run_plugin_action("demo", "go");
-        assert!(app.claude_open);
-        assert_eq!(app.claude_title, "Shout");
+        assert!(app.assistant_open);
+        assert_eq!(app.assistant_title, "Shout");
         wait_for_run(&mut app);
 
-        assert_eq!(app.claude_status, Some(ClaudeStatus::Done));
-        assert!(app.claude_text.contains("HELLO PLUGIN"), "{}", app.claude_text);
+        assert_eq!(app.assistant_status, Some(AssistantStatus::Done));
+        assert!(app.assistant_text.contains("HELLO PLUGIN"), "{}", app.assistant_text);
     }
 
     #[test]
@@ -416,9 +416,9 @@ mod tests {
 
         app.run_plugin_action("demo", "go");
 
-        assert!(app.claude_run.is_none());
-        match &app.claude_status {
-            Some(ClaudeStatus::Failed(message)) => assert!(message.contains("Select some text"), "{message}"),
+        assert!(app.assistant_run.is_none());
+        match &app.assistant_status {
+            Some(AssistantStatus::Failed(message)) => assert!(message.contains("Select some text"), "{message}"),
             other => panic!("expected an explanation, got {other:?}"),
         }
     }
@@ -429,11 +429,11 @@ mod tests {
         install_enabled(&mut app, &root, "none", "clipboard", "echo boom >&2; exit 3");
 
         app.run_plugin_action("demo", "go");
-        assert!(!app.claude_open, "a clipboard action stays quiet while it runs");
+        assert!(!app.assistant_open, "a clipboard action stays quiet while it runs");
         wait_for_run(&mut app);
 
-        assert!(app.claude_open, "a failure must always be shown");
-        assert!(matches!(&app.claude_status, Some(ClaudeStatus::Failed(m)) if m.contains("boom")));
+        assert!(app.assistant_open, "a failure must always be shown");
+        assert!(matches!(&app.assistant_status, Some(AssistantStatus::Failed(m)) if m.contains("boom")));
     }
 
     #[test]
@@ -444,29 +444,29 @@ mod tests {
 
         app.run_plugin_action("demo", "go");
         wait_for_run(&mut app);
-        let Some(ClaudeStatus::Failed(message)) = app.claude_status.clone() else {
-            panic!("expected a failure, got {:?}", app.claude_status);
+        let Some(AssistantStatus::Failed(message)) = app.assistant_status.clone() else {
+            panic!("expected a failure, got {:?}", app.assistant_status);
         };
         assert_eq!(message, "@code:command_failed");
-        let plugin = app.plugin_retry.as_ref().map(|_| app.claude_title.as_str());
+        let plugin = app.plugin_retry.as_ref().map(|_| app.assistant_title.as_str());
         let (title, body, settings) = monkeyshell_ui::ask::failure_copy(&message, "a", "b", plugin);
         assert_eq!(title, "Shout");
         assert!(body.contains("This plugin could not complete the task."), "{body}");
         assert!(!settings);
 
         app.retry_ask();
-        assert_eq!(app.claude_status, Some(ClaudeStatus::Running));
+        assert_eq!(app.assistant_status, Some(AssistantStatus::Running));
         wait_for_run(&mut app);
         assert_eq!(std::fs::read_to_string(count_path).unwrap().lines().count(), 2);
 
-        app.close_claude_panel();
+        app.close_assistant_panel();
         assert_eq!(app.plugin_retry, None);
     }
 
     #[test]
     fn the_codes_the_panel_crate_emits_are_all_translated_by_the_ui() {
         use monkeyshell_ui::ask::failure_detail;
-        assert_eq!(failure_detail(monkeyshell_panel::FAILURE_CLAUDE_ERROR), "Claude reported an error.");
+        assert_eq!(failure_detail(monkeyshell_panel::FAILURE_CLAUDE_ERROR), "The agent reported an error.");
         assert_eq!(failure_detail(&monkeyshell_panel::failure_timeout(7)), "Stopped: it ran longer than 7 s");
         assert_eq!(failure_detail(&monkeyshell_panel::failure_output_cap(99)), "Stopped: the output went over 99 bytes");
     }
@@ -479,7 +479,7 @@ mod tests {
 
         assert!(app.plugin_menu_entries().is_empty());
         app.run_plugin_action("demo", "go");
-        assert!(app.claude_run.is_none());
+        assert!(app.assistant_run.is_none());
 
         app.set_plugin_enabled("demo", true);
         assert_eq!(app.plugin_menu_entries().len(), 1);
@@ -522,8 +522,8 @@ mod tests {
         assert!(press(&mut app, true, true, "M"));
         wait_for_run(&mut app);
 
-        assert_eq!(app.claude_title, "Shout");
-        assert!(app.claude_text.contains("VIA SHORTCUT"), "{}", app.claude_text);
+        assert_eq!(app.assistant_title, "Shout");
+        assert!(app.assistant_text.contains("VIA SHORTCUT"), "{}", app.assistant_text);
     }
 
     #[test]
@@ -533,8 +533,8 @@ mod tests {
 
         assert!(press(&mut app, true, true, "m"));
 
-        assert!(app.claude_run.is_none());
-        assert!(matches!(&app.claude_status, Some(ClaudeStatus::Failed(m)) if m.contains("Select some text")));
+        assert!(app.assistant_run.is_none());
+        assert!(matches!(&app.assistant_status, Some(AssistantStatus::Failed(m)) if m.contains("Select some text")));
     }
 
     #[test]
@@ -546,11 +546,11 @@ mod tests {
         assert!(!press(&mut app, true, false, "m"));
         assert!(!press(&mut app, false, true, "m"));
         assert!(!press(&mut app, false, false, "m"));
-        assert!(app.claude_run.is_none());
+        assert!(app.assistant_run.is_none());
 
         app.modifiers = ModifiersState::CONTROL | ModifiersState::SHIFT | ModifiersState::ALT;
         assert!(!app.handle_plugin_shortcut(&Key::Character("m".into())));
-        assert!(app.claude_run.is_none());
+        assert!(app.assistant_run.is_none());
     }
 
     #[test]
@@ -560,7 +560,7 @@ mod tests {
         app.set_plugin_enabled("demo", false);
 
         assert!(!press(&mut app, true, true, "m"));
-        assert!(app.claude_run.is_none());
+        assert!(app.assistant_run.is_none());
 
         app.set_plugin_enabled("demo", true);
         assert!(press(&mut app, true, true, "m"));
@@ -577,7 +577,7 @@ mod tests {
         assert!(app.plugin_pending.is_some());
         assert!(app.plugin_shortcuts().bindings.is_empty());
         assert!(!press(&mut app, true, true, "m"));
-        assert!(app.claude_run.is_none());
+        assert!(app.assistant_run.is_none());
         assert!(app.plugin_menu_entries().is_empty());
     }
 
@@ -592,7 +592,7 @@ mod tests {
 
         assert!(app.plugin_shortcuts().bindings.is_empty());
         assert!(!press(&mut app, true, true, "m"));
-        assert!(app.claude_run.is_none());
+        assert!(app.assistant_run.is_none());
     }
 
     #[test]
@@ -612,7 +612,7 @@ mod tests {
         app.tab_rename_open = true;
         assert!(!press(&mut app, true, true, "m"));
         app.tab_rename_open = false;
-        assert!(app.claude_run.is_none());
+        assert!(app.assistant_run.is_none());
 
         assert!(press(&mut app, true, true, "m"));
     }
@@ -717,11 +717,11 @@ mod tests {
         app.run_plugin_action("demo", "go");
         wait_for_run(&mut app);
 
-        assert!(app.claude_text.contains("secret=[]"), "{}", app.claude_text);
-        assert!(app.claude_text.contains("rt=[]"), "{}", app.claude_text);
-        assert!(app.claude_text.contains("ui=[]"), "{}", app.claude_text);
-        assert!(app.claude_text.contains("id=[demo] kind=[none]"), "{}", app.claude_text);
-        assert!(app.claude_text.trim_end().ends_with('0'), "{}", app.claude_text);
+        assert!(app.assistant_text.contains("secret=[]"), "{}", app.assistant_text);
+        assert!(app.assistant_text.contains("rt=[]"), "{}", app.assistant_text);
+        assert!(app.assistant_text.contains("ui=[]"), "{}", app.assistant_text);
+        assert!(app.assistant_text.contains("id=[demo] kind=[none]"), "{}", app.assistant_text);
+        assert!(app.assistant_text.trim_end().ends_with('0'), "{}", app.assistant_text);
     }
 
     #[test]
@@ -736,8 +736,8 @@ mod tests {
         app.run_plugin_action("demo", "go");
         wait_for_run(&mut app);
 
-        assert!(matches!(&app.claude_status, Some(ClaudeStatus::Failed(m)) if *m == monkeyshell_panel::failure_timeout(1)), "{:?}", app.claude_status);
-        assert!(app.claude_open);
+        assert!(matches!(&app.assistant_status, Some(AssistantStatus::Failed(m)) if *m == monkeyshell_panel::failure_timeout(1)), "{:?}", app.assistant_status);
+        assert!(app.assistant_open);
     }
 
     #[test]
@@ -748,9 +748,9 @@ mod tests {
         app.run_plugin_action("demo", "go");
         wait_for_run(&mut app);
 
-        assert_eq!(app.claude_text.len(), PLUGIN_MAX_OUTPUT_BYTES);
-        assert!(matches!(&app.claude_status, Some(ClaudeStatus::Failed(m)) if *m == monkeyshell_panel::failure_output_cap(PLUGIN_MAX_OUTPUT_BYTES)), "{:?}", app.claude_status);
-        assert!(app.claude_open, "a failed plugin must always be shown");
+        assert_eq!(app.assistant_text.len(), PLUGIN_MAX_OUTPUT_BYTES);
+        assert!(matches!(&app.assistant_status, Some(AssistantStatus::Failed(m)) if *m == monkeyshell_panel::failure_output_cap(PLUGIN_MAX_OUTPUT_BYTES)), "{:?}", app.assistant_status);
+        assert!(app.assistant_open, "a failed plugin must always be shown");
     }
 
     #[test]
@@ -762,6 +762,6 @@ mod tests {
         wait_for_run(&mut app);
 
         assert!(app.plugin_target.is_none());
-        assert!(matches!(&app.claude_status, Some(ClaudeStatus::Failed(_))));
+        assert!(matches!(&app.assistant_status, Some(AssistantStatus::Failed(_))));
     }
 }

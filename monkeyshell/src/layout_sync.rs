@@ -173,18 +173,18 @@ mod tests {
     #[test]
     fn the_claude_timer_stops_counting_once_the_run_ends() {
         let mut app = new_app("timer");
-        app.claude_started = Some(Instant::now() - std::time::Duration::from_secs(5));
-        assert!(app.claude_elapsed_ms().unwrap() >= 5000);
+        app.assistant_started = Some(Instant::now() - std::time::Duration::from_secs(5));
+        assert!(app.assistant_elapsed_ms().unwrap() >= 5000);
 
-        app.freeze_claude_timer();
-        let frozen = app.claude_elapsed_ms().unwrap();
+        app.freeze_assistant_timer();
+        let frozen = app.assistant_elapsed_ms().unwrap();
         let frozen_at = Instant::now();
         crate::test_support::wait_until(crate::test_support::test_timeout(), || {
             frozen_at.elapsed() >= std::time::Duration::from_millis(5)
         });
-        assert_eq!(app.claude_elapsed_ms(), Some(frozen), "a finished answer must not keep ticking");
+        assert_eq!(app.assistant_elapsed_ms(), Some(frozen), "a finished answer must not keep ticking");
 
-        app.reset_claude_stats();
-        assert_eq!(app.claude_elapsed_ms(), None);
+        app.reset_assistant_stats();
+        assert_eq!(app.assistant_elapsed_ms(), None);
     }
 }

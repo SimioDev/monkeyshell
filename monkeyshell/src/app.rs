@@ -4,19 +4,19 @@ use monkeyshell_ui::{tr, tr_args};
 
 const AUTOSCROLL_LINES_PER_SEC: f64 = 20.0;
 
-pub(crate) const CLAUDE_NOT_FOUND_MESSAGE: &str =
-    "Claude CLI not found. Install Claude Code, or turn off Ask Claude in Preferences.";
+pub(crate) const ASSISTANT_NOT_FOUND_MESSAGE: &str =
+    "No supported AI agent CLI found. Install one, or turn off Ask AI in Preferences.";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum ClaudeStatus {
+pub(crate) enum AssistantStatus {
     Running,
     Done,
     Failed(String),
 }
 
-pub(crate) const CLAUDE_NOTHING_TO_EXPLAIN: &str = "Nothing to explain yet: run a command first.";
+pub(crate) const ASSISTANT_NOTHING_TO_EXPLAIN: &str = "Nothing to explain yet: run a command first.";
 
-pub(crate) struct ClaudeCompose {
+pub(crate) struct AssistantCompose {
     pub(crate) question: String,
     pub(crate) text: String,
     pub(crate) exit_code: Option<i32>,
@@ -24,7 +24,7 @@ pub(crate) struct ClaudeCompose {
     pub(crate) include_last: bool,
 }
 
-impl ClaudeCompose {
+impl AssistantCompose {
     pub(crate) fn block_included(&self) -> bool {
         self.include_last && !self.text.trim().is_empty()
     }
@@ -34,7 +34,7 @@ impl ClaudeCompose {
     }
 }
 
-pub(crate) fn claude_preview(text: &str, exit_code: Option<i32>, question: &str, include_last: bool) -> String {
+pub(crate) fn assistant_preview(text: &str, exit_code: Option<i32>, question: &str, include_last: bool) -> String {
     let included = include_last && !text.trim().is_empty();
     let has_question = monkeyshell_panel::sanitize_question(question).is_some();
     if included || !has_question {
@@ -48,7 +48,7 @@ pub(crate) fn claude_preview(text: &str, exit_code: Option<i32>, question: &str,
     }
 }
 
-pub(crate) fn claude_context_for(pane: &Pane) -> Option<(String, Option<i32>)> {
+pub(crate) fn assistant_context_for(pane: &Pane) -> Option<(String, Option<i32>)> {
     if let Some(selection) = pane.vt.selected_text().filter(|text| !text.trim().is_empty()) {
         return Some((selection, None));
     }
@@ -178,11 +178,11 @@ pub(crate) preferences_focus_search: bool,
     pub(crate) touch_tracker: TouchTracker,
     pub(crate) touch_pressed: bool,
     pub(crate) touch_scrolling: bool,
-    pub(crate) claude_run: Option<monkeyshell_panel::ClaudeRun>,
-    pub(crate) claude_text: String,
-    pub(crate) claude_status: Option<ClaudeStatus>,
-    pub(crate) claude_open: bool,
-    pub(crate) claude_compose: Option<ClaudeCompose>,
+    pub(crate) assistant_run: Option<monkeyshell_panel::AssistantRun>,
+    pub(crate) assistant_text: String,
+    pub(crate) assistant_status: Option<AssistantStatus>,
+    pub(crate) assistant_open: bool,
+    pub(crate) assistant_compose: Option<AssistantCompose>,
     pub(crate) branch_cache: crate::branch_cache::BranchCache,
     pub(crate) agents_open: bool,
     pub(crate) agents_dirty: bool,
@@ -192,12 +192,12 @@ pub(crate) preferences_focus_search: bool,
     pub(crate) changes_open: bool,
     pub(crate) changes_dirty: bool,
     pub(crate) changes: crate::git_changes::ChangesState,
-    pub(crate) claude_dirty: bool,
-    pub(crate) claude_title: String,
-    pub(crate) claude_model: Option<String>,
-    pub(crate) claude_usage: Option<monkeyshell_panel::ClaudeUsage>,
-    pub(crate) claude_started: Option<Instant>,
-    pub(crate) claude_finished_ms: Option<u64>,
+    pub(crate) assistant_dirty: bool,
+    pub(crate) assistant_title: String,
+    pub(crate) assistant_model: Option<String>,
+    pub(crate) assistant_usage: Option<monkeyshell_panel::AssistantUsage>,
+    pub(crate) assistant_started: Option<Instant>,
+    pub(crate) assistant_finished_ms: Option<u64>,
     pub(crate) plugin_store: monkeyshell_plugin::Store,
     pub(crate) plugin_pending: Option<monkeyshell_plugin::Manifest>,
     pub(crate) plugin_message: Option<String>,
@@ -205,7 +205,10 @@ pub(crate) preferences_focus_search: bool,
     pub(crate) plugin_retry: Option<(String, String)>,
     pub(crate) plugin_import_path: String,
     pub(crate) plugin_export_path: String,
-    pub(crate) claude_binary: String,
+    pub(crate) assistant_binary: String,
+pub(crate) assistant_ask_bin: Option<String>,
+pub(crate) assistant_provider_label: Option<&'static str>,
+pub(crate) assistant_tools_badge: bool,
     pub(crate) pending_close: Option<CloseRequest>,
     pub(crate) pending_close_dirty: bool,
 pub(crate) close_dont_ask_again: bool,
@@ -377,11 +380,11 @@ preferences_focus_search: false,
             touch_tracker: TouchTracker::default(),
             touch_pressed: false,
             touch_scrolling: false,
-            claude_run: None,
-            claude_text: String::new(),
-            claude_status: None,
-            claude_open: false,
-            claude_compose: None,
+            assistant_run: None,
+            assistant_text: String::new(),
+            assistant_status: None,
+            assistant_open: false,
+            assistant_compose: None,
             branch_cache: crate::branch_cache::BranchCache::default(),
             agents_open: false,
             agents_dirty: false,
@@ -391,12 +394,12 @@ preferences_focus_search: false,
             changes_dirty: false,
             changes: crate::git_changes::ChangesState::default(),
             agent_send_pending: None,
-            claude_dirty: false,
-            claude_title: "Claude".to_string(),
-            claude_model: None,
-            claude_usage: None,
-            claude_started: None,
-            claude_finished_ms: None,
+            assistant_dirty: false,
+            assistant_title: tr("ask.title").to_string(),
+            assistant_model: None,
+            assistant_usage: None,
+            assistant_started: None,
+            assistant_finished_ms: None,
             plugin_store,
             plugin_pending: None,
             plugin_message: None,
@@ -404,7 +407,10 @@ preferences_focus_search: false,
             plugin_retry: None,
             plugin_import_path: String::new(),
             plugin_export_path: String::new(),
-            claude_binary: std::env::var("MONKEYSHELL_CLAUDE_BIN").unwrap_or_else(|_| "claude".to_string()),
+            assistant_binary: std::env::var("MONKEYSHELL_CLAUDE_BIN").unwrap_or_else(|_| "claude".to_string()),
+            assistant_ask_bin: std::env::var("MONKEYSHELL_ASK_BIN").ok().filter(|bin| !bin.trim().is_empty()),
+            assistant_provider_label: None,
+            assistant_tools_badge: false,
             pending_close: None,
             pending_close_dirty: false,
 close_dont_ask_again: false,
@@ -435,8 +441,8 @@ close_dont_ask_again: false,
             return Vec::new();
         }
         let mut actions = vec![ToolbarAction::Agents, ToolbarAction::Changes];
-        if self.config.claude.enabled {
-            actions.push(ToolbarAction::AskClaude);
+        if self.config.assistant.enabled {
+            actions.push(ToolbarAction::AskAssistant);
         }
         actions.push(ToolbarAction::Preferences);
         actions
@@ -459,7 +465,7 @@ close_dont_ask_again: false,
         let key = match action {
             ToolbarAction::Agents => KeyAction::ShowAgents,
             ToolbarAction::Changes => KeyAction::ShowChanges,
-            ToolbarAction::AskClaude => KeyAction::AskClaude,
+            ToolbarAction::AskAssistant => KeyAction::AskAssistant,
             ToolbarAction::Preferences => KeyAction::OpenPreferences,
         };
         self.perform_key_action_without_loop(key);
@@ -520,8 +526,8 @@ close_dont_ask_again: false,
                 self.open_agent_worktrees();
                 return;
             }
-            MenuAction::AskClaude => {
-                self.ask_claude();
+            MenuAction::AskAssistant => {
+                self.ask_assistant();
                 return;
             }
             MenuAction::Preferences => {
@@ -617,7 +623,7 @@ close_dont_ask_again: false,
             | MenuAction::ClosePane
             | MenuAction::NewTab
             | MenuAction::NewAgentWorktree
-            | MenuAction::AskClaude
+            | MenuAction::AskAssistant
             | MenuAction::Preferences
             | MenuAction::ToggleBroadcastGroupMember
             | MenuAction::RenameTab
@@ -1121,7 +1127,7 @@ close_dont_ask_again: false,
         self.layout_dirty = true;
         self.search_dirty = true;
         self.agents_dirty = true;
-        self.claude_dirty = true;
+        self.assistant_dirty = true;
         self.changes_dirty = true;
         let _ = self.config.save(&self.config_path);
     }
@@ -1729,7 +1735,7 @@ close_dont_ask_again: false,
             KeyAction::ZoomReset => {
                 self.reset_focused_pane_zoom();
             }
-            KeyAction::AskClaude => self.ask_claude(),
+            KeyAction::AskAssistant => self.ask_assistant(),
             KeyAction::OpenPalette => self.open_palette(),
             KeyAction::ShowChanges => self.open_changes(),
             KeyAction::PrevPrompt => self.jump_to_prompt(monkeyshell_vt::PromptDirection::Previous),
@@ -1748,8 +1754,8 @@ close_dont_ask_again: false,
         }
     }
 
-    pub(crate) fn ask_claude(&mut self) {
-        if !self.config.claude.enabled {
+    pub(crate) fn ask_assistant(&mut self) {
+        if !self.config.assistant.enabled {
             return;
         }
         let Some(pane) = self.tabs.get(self.active_tab).and_then(|tab| self.panes.get(&tab.focused)) else {
@@ -1757,28 +1763,36 @@ close_dont_ask_again: false,
         };
         self.context_menu = None;
         self.context_menu_dirty = true;
-        self.claude_open = true;
-        self.claude_dirty = true;
-        self.claude_text.clear();
-        self.claude_title = "Claude".to_string();
-        self.claude_model = None;
-        self.claude_usage = None;
-        self.claude_started = None;
-        self.claude_finished_ms = None;
+        self.assistant_open = true;
+        self.assistant_dirty = true;
+        self.assistant_text.clear();
+        self.assistant_title = tr("ask.title").to_string();
+        self.assistant_provider_label = None;
+        self.assistant_tools_badge = false;
+        self.assistant_model = None;
+        self.assistant_usage = None;
+        self.assistant_started = None;
+        self.assistant_finished_ms = None;
         self.plugin_target = None;
         self.plugin_retry = None;
-        self.claude_compose = None;
-        if let Some(run) = self.claude_run.take() {
+        self.assistant_compose = None;
+        if let Some(run) = self.assistant_run.take() {
             run.cancel();
         }
-        if !monkeyshell_panel::binary_is_available(&self.claude_binary) {
-            self.claude_status = Some(ClaudeStatus::Failed(CLAUDE_NOT_FOUND_MESSAGE.to_string()));
-            return;
-        }
-        match claude_context_for(pane) {
+        let provider = match self.assistant_provider() {
+            Ok(provider) => provider,
+            Err(message) => {
+                self.assistant_status = Some(AssistantStatus::Failed(message));
+                return;
+            }
+        };
+        self.assistant_title = provider.label().to_string();
+        self.assistant_provider_label = Some(provider.label());
+        self.assistant_tools_badge = !provider.guarantees().is_restricted();
+        match assistant_context_for(pane) {
             Some((text, exit_code)) => {
-                if self.config.claude.confirm_before_send {
-                    self.claude_compose = Some(ClaudeCompose {
+                if self.config.assistant.confirm_before_send {
+                    self.assistant_compose = Some(AssistantCompose {
                         question: String::new(),
                         text,
                         exit_code,
@@ -1786,11 +1800,11 @@ close_dont_ask_again: false,
                         include_last: true,
                     });
                 } else {
-                    self.start_claude_run(&text, exit_code, "", true);
+                    self.start_assistant_run(&text, exit_code, "", true);
                 }
             }
-            None if self.config.claude.confirm_before_send => {
-                self.claude_compose = Some(ClaudeCompose {
+            None if self.config.assistant.confirm_before_send => {
+                self.assistant_compose = Some(AssistantCompose {
                     question: String::new(),
                     text: String::new(),
                     exit_code: None,
@@ -1799,87 +1813,143 @@ close_dont_ask_again: false,
                 });
             }
             None => {
-                self.claude_status = Some(ClaudeStatus::Failed(CLAUDE_NOTHING_TO_EXPLAIN.to_string()));
+                self.assistant_status = Some(AssistantStatus::Failed(ASSISTANT_NOTHING_TO_EXPLAIN.to_string()));
             }
         }
     }
 
-    fn start_claude_run(&mut self, text: &str, exit_code: Option<i32>, question: &str, include_block: bool) {
+    fn assistant_binary_available(&self, binary: &str) -> bool {
+        match (&self.assistant_ask_bin, binary) {
+            (Some(bin), _) => monkeyshell_panel::binary_is_available(bin),
+            (None, "claude") => monkeyshell_panel::binary_is_available(&self.assistant_binary),
+            (None, other) => monkeyshell_panel::binary_is_available(other),
+        }
+    }
+
+    fn assistant_detected_kind(&self) -> Option<monkeyshell_panel::ProviderKind> {
+        let pane = self.tabs.get(self.active_tab).and_then(|tab| self.panes.get(&tab.focused))?;
+        pane.agent().and_then(|agent| monkeyshell_panel::ProviderKind::from_id(&agent.id))
+    }
+
+    pub(crate) fn assistant_provider(&self) -> Result<monkeyshell_panel::ProviderConfig, String> {
+        use monkeyshell_panel::{ProviderConfig, ProviderError, ProviderKind};
+        let settings = &self.config.assistant;
+        let id = settings.provider.trim().to_ascii_lowercase();
+        let kind = if id.is_empty() || id == "auto" {
+            monkeyshell_panel::resolve_auto(self.assistant_detected_kind(), |bin| self.assistant_binary_available(bin))
+                .ok_or_else(|| ASSISTANT_NOT_FOUND_MESSAGE.to_string())?
+        } else {
+            ProviderKind::from_id(&id).ok_or_else(|| ProviderError::Misconfigured.failure_code())?
+        };
+        let overrides = settings.overrides_for(kind.id());
+        let configured_binary = overrides.and_then(|o| o.binary.clone()).filter(|b| !b.trim().is_empty());
+        let binary = match (&self.assistant_ask_bin, kind) {
+            (Some(bin), _) => Some(bin.clone()),
+            (None, ProviderKind::Claude) if self.assistant_binary != "claude" => Some(self.assistant_binary.clone()),
+            _ => configured_binary,
+        };
+        let mut provider = ProviderConfig::new(kind);
+        provider.binary = binary;
+        provider.model = overrides
+            .and_then(|o| o.model.clone())
+            .filter(|m| !m.trim().is_empty())
+            .or_else(|| settings.effective_model().map(str::to_string));
+        provider.extra_args = overrides.map(|o| o.extra_args.clone()).unwrap_or_default();
+        provider.custom = settings.custom.as_ref().map(|custom| monkeyshell_panel::CustomCommand {
+            command: custom.command.clone(),
+            stdin: custom.stdin,
+            parser: custom.parser.clone(),
+            text_pointer: custom.text_pointer.clone(),
+        });
+        provider.command("").map_err(|error| error.failure_code())?;
+        if !provider.guarantees().is_restricted() && !settings.acknowledge_tool_access {
+            return Err(monkeyshell_panel::failure_tool_access(provider.label()));
+        }
+        if kind != ProviderKind::Custom && !monkeyshell_panel::binary_is_available(&provider.binary_name()) {
+            return Err(ASSISTANT_NOT_FOUND_MESSAGE.to_string());
+        }
+        Ok(provider)
+    }
+
+    fn start_assistant_run(&mut self, text: &str, exit_code: Option<i32>, question: &str, include_block: bool) {
         let prompt = monkeyshell_panel::build_prompt(
             text,
             exit_code,
-            &self.config.claude.reply_language,
+            &self.config.assistant.reply_language,
             question,
             include_block,
         );
-        self.claude_run = Some(monkeyshell_panel::ClaudeRun::start(
-            &self.claude_binary,
-            &prompt,
-            self.config.claude.effective_model(),
-        ));
-        self.claude_started = Some(Instant::now());
-        self.claude_status = Some(ClaudeStatus::Running);
+        let provider = match self.assistant_provider() {
+            Ok(provider) => provider,
+            Err(message) => {
+                self.assistant_status = Some(AssistantStatus::Failed(message));
+                return;
+            }
+        };
+        self.assistant_run = Some(monkeyshell_panel::AssistantRun::start_provider(&provider, &prompt));
+        self.assistant_started = Some(Instant::now());
+        self.assistant_status = Some(AssistantStatus::Running);
     }
 
-    pub(crate) fn send_claude_compose(&mut self) {
-        if !self.claude_compose.as_ref().is_some_and(ClaudeCompose::can_send) {
+    pub(crate) fn send_assistant_compose(&mut self) {
+        if !self.assistant_compose.as_ref().is_some_and(AssistantCompose::can_send) {
             return;
         }
-        let Some(compose) = self.claude_compose.take() else {
+        let Some(compose) = self.assistant_compose.take() else {
             return;
         };
-        self.start_claude_run(&compose.text, compose.exit_code, &compose.question, compose.include_last);
-        self.claude_dirty = true;
+        self.start_assistant_run(&compose.text, compose.exit_code, &compose.question, compose.include_last);
+        self.assistant_dirty = true;
     }
 
-    pub(crate) fn claude_compose_key(&mut self, key: &Key) -> bool {
-        if self.claude_compose.is_none() {
+    pub(crate) fn assistant_compose_key(&mut self, key: &Key) -> bool {
+        if self.assistant_compose.is_none() {
             return false;
         }
         match key {
             Key::Named(NamedKey::Enter) if !self.modifiers.shift_key() => {
-                self.send_claude_compose();
+                self.send_assistant_compose();
                 true
             }
             Key::Named(NamedKey::Escape) => {
-                self.close_claude_panel();
+                self.close_assistant_panel();
                 true
             }
             _ => false,
         }
     }
 
-    pub(crate) fn claude_elapsed_ms(&self) -> Option<u64> {
-        self.claude_finished_ms
-            .or_else(|| self.claude_started.map(|started| started.elapsed().as_millis() as u64))
+    pub(crate) fn assistant_elapsed_ms(&self) -> Option<u64> {
+        self.assistant_finished_ms
+            .or_else(|| self.assistant_started.map(|started| started.elapsed().as_millis() as u64))
     }
 
-    pub(crate) fn freeze_claude_timer(&mut self) {
-        if self.claude_finished_ms.is_none() {
-            self.claude_finished_ms = self.claude_started.map(|started| started.elapsed().as_millis() as u64);
+    pub(crate) fn freeze_assistant_timer(&mut self) {
+        if self.assistant_finished_ms.is_none() {
+            self.assistant_finished_ms = self.assistant_started.map(|started| started.elapsed().as_millis() as u64);
         }
     }
 
-    pub(crate) fn reset_claude_stats(&mut self) {
-        self.claude_model = None;
-        self.claude_usage = None;
-        self.claude_started = None;
-        self.claude_finished_ms = None;
+    pub(crate) fn reset_assistant_stats(&mut self) {
+        self.assistant_model = None;
+        self.assistant_usage = None;
+        self.assistant_started = None;
+        self.assistant_finished_ms = None;
     }
 
-    pub(crate) fn close_claude_panel(&mut self) {
-        if let Some(run) = self.claude_run.take() {
+    pub(crate) fn close_assistant_panel(&mut self) {
+        if let Some(run) = self.assistant_run.take() {
             run.cancel();
         }
-        self.claude_open = false;
+        self.assistant_open = false;
         self.plugin_retry = None;
-        self.claude_compose = None;
-        self.claude_status = None;
-        self.claude_dirty = true;
+        self.assistant_compose = None;
+        self.assistant_status = None;
+        self.assistant_dirty = true;
     }
 
-    pub(crate) fn poll_claude(&mut self) -> bool {
-        let Some(run) = self.claude_run.as_ref() else {
+    pub(crate) fn poll_assistant(&mut self) -> bool {
+        let Some(run) = self.assistant_run.as_ref() else {
             return false;
         };
         let events = run.poll();
@@ -1888,41 +1958,41 @@ close_dont_ask_again: false,
         }
         for event in events {
             match event {
-                monkeyshell_panel::ClaudeEvent::Chunk(text) => self.claude_text.push_str(&text),
-                monkeyshell_panel::ClaudeEvent::Model(name) => self.claude_model = Some(name),
-                monkeyshell_panel::ClaudeEvent::Usage(usage) => self.claude_usage = Some(usage),
-                monkeyshell_panel::ClaudeEvent::Finished { success } => {
+                monkeyshell_panel::AssistantEvent::Chunk(text) => self.assistant_text.push_str(&text),
+                monkeyshell_panel::AssistantEvent::Model(name) => self.assistant_model = Some(name),
+                monkeyshell_panel::AssistantEvent::Usage(usage) => self.assistant_usage = Some(usage),
+                monkeyshell_panel::AssistantEvent::Finished { success } => {
                     let from_plugin = self.plugin_target.is_some();
-                    self.claude_status = Some(if success {
-                        ClaudeStatus::Done
+                    self.assistant_status = Some(if success {
+                        AssistantStatus::Done
                     } else if from_plugin {
-                        ClaudeStatus::Failed("@code:command_failed".to_string())
+                        AssistantStatus::Failed("@code:command_failed".to_string())
                     } else {
-                        ClaudeStatus::Failed("@code:claude_failed".to_string())
+                        AssistantStatus::Failed("@code:claude_failed".to_string())
                     });
                     if success {
                         self.deliver_plugin_output();
                     } else if from_plugin {
                         self.plugin_target = None;
-                        self.claude_open = true;
+                        self.assistant_open = true;
                     }
-                    self.freeze_claude_timer();
-                    self.claude_run = None;
+                    self.freeze_assistant_timer();
+                    self.assistant_run = None;
                 }
-                monkeyshell_panel::ClaudeEvent::Failed(message) => {
-                    self.claude_status = Some(ClaudeStatus::Failed(message));
+                monkeyshell_panel::AssistantEvent::Failed(message) => {
+                    self.assistant_status = Some(AssistantStatus::Failed(message));
                     if self.plugin_target.take().is_some() {
-                        self.claude_open = true;
+                        self.assistant_open = true;
                     }
-                    self.freeze_claude_timer();
-                    self.claude_run = None;
+                    self.freeze_assistant_timer();
+                    self.assistant_run = None;
                 }
             }
-            if self.claude_run.is_none() {
+            if self.assistant_run.is_none() {
                 break;
             }
         }
-        self.claude_dirty = true;
+        self.assistant_dirty = true;
         true
     }
 
@@ -2239,7 +2309,7 @@ close_dont_ask_again: false,
             && !self.palette_open
             && !self.another_modal_is_open()
             && self.context_menu.is_none()
-            && self.claude_run.is_none()
+            && self.assistant_run.is_none()
             && self.ui_waiters.is_empty()
             && self.branch_cache.idle()
             && self.toasts.queue.is_empty()
@@ -2674,8 +2744,8 @@ close_dont_ask_again: false,
             self.update_tab_rename_panel()
         } else if self.pending_close.is_some() {
             self.update_close_confirm_panel()
-        } else if self.claude_open {
-            self.update_claude_panel()
+        } else if self.assistant_open {
+            self.update_assistant_panel()
         } else {
             self.update_toast_panel()
         };
@@ -2902,7 +2972,7 @@ close_dont_ask_again: false,
                 shortcut_for(match button.action {
                     crate::tab_bar::ToolbarAction::Agents => KeyAction::ShowAgents,
                     crate::tab_bar::ToolbarAction::Changes => KeyAction::ShowChanges,
-                    crate::tab_bar::ToolbarAction::AskClaude => KeyAction::AskClaude,
+                    crate::tab_bar::ToolbarAction::AskAssistant => KeyAction::AskAssistant,
                     crate::tab_bar::ToolbarAction::Preferences => KeyAction::OpenPreferences,
                 })
             })
@@ -2916,7 +2986,7 @@ close_dont_ask_again: false,
                 let (icon, tooltip) = match button.action {
                     ToolbarAction::Agents => (monkeyshell_ui::icons::Icon::Pulse, tr("toolbar.agents")),
                     ToolbarAction::Changes => (monkeyshell_ui::icons::Icon::File, tr("toolbar.changes")),
-                    ToolbarAction::AskClaude => (monkeyshell_ui::icons::Icon::Sparkle, tr("toolbar.ask_claude")),
+                    ToolbarAction::AskAssistant => (monkeyshell_ui::icons::Icon::Sparkle, tr("toolbar.ask_claude")),
                     ToolbarAction::Preferences => (monkeyshell_ui::icons::Icon::Sliders, tr("toolbar.preferences")),
                 };
                 monkeyshell_renderer::ToolbarIconView {

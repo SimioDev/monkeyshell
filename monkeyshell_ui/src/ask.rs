@@ -58,6 +58,9 @@ pub fn failure_detail(message: &str) -> String {
     let (name, arg) = code.split_once(':').unwrap_or((code, ""));
     match name {
         "claude_error" => tr("ask.err.claude_error").to_string(),
+        "provider_unverified" => tr_args("ask.err.provider_unverified", &[("agent", arg)]),
+        "provider_misconfigured" => tr("ask.err.provider_misconfigured").to_string(),
+        "tool_access_required" => tr_args("ask.err.tool_access_required", &[("agent", arg)]),
         "claude_failed" => tr("ask.failed_claude").to_string(),
         "command_failed" => tr("ask.failed_plugin").to_string(),
         "start_failed" => {
@@ -120,6 +123,7 @@ pub struct ComposeView<'a> {
     pub can_send: bool,
     pub send_hint: &'a str,
     pub max_question_chars: usize,
+    pub privacy: &'a str,
 }
 
 pub struct FailureView<'a> {
@@ -139,6 +143,7 @@ pub struct AskView<'a> {
     pub phase: Phase,
     pub chip_elapsed: Option<&'a str>,
     pub model: Option<&'a str>,
+    pub badge: Option<&'a str>,
     pub body: Body<'a>,
 }
 
@@ -184,7 +189,7 @@ pub fn show(ctx: &egui::Context, view: AskView) -> AskOutput {
     } else {
         window.height() - overlay::ASK_TOP - overlay::EDGE
     };
-    let AskView { title, phase, chip_elapsed, model, body } = view;
+    let AskView { title, phase, chip_elapsed, model, badge, body } = view;
     let footer_reserved = match &body {
         Body::Compose(_) => 0.0,
         Body::Answer { .. } => FOOTER_HEIGHT,
@@ -210,6 +215,9 @@ pub fn show(ctx: &egui::Context, view: AskView) -> AskOutput {
         );
         if let Some((kind, text)) = status_chip(phase, chip_elapsed) {
             draw_chip(&mut head, kind, &text, matches!(phase, Phase::Waiting | Phase::Streaming), &tokens);
+        }
+        if let Some(badge) = badge {
+            widgets::chip(&mut head, ChipKind::Warning, badge);
         }
         if let Some(model) = model {
             head.label(caption(model, &tokens));
@@ -249,6 +257,7 @@ fn compose_body(ui: &mut Ui, tokens: &UiTokens, view: ComposeView, output: &mut 
         can_send,
         send_hint,
         max_question_chars,
+        privacy,
     } = view;
     Frame::new().inner_margin(Margin::same(16)).show(ui, |ui| {
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
@@ -330,10 +339,7 @@ fn compose_body(ui: &mut Ui, tokens: &UiTokens, view: ComposeView, output: &mut 
             }
         });
         ui.add_space(metrics::SPACE_3);
-        ui.label(caption(
-            tr("ask.privacy"),
-            tokens,
-        ));
+        ui.label(caption(privacy, tokens));
         ui.add_space(metrics::SPACE_3);
         ui.horizontal(|ui| {
             if !can_send {
@@ -570,7 +576,7 @@ fn failed_body(ui: &mut Ui, tokens: &UiTokens, failure: FailureView, width: f32,
 mod tests {
     use super::*;
 
-    const NOT_FOUND: &str = "Claude CLI not found. Install Claude Code, or turn off Ask Claude in Preferences.";
+    const NOT_FOUND: &str = "No supported AI agent CLI found. Install one, or turn off Ask AI in Preferences.";
     const NOTHING: &str = "Nothing to explain yet: run a command first.";
 
     #[test]
@@ -601,14 +607,14 @@ mod tests {
     #[test]
     fn failures_get_a_short_title_and_an_actionable_body() {
         let (title, body, settings) = failure_copy(NOT_FOUND, NOT_FOUND, NOTHING, None);
-        assert_eq!(title, "Claude CLI not found");
+        assert_eq!(title, "AI agent CLI not found");
         assert!(body.contains("Preferences > Features"));
         assert!(settings);
         let (title, _, settings) = failure_copy(NOTHING, NOT_FOUND, NOTHING, None);
         assert_eq!(title, "Nothing to explain yet");
         assert!(!settings);
         let (title, body, _) = failure_copy("boom", NOT_FOUND, NOTHING, None);
-        assert_eq!(title, "Claude could not answer");
+        assert_eq!(title, "The assistant could not answer");
         assert_eq!(body, "boom");
     }
 
@@ -626,7 +632,10 @@ mod tests {
 
     #[test]
     fn failure_codes_are_translated_and_unknown_ones_degrade_to_a_generic_text() {
-        assert_eq!(failure_detail("@code:claude_error"), "Claude reported an error.");
+        assert_eq!(failure_detail("@code:claude_error"), "The agent reported an error.");
+        assert!(failure_detail("@code:provider_unverified:Codex").starts_with("Codex support is not verified"));
+        assert!(failure_detail("@code:tool_access_required:Codex").contains("Allow tool access"));
+        assert!(failure_detail("@code:provider_misconfigured").contains("[assistant.custom]"));
         assert_eq!(failure_detail("@code:output_cap:1000"), "Stopped: the output went over 1000 bytes");
         assert_eq!(failure_detail("@code:command_failed"), "The command exited with an error.");
         assert_eq!(failure_detail("@code:from_the_future"), "Something went wrong.");

@@ -66,6 +66,7 @@ pub(crate) const SETTINGS: &[SettingEntry] = &[
     entry(3, "prefs.git_branch_in_the_pane_title", None),
     entry(3, "prefs.control_socket", Some("prefs.lets_other_processes_running_as_you")),
     entry(3, "prefs.enable_ask_claude", Some("prefs.sends_the_last_command_and_its")),
+    entry(3, "prefs.allow_tool_access", Some("prefs.allow_tool_access_hint")),
     entry(3, "prefs.review_and_edit_the_question_before", None),
     entry(3, "prefs.model", None),
     entry(3, "prefs.reply_language", None),
@@ -155,11 +156,12 @@ struct Draft {
     terminal: monkeyshell_config::TerminalSettings,
     appearance: monkeyshell_config::Appearance,
     palette_preset_selected: usize,
-    claude_model_text: String,
-    claude_show_usage: bool,
-    claude_enabled: bool,
-    claude_confirm: bool,
-    claude_reply_language: String,
+    assistant_model_text: String,
+    assistant_show_usage: bool,
+    assistant_enabled: bool,
+    assistant_confirm: bool,
+    assistant_ack_tools: bool,
+    assistant_reply_language: String,
     ui_language: monkeyshell_config::UiLanguage,
     ui_toasts: bool,
     config_notice: Option<String>,
@@ -353,19 +355,20 @@ fn page_features(ui: &mut egui::Ui, d: &mut Draft) {
         prefs::switch_row(ui, tr("prefs.control_socket"), Some(tr("prefs.lets_other_processes_running_as_you")), &mut f.control_socket);
     });
     prefs::group(ui, Some(tr("prefs.ask_claude")), |ui| {
-        prefs::switch_row(ui, tr("prefs.enable_ask_claude"), Some(tr("prefs.sends_the_last_command_and_its")), &mut d.claude_enabled);
-        prefs::switch_row(ui, tr("prefs.review_and_edit_the_question_before"), None, &mut d.claude_confirm);
-        prefs::text_row(ui, tr("prefs.model"), None, &mut d.claude_model_text, tr("prefs.cli_default"), 190.0);
+        prefs::switch_row(ui, tr("prefs.enable_ask_claude"), Some(tr("prefs.sends_the_last_command_and_its")), &mut d.assistant_enabled);
+        prefs::switch_row(ui, tr("prefs.allow_tool_access"), Some(tr("prefs.allow_tool_access_hint")), &mut d.assistant_ack_tools);
+        prefs::switch_row(ui, tr("prefs.review_and_edit_the_question_before"), None, &mut d.assistant_confirm);
+        prefs::text_row(ui, tr("prefs.model"), None, &mut d.assistant_model_text, tr("prefs.cli_default"), 190.0);
         prefs::text_row(
             ui,
             tr("prefs.reply_language"),
             None,
-            &mut d.claude_reply_language,
+            &mut d.assistant_reply_language,
             tr("prefs.e_g_spanish_empty_automatic"),
             190.0,
         );
-        d.claude_reply_language.truncate(d.claude_reply_language.char_indices().nth(40).map_or(d.claude_reply_language.len(), |(i, _)| i));
-        prefs::switch_row(ui, tr("prefs.show_model_tokens_cost_and_context"), None, &mut d.claude_show_usage);
+        d.assistant_reply_language.truncate(d.assistant_reply_language.char_indices().nth(40).map_or(d.assistant_reply_language.len(), |(i, _)| i));
+        prefs::switch_row(ui, tr("prefs.show_model_tokens_cost_and_context"), None, &mut d.assistant_show_usage);
     });
 }
 
@@ -953,11 +956,12 @@ impl App {
             terminal: self.config.terminal.clone(),
             appearance: self.config.appearance,
             palette_preset_selected: self.palette_preset_selected,
-            claude_model_text: self.config.claude.model.clone().unwrap_or_default(),
-            claude_show_usage: self.config.claude.show_usage,
-            claude_enabled: self.config.claude.enabled,
-            claude_confirm: self.config.claude.confirm_before_send,
-            claude_reply_language: self.config.claude.reply_language.clone(),
+            assistant_model_text: self.config.assistant.model.clone().unwrap_or_default(),
+            assistant_show_usage: self.config.assistant.show_usage,
+            assistant_enabled: self.config.assistant.enabled,
+            assistant_confirm: self.config.assistant.confirm_before_send,
+            assistant_ack_tools: self.config.assistant.acknowledge_tool_access,
+            assistant_reply_language: self.config.assistant.reply_language.clone(),
             ui_language: self.config.ui.language,
             ui_toasts: self.config.ui.toasts,
             config_notice: self.config_notice.as_ref().map(crate::config_issue_text),
@@ -1187,21 +1191,24 @@ impl App {
         if d.features != self.config.features {
             self.config.features = d.features;
         }
-        let new_model = Some(d.claude_model_text).filter(|m| !m.trim().is_empty());
-        if new_model != self.config.claude.model {
-            self.config.claude.model = new_model;
+        let new_model = Some(d.assistant_model_text).filter(|m| !m.trim().is_empty());
+        if new_model != self.config.assistant.model {
+            self.config.assistant.model = new_model;
         }
-        if d.claude_show_usage != self.config.claude.show_usage {
-            self.config.claude.show_usage = d.claude_show_usage;
+        if d.assistant_show_usage != self.config.assistant.show_usage {
+            self.config.assistant.show_usage = d.assistant_show_usage;
         }
-        if d.claude_confirm != self.config.claude.confirm_before_send {
-            self.config.claude.confirm_before_send = d.claude_confirm;
+        if d.assistant_confirm != self.config.assistant.confirm_before_send {
+            self.config.assistant.confirm_before_send = d.assistant_confirm;
         }
-        if d.claude_enabled != self.config.claude.enabled {
-            self.config.claude.enabled = d.claude_enabled;
+        if d.assistant_ack_tools != self.config.assistant.acknowledge_tool_access {
+            self.config.assistant.acknowledge_tool_access = d.assistant_ack_tools;
         }
-        if d.claude_reply_language != self.config.claude.reply_language {
-            self.config.claude.reply_language = d.claude_reply_language;
+        if d.assistant_enabled != self.config.assistant.enabled {
+            self.config.assistant.enabled = d.assistant_enabled;
+        }
+        if d.assistant_reply_language != self.config.assistant.reply_language {
+            self.config.assistant.reply_language = d.assistant_reply_language;
         }
         self.layout_name_input = d.layout_name_input;
         self.agent_branch_input = d.agent_branch_input;

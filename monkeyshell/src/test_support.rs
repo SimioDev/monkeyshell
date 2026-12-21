@@ -16,6 +16,7 @@ pub(crate) fn test_config() -> Config {
     config.terminal.shell = "/bin/sh".to_string();
     config.terminal.command = String::new();
     config.features.control_socket = false;
+    config.assistant.provider = "claude".to_string();
     config
 }
 

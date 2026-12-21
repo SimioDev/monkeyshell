@@ -21,7 +21,7 @@ pub(crate) fn close_button_width(cell_height: f32) -> f32 {
 pub(crate) enum ToolbarAction {
     Agents,
     Changes,
-    AskClaude,
+    AskAssistant,
     Preferences,
 }
 
@@ -281,7 +281,7 @@ mod tab_bar_tests {
     fn eight_tabs_fit_in_an_800_px_window_with_the_toolbar_without_covering_the_icons() {
         let pane_id = PaneId::new(0);
         let tabs: Vec<Tab> = (0..8).map(|i| Tab::single_pane(format!("a-long-tab-title-{i}").as_str(), pane_id)).collect();
-        let actions = [ToolbarAction::Agents, ToolbarAction::Changes, ToolbarAction::AskClaude, ToolbarAction::Preferences];
+        let actions = [ToolbarAction::Agents, ToolbarAction::Changes, ToolbarAction::AskAssistant, ToolbarAction::Preferences];
         let bar = build_tab_bar_with_status(&tabs, &HashMap::new(), 800.0, 10.0, 16.0, false, &actions);
         assert!(bar.widths.iter().all(|w| *w >= 72.0 - 0.01), "{:?}", bar.widths);
         assert!(bar.tabs_end() + bar.new_tab_button_width <= bar.toolbar[0].x + 0.01);
@@ -300,7 +300,7 @@ mod tab_bar_tests {
             10.0,
             16.0,
             false,
-            &[ToolbarAction::Agents, ToolbarAction::Changes, ToolbarAction::AskClaude, ToolbarAction::Preferences],
+            &[ToolbarAction::Agents, ToolbarAction::Changes, ToolbarAction::AskAssistant, ToolbarAction::Preferences],
         );
         assert!(none.widths[0] > with.widths[0]);
         assert!(none.toolbar.is_empty());

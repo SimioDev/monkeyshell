@@ -3111,13 +3111,13 @@ mod search_tests {
         path.to_string_lossy().into_owned()
     }
 
-    fn wait_for_claude(app: &mut App) {
+    fn wait_for_assistant(app: &mut App) {
         let deadline = Instant::now() + Duration::from_secs(8);
-        while app.claude_run.is_some() && Instant::now() < deadline {
-            app.poll_claude();
+        while app.assistant_run.is_some() && Instant::now() < deadline {
+            app.poll_assistant();
             std::thread::sleep(Duration::from_millis(20));
         }
-        app.poll_claude();
+        app.poll_assistant();
     }
 
     #[test]
@@ -3127,12 +3127,12 @@ mod search_tests {
         let pane = app.panes.get_mut(&pane_id).unwrap();
         pane.vt.feed(b"\x1b]133;A\x07$ \x1b]133;B\x07ls /nope\r\n\x1b]133;C\x07ls: cannot access\r\n\x1b]133;D;2\x07");
 
-        let (text, exit_code) = app::claude_context_for(app.panes.get(&pane_id).unwrap()).unwrap();
+        let (text, exit_code) = app::assistant_context_for(app.panes.get(&pane_id).unwrap()).unwrap();
         assert!(text.contains("ls /nope") && text.contains("cannot access"), "{text}");
         assert_eq!(exit_code, Some(2));
 
         app.panes.get_mut(&pane_id).unwrap().vt.select_all();
-        let (selected, selected_exit) = app::claude_context_for(app.panes.get(&pane_id).unwrap()).unwrap();
+        let (selected, selected_exit) = app::assistant_context_for(app.panes.get(&pane_id).unwrap()).unwrap();
         assert_eq!(selected_exit, None, "a manual selection has no known exit status");
         assert!(!selected.is_empty());
     }
@@ -3140,10 +3140,10 @@ mod search_tests {
     #[test]
     fn asking_claude_streams_the_reply_into_the_panel_and_sends_the_block() {
         let mut app = test_support::test_app("claude-ask");
-        app.config.claude.enabled = true;
-        app.config.claude.confirm_before_send = false;
-        app.config.claude.model = Some("haiku".to_string());
-        app.claude_binary = fake_claude(
+        app.config.assistant.enabled = true;
+        app.config.assistant.confirm_before_send = false;
+        app.config.assistant.model = Some("haiku".to_string());
+        app.assistant_binary = fake_claude(
             "ask",
             "count=$(echo \"$2\" | grep -c 'ls /nope')\n\
 while [ $# -gt 2 ]; do shift; done\n\
@@ -3155,16 +3155,16 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
             b"\x1b]133;A\x07$ \x1b]133;B\x07ls /nope\r\n\x1b]133;C\x07ls: cannot access\r\n\x1b]133;D;2\x07",
         );
 
-        app.ask_claude();
-        assert!(app.claude_open);
-        wait_for_claude(&mut app);
+        app.ask_assistant();
+        assert!(app.assistant_open);
+        wait_for_assistant(&mut app);
 
-        assert_eq!(app.claude_status, Some(app::ClaudeStatus::Done));
-        assert_eq!(app.claude_text, "REPLY: count=1 tail=--model haiku");
-        let usage = app.claude_usage.clone().expect("usage from the result event");
+        assert_eq!(app.assistant_status, Some(app::AssistantStatus::Done));
+        assert_eq!(app.assistant_text, "REPLY: count=1 tail=--model haiku");
+        let usage = app.assistant_usage.clone().expect("usage from the result event");
         assert_eq!(usage.model.as_deref(), Some("claude-test"));
         assert_eq!(usage.output_tokens, Some(20));
-        let (footer, tooltip) = ui_panels::claude_footer(Some(&usage), None, true);
+        let (footer, tooltip) = ui_panels::assistant_footer(Some(&usage), None, true);
         assert_eq!(footer.as_deref(), Some("1.5s \u{b7} $0.03 \u{b7} 10% ctx"));
         assert_eq!(tooltip.as_deref(), Some("claude-test\n100 in / 20 out"));
     }
@@ -3172,39 +3172,39 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
     #[test]
     fn asking_claude_without_the_binary_shows_a_readable_failure() {
         let mut app = test_support::test_app("claude-missing");
-        app.config.claude.enabled = true;
-        app.claude_binary = "/nonexistent/claude-binary".to_string();
+        app.config.assistant.enabled = true;
+        app.assistant_binary = "/nonexistent/claude-binary".to_string();
         let pane_id = app.tabs[0].focused;
         app.panes.get_mut(&pane_id).unwrap().vt.feed(b"something to ask about");
 
-        app.ask_claude();
+        app.ask_assistant();
 
-        assert!(app.claude_open);
-        assert!(app.claude_run.is_none());
+        assert!(app.assistant_open);
+        assert!(app.assistant_run.is_none());
         assert_eq!(
-            app.claude_status,
-            Some(app::ClaudeStatus::Failed(app::CLAUDE_NOT_FOUND_MESSAGE.to_string()))
+            app.assistant_status,
+            Some(app::AssistantStatus::Failed(app::ASSISTANT_NOT_FOUND_MESSAGE.to_string()))
         );
         assert_eq!(
-            app::CLAUDE_NOT_FOUND_MESSAGE,
-            "Claude CLI not found. Install Claude Code, or turn off Ask Claude in Preferences."
+            app::ASSISTANT_NOT_FOUND_MESSAGE,
+            "No supported AI agent CLI found. Install one, or turn off Ask AI in Preferences."
         );
     }
 
     #[test]
     fn asking_claude_while_disabled_does_nothing() {
         let mut app = test_support::test_app("claude-disabled");
-        assert!(!app.config.claude.enabled);
-        app.claude_binary = fake_claude("disabled", "touch \"$0.ran\"\nsleep 30");
-        let marker = format!("{}.ran", app.claude_binary);
+        assert!(!app.config.assistant.enabled);
+        app.assistant_binary = fake_claude("disabled", "touch \"$0.ran\"\nsleep 30");
+        let marker = format!("{}.ran", app.assistant_binary);
         let pane_id = app.tabs[0].focused;
         app.panes.get_mut(&pane_id).unwrap().vt.feed(b"something to ask about");
 
-        app.ask_claude();
+        app.ask_assistant();
 
-        assert!(!app.claude_open);
-        assert!(app.claude_run.is_none());
-        assert_eq!(app.claude_status, None);
+        assert!(!app.assistant_open);
+        assert!(app.assistant_run.is_none());
+        assert_eq!(app.assistant_status, None);
         std::thread::sleep(std::time::Duration::from_millis(200));
         assert!(!std::path::Path::new(&marker).exists());
     }
@@ -3212,7 +3212,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
     const FAILED_BLOCK: &[u8] =
         b"\x1b]133;A\x07$ \x1b]133;B\x07ls /nope\r\n\x1b]133;C\x07ls: cannot access\r\n\x1b]133;D;2\x07";
 
-    fn recording_claude(tag: &str) -> (String, String) {
+    fn recording_assistant(tag: &str) -> (String, String) {
         let binary = fake_claude(tag, "touch \"$0.ran\"\nprintf '%s' \"$2\" > \"$0.prompt\"");
         let base = binary.clone();
         (binary, base)
@@ -3220,33 +3220,33 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 
     fn open_compose(tag: &str, block: &[u8]) -> (test_support::TestApp, String) {
         let mut app = test_support::test_app(tag);
-        app.config.claude.enabled = true;
-        let (binary, base) = recording_claude(tag);
-        app.claude_binary = binary;
+        app.config.assistant.enabled = true;
+        let (binary, base) = recording_assistant(tag);
+        app.assistant_binary = binary;
         let pane_id = app.tabs[0].focused;
         app.panes.get_mut(&pane_id).unwrap().vt.feed(block);
-        app.ask_claude();
+        app.ask_assistant();
         (app, base)
     }
 
     #[test]
     fn an_empty_prompt_only_block_is_never_sent_and_shows_a_local_notice() {
         let mut app = test_support::test_app("claude-empty");
-        app.config.claude.enabled = true;
-        app.config.claude.confirm_before_send = false;
-        let (binary, base) = recording_claude("empty");
-        app.claude_binary = binary;
+        app.config.assistant.enabled = true;
+        app.config.assistant.confirm_before_send = false;
+        let (binary, base) = recording_assistant("empty");
+        app.assistant_binary = binary;
         let pane_id = app.tabs[0].focused;
         app.panes.get_mut(&pane_id).unwrap().vt.feed(b"\x1b]133;A\x07~ \x1b]133;B\x07\r\n\x1b]133;C\x07\x1b]133;D;0\x07");
 
-        app.ask_claude();
+        app.ask_assistant();
 
-        assert!(app.claude_open);
-        assert!(app.claude_run.is_none());
-        assert!(app.claude_compose.is_none());
+        assert!(app.assistant_open);
+        assert!(app.assistant_run.is_none());
+        assert!(app.assistant_compose.is_none());
         assert_eq!(
-            app.claude_status,
-            Some(app::ClaudeStatus::Failed("Nothing to explain yet: run a command first.".to_string()))
+            app.assistant_status,
+            Some(app::AssistantStatus::Failed("Nothing to explain yet: run a command first.".to_string()))
         );
         std::thread::sleep(Duration::from_millis(200));
         assert!(!std::path::Path::new(&format!("{base}.ran")).exists());
@@ -3255,34 +3255,34 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
     #[test]
     fn compose_mode_does_not_launch_claude_until_send() {
         let (mut app, base) = open_compose("claude-compose", FAILED_BLOCK);
-        assert!(app.claude_open);
-        assert!(app.claude_compose.is_some());
-        assert!(app.claude_run.is_none());
-        assert_eq!(app.claude_status, None);
+        assert!(app.assistant_open);
+        assert!(app.assistant_compose.is_some());
+        assert!(app.assistant_run.is_none());
+        assert_eq!(app.assistant_status, None);
         std::thread::sleep(Duration::from_millis(200));
         assert!(!std::path::Path::new(&format!("{base}.ran")).exists());
 
-        app.send_claude_compose();
-        assert!(app.claude_run.is_some());
-        assert!(app.claude_compose.is_none());
-        wait_for_claude(&mut app);
+        app.send_assistant_compose();
+        assert!(app.assistant_run.is_some());
+        assert!(app.assistant_compose.is_none());
+        wait_for_assistant(&mut app);
         assert!(std::path::Path::new(&format!("{base}.ran")).exists());
     }
 
     #[test]
     fn enter_sends_the_composed_question_and_the_automatic_prompt_when_empty() {
         let (mut app, base) = open_compose("claude-enter-q", FAILED_BLOCK);
-        app.claude_compose.as_mut().unwrap().question = "why is it failing?\u{7}".to_string();
+        app.assistant_compose.as_mut().unwrap().question = "why is it failing?\u{7}".to_string();
         app.ui_key("enter", &[], None, None);
-        assert!(app.claude_compose.is_none());
-        wait_for_claude(&mut app);
+        assert!(app.assistant_compose.is_none());
+        wait_for_assistant(&mut app);
         let prompt = std::fs::read_to_string(format!("{base}.prompt")).unwrap();
         assert!(prompt.contains("The user asks: why is it failing?"), "{prompt}");
         assert!(prompt.contains("ls /nope") && prompt.contains("exit code 2"), "{prompt}");
 
         let (mut auto, auto_base) = open_compose("claude-enter-auto", FAILED_BLOCK);
         auto.ui_key("enter", &[], None, None);
-        wait_for_claude(&mut auto);
+        wait_for_assistant(&mut auto);
         let prompt = std::fs::read_to_string(format!("{auto_base}.prompt")).unwrap();
         assert!(prompt.contains("Explain briefly what happened"), "{prompt}");
         assert!(!prompt.contains("The user asks"), "{prompt}");
@@ -3292,7 +3292,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
     fn the_prompt_always_carries_the_no_tools_notice() {
         let (mut app, base) = open_compose("claude-notools", FAILED_BLOCK);
         app.ui_key("enter", &[], None, None);
-        wait_for_claude(&mut app);
+        wait_for_assistant(&mut app);
         let prompt = std::fs::read_to_string(format!("{base}.prompt")).unwrap();
         assert!(prompt.contains(monkeyshell_panel::NO_TOOLS_NOTICE), "{prompt}");
     }
@@ -3300,11 +3300,11 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
     #[test]
     fn unchecking_the_block_sends_only_the_question_and_shrinks_the_count() {
         let (mut app, base) = open_compose("claude-nobloc", FAILED_BLOCK);
-        let compose = app.claude_compose.as_mut().unwrap();
+        let compose = app.assistant_compose.as_mut().unwrap();
         assert!(compose.include_last);
         compose.question = "dollar price today?".to_string();
-        let with = app::claude_preview(&compose.text, compose.exit_code, &compose.question, true);
-        let without = app::claude_preview(&compose.text, compose.exit_code, &compose.question, false);
+        let with = app::assistant_preview(&compose.text, compose.exit_code, &compose.question, true);
+        let without = app::assistant_preview(&compose.text, compose.exit_code, &compose.question, false);
         assert!(with.contains("ls /nope"));
         assert!(!without.contains("ls /nope"));
         let count = |include: bool| {
@@ -3315,8 +3315,8 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert!(count(false) < count(true));
         compose.include_last = false;
         app.ui_key("enter", &[], None, None);
-        assert!(app.claude_compose.is_none());
-        wait_for_claude(&mut app);
+        assert!(app.assistant_compose.is_none());
+        wait_for_assistant(&mut app);
         let prompt = std::fs::read_to_string(format!("{base}.prompt")).unwrap();
         assert!(prompt.contains("The user asks: dollar price today?"), "{prompt}");
         assert!(!prompt.contains("ls /nope"), "{prompt}");
@@ -3325,41 +3325,41 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
     #[test]
     fn send_is_inactive_without_a_question_and_without_the_block() {
         let (mut app, base) = open_compose("claude-nosend", FAILED_BLOCK);
-        app.claude_compose.as_mut().unwrap().include_last = false;
-        assert!(!app.claude_compose.as_ref().unwrap().can_send());
+        app.assistant_compose.as_mut().unwrap().include_last = false;
+        assert!(!app.assistant_compose.as_ref().unwrap().can_send());
         app.ui_key("enter", &[], None, None);
-        assert!(app.claude_compose.is_some());
-        assert!(app.claude_run.is_none());
+        assert!(app.assistant_compose.is_some());
+        assert!(app.assistant_run.is_none());
         std::thread::sleep(Duration::from_millis(200));
         assert!(!std::path::Path::new(&format!("{base}.ran")).exists());
-        app.claude_compose.as_mut().unwrap().question = "hi".to_string();
-        assert!(app.claude_compose.as_ref().unwrap().can_send());
+        app.assistant_compose.as_mut().unwrap().question = "hi".to_string();
+        assert!(app.assistant_compose.as_ref().unwrap().can_send());
             }
 
     #[test]
     fn the_checkbox_starts_checked_on_every_open() {
         let (mut app, _base) = open_compose("claude-reopen", FAILED_BLOCK);
-        app.claude_compose.as_mut().unwrap().include_last = false;
-        app.close_claude_panel();
-        app.ask_claude();
-        assert!(app.claude_compose.as_ref().unwrap().include_last);
+        app.assistant_compose.as_mut().unwrap().include_last = false;
+        app.close_assistant_panel();
+        app.ask_assistant();
+        assert!(app.assistant_compose.as_ref().unwrap().include_last);
     }
 
     #[test]
     fn an_empty_block_still_lets_a_typed_question_be_sent() {
         let mut app = test_support::test_app("claude-empty-q");
-        app.config.claude.enabled = true;
-        let (binary, base) = recording_claude("empty-q");
-        app.claude_binary = binary;
+        app.config.assistant.enabled = true;
+        let (binary, base) = recording_assistant("empty-q");
+        app.assistant_binary = binary;
         let pane_id = app.tabs[0].focused;
         app.panes.get_mut(&pane_id).unwrap().vt.feed(b"\x1b]133;A\x07~ \x1b]133;B\x07\r\n\x1b]133;C\x07\x1b]133;D;0\x07");
-        app.ask_claude();
-        assert!(app.claude_compose.is_some());
-        assert!(!app.claude_compose.as_ref().unwrap().can_send());
-        app.claude_compose.as_mut().unwrap().question = "dollar price today?".to_string();
+        app.ask_assistant();
+        assert!(app.assistant_compose.is_some());
+        assert!(!app.assistant_compose.as_ref().unwrap().can_send());
+        app.assistant_compose.as_mut().unwrap().question = "dollar price today?".to_string();
         app.ui_key("enter", &[], None, None);
-        assert!(app.claude_run.is_some());
-        wait_for_claude(&mut app);
+        assert!(app.assistant_run.is_some());
+        wait_for_assistant(&mut app);
         let prompt = std::fs::read_to_string(format!("{base}.prompt")).unwrap();
         assert!(prompt.contains("The user asks: dollar price today?"), "{prompt}");
         assert!(!prompt.contains("terminal block"), "{prompt}");
@@ -3369,9 +3369,9 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
     fn escape_cancels_the_compose_without_launching_claude() {
         let (mut app, base) = open_compose("claude-esc", FAILED_BLOCK);
         app.ui_key("escape", &[], None, None);
-        assert!(!app.claude_open);
-        assert!(app.claude_compose.is_none());
-        assert!(app.claude_run.is_none());
+        assert!(!app.assistant_open);
+        assert!(app.assistant_compose.is_none());
+        assert!(app.assistant_run.is_none());
         std::thread::sleep(Duration::from_millis(200));
         assert!(!std::path::Path::new(&format!("{base}.ran")).exists());
     }
@@ -3384,7 +3384,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
             app.ui_key(&ch.to_string(), &[], Some(&ch.to_string()), None);
         }
         app.ui_key("enter", &[], None, None);
-        app.close_claude_panel();
+        app.close_assistant_panel();
         assert!(test_support::sentinel(&mut app, pane_id));
         let screen = app.panes.get_mut(&pane_id).unwrap().vt.recent_text(None);
         assert!(!screen.contains("zqxjk"), "{screen}");
@@ -3393,35 +3393,137 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
     #[test]
     fn confirm_before_send_off_keeps_the_immediate_send() {
         let mut app = test_support::test_app("claude-immediate");
-        app.config.claude.enabled = true;
-        app.config.claude.confirm_before_send = false;
-        let (binary, base) = recording_claude("immediate");
-        app.claude_binary = binary;
+        app.config.assistant.enabled = true;
+        app.config.assistant.confirm_before_send = false;
+        let (binary, base) = recording_assistant("immediate");
+        app.assistant_binary = binary;
         let pane_id = app.tabs[0].focused;
         app.panes.get_mut(&pane_id).unwrap().vt.feed(FAILED_BLOCK);
-        app.ask_claude();
-        assert!(app.claude_compose.is_none());
-        assert!(app.claude_run.is_some());
-        wait_for_claude(&mut app);
+        app.ask_assistant();
+        assert!(app.assistant_compose.is_none());
+        assert!(app.assistant_run.is_some());
+        wait_for_assistant(&mut app);
         assert!(std::path::Path::new(&format!("{base}.ran")).exists());
     }
 
     #[test]
     fn closing_the_claude_panel_cancels_a_running_request_and_clears_it() {
         let mut app = test_support::test_app("claude-close");
-        app.config.claude.enabled = true;
-        app.config.claude.confirm_before_send = false;
-        app.claude_binary = fake_claude("close", "sleep 30");
+        app.config.assistant.enabled = true;
+        app.config.assistant.confirm_before_send = false;
+        app.assistant_binary = fake_claude("close", "sleep 30");
         let pane_id = app.tabs[0].focused;
         app.panes.get_mut(&pane_id).unwrap().vt.feed(b"x");
 
-        app.ask_claude();
-        assert!(app.claude_run.is_some());
-        app.close_claude_panel();
+        app.ask_assistant();
+        assert!(app.assistant_run.is_some());
+        app.close_assistant_panel();
 
-        assert!(!app.claude_open);
-        assert!(app.claude_run.is_none());
-        assert_eq!(app.claude_status, None);
+        assert!(!app.assistant_open);
+        assert!(app.assistant_run.is_none());
+        assert_eq!(app.assistant_status, None);
+    }
+
+    #[test]
+    fn an_explicit_claude_provider_uses_the_configured_binary_and_model_override() {
+        let mut app = test_support::test_app("assistant-claude-override");
+        app.config.assistant.providers.insert(
+            "claude".to_string(),
+            monkeyshell_config::ProviderOverrides {
+                binary: Some("/bin/sh".to_string()),
+                model: Some("sonnet".to_string()),
+                extra_args: Vec::new(),
+            },
+        );
+        let provider = app.assistant_provider().unwrap();
+        assert_eq!(provider.kind, monkeyshell_panel::ProviderKind::Claude);
+        assert_eq!(provider.binary_name(), "/bin/sh");
+        assert_eq!(provider.model.as_deref(), Some("sonnet"));
+    }
+
+    #[test]
+    fn the_ask_bin_env_override_wins_for_any_provider() {
+        let mut app = test_support::test_app("assistant-ask-bin");
+        app.config.assistant.provider = "opencode".to_string();
+        app.config.assistant.acknowledge_tool_access = true;
+        app.assistant_ask_bin = Some(fake_claude("askbin", "true"));
+        let provider = app.assistant_provider().unwrap();
+        assert_eq!(provider.kind, monkeyshell_panel::ProviderKind::OpenCode);
+        assert_eq!(Some(provider.binary_name()), app.assistant_ask_bin);
+    }
+
+    #[test]
+    fn a_provider_without_a_read_only_guarantee_needs_the_acknowledgement() {
+        let mut app = test_support::test_app("assistant-ack");
+        app.config.assistant.provider = "opencode".to_string();
+        app.assistant_ask_bin = Some(fake_claude("ack", "true"));
+        assert_eq!(app.assistant_provider().unwrap_err(), monkeyshell_panel::failure_tool_access("OpenCode"));
+        app.config.assistant.acknowledge_tool_access = true;
+        assert!(app.assistant_provider().is_ok());
+    }
+
+    #[test]
+    fn unverified_and_unknown_providers_fail_with_a_clear_code() {
+        let mut app = test_support::test_app("assistant-unverified");
+        app.config.assistant.acknowledge_tool_access = true;
+        app.config.assistant.provider = "codex".to_string();
+        assert_eq!(app.assistant_provider().unwrap_err(), "@code:provider_unverified:Codex");
+        app.config.assistant.provider = "nonsense".to_string();
+        assert_eq!(app.assistant_provider().unwrap_err(), "@code:provider_misconfigured");
+        app.config.assistant.provider = "custom".to_string();
+        assert_eq!(app.assistant_provider().unwrap_err(), "@code:provider_misconfigured");
+    }
+
+    #[test]
+    fn auto_picks_the_claude_binary_the_app_was_given_and_skips_when_nothing_is_found() {
+        let mut app = test_support::test_app("assistant-auto");
+        app.config.assistant.provider = "auto".to_string();
+        app.assistant_binary = fake_claude("auto", "true");
+        let provider = app.assistant_provider().unwrap();
+        assert_eq!(provider.kind, monkeyshell_panel::ProviderKind::Claude);
+        assert_eq!(provider.binary_name(), app.assistant_binary);
+    }
+
+    #[test]
+    fn asking_with_an_opencode_provider_streams_plain_text_into_the_panel() {
+        let mut app = test_support::test_app("assistant-opencode");
+        app.config.assistant.enabled = true;
+        app.config.assistant.confirm_before_send = false;
+        app.config.assistant.provider = "opencode".to_string();
+        app.config.assistant.acknowledge_tool_access = true;
+        app.assistant_ask_bin = Some(fake_claude("opencode", "printf 'plain %s %s' \"$1\" \"$MONKEYSHELL_ASK\""));
+        let pane_id = app.tabs[0].focused;
+        app.panes.get_mut(&pane_id).unwrap().vt.feed(b"something to ask about");
+
+        app.ask_assistant();
+        assert!(app.assistant_tools_badge);
+        assert_eq!(app.assistant_title, "OpenCode");
+        wait_for_assistant(&mut app);
+
+        assert_eq!(app.assistant_status, Some(app::AssistantStatus::Done));
+        assert_eq!(app.assistant_text, "plain run 1");
+    }
+
+    #[test]
+    fn asking_with_an_unacknowledged_provider_never_launches_it() {
+        let mut app = test_support::test_app("assistant-noack");
+        app.config.assistant.enabled = true;
+        app.config.assistant.confirm_before_send = false;
+        app.config.assistant.provider = "opencode".to_string();
+        let binary = fake_claude("noack", "touch \"$0.ran\"");
+        app.assistant_ask_bin = Some(binary.clone());
+        let pane_id = app.tabs[0].focused;
+        app.panes.get_mut(&pane_id).unwrap().vt.feed(b"x");
+
+        app.ask_assistant();
+
+        assert!(app.assistant_run.is_none());
+        assert_eq!(
+            app.assistant_status,
+            Some(app::AssistantStatus::Failed(monkeyshell_panel::failure_tool_access("OpenCode")))
+        );
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        assert!(!std::path::Path::new(&format!("{binary}.ran")).exists());
     }
 
     #[test]

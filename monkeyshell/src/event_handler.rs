@@ -131,8 +131,8 @@ impl ApplicationHandler<crate::wake::AppEvent> for App {
         let branch_polled = self.branch_cache.poll(Instant::now());
         let agents_ticked = self.tick_agents(Instant::now());
         let agents_dirty = std::mem::take(&mut self.agents_dirty) || agents_ticked;
-        let claude_polled = self.poll_claude();
-        let claude_dirty = std::mem::take(&mut self.claude_dirty) || claude_polled;
+        let assistant_polled = self.poll_assistant();
+        let assistant_dirty = std::mem::take(&mut self.assistant_dirty) || assistant_polled;
         let layout_dirty = std::mem::take(&mut self.layout_dirty);
         let toasts_active = self.toasts_active();
         let now = Instant::now();
@@ -149,7 +149,7 @@ impl ApplicationHandler<crate::wake::AppEvent> for App {
             || search_dirty
             || tab_rename_dirty
             || pending_close_dirty
-            || claude_dirty
+            || assistant_dirty
             || changes_dirty
             || agents_dirty
             || branch_polled
@@ -297,26 +297,26 @@ impl App {
                 _ => return,
             }
         }
-        if self.claude_open {
+        if self.assistant_open {
             let mut consumed = false;
             if let Some(window) = self.window
                 && let Some(renderer) = self.renderer.as_mut()
             {
                 consumed = renderer.egui_on_window_event(window, &event);
             }
-            self.claude_dirty = true;
+            self.assistant_dirty = true;
             if let WindowEvent::KeyboardInput { event: key_event, .. } = &event
                 && key_event.state == ElementState::Pressed
             {
-                if self.claude_compose_key(&key_event.logical_key) {
+                if self.assistant_compose_key(&key_event.logical_key) {
                     return;
                 }
                 if matches!(key_event.logical_key, Key::Named(NamedKey::Escape)) {
-                    self.close_claude_panel();
+                    self.close_assistant_panel();
                     return;
                 }
             }
-            if consumed || (self.claude_compose.is_some() && matches!(event, WindowEvent::KeyboardInput { .. })) {
+            if consumed || (self.assistant_compose.is_some() && matches!(event, WindowEvent::KeyboardInput { .. })) {
                 return;
             }
         }
@@ -694,7 +694,7 @@ impl App {
                         x,
                         y,
                         has_selection,
-                        self.config.claude.enabled,
+                        self.config.assistant.enabled,
                         self.chrome_cell_size.0,
                         self.chrome_cell_size.1,
                         window_width,

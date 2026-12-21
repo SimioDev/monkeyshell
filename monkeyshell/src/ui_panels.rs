@@ -1,6 +1,6 @@
 use super::*;
 use crate::app::{
-    CLAUDE_NOT_FOUND_MESSAGE, CLAUDE_NOTHING_TO_EXPLAIN, ClaudeStatus, CloseRequest, claude_preview,
+    ASSISTANT_NOT_FOUND_MESSAGE, ASSISTANT_NOTHING_TO_EXPLAIN, AssistantStatus, CloseRequest, assistant_preview,
 };
 
 use monkeyshell_ui::{tr, tr_args};
@@ -44,8 +44,8 @@ pub(crate) fn insert_payload(bracketed: bool, text: &str) -> Option<Vec<u8>> {
     Some(paste_payload(bracketed, &cleaned))
 }
 
-pub(crate) fn claude_footer(
-    usage: Option<&monkeyshell_panel::ClaudeUsage>,
+pub(crate) fn assistant_footer(
+    usage: Option<&monkeyshell_panel::AssistantUsage>,
     elapsed_ms: Option<u64>,
     show_usage: bool,
 ) -> (Option<String>, Option<String>) {
@@ -480,34 +480,40 @@ impl App {
         pane.queue_write(&payload);
     }
 
-    pub(crate) fn update_claude_panel(&mut self) -> Option<egui::FullOutput> {
-        if !self.claude_open {
+    pub(crate) fn update_assistant_panel(&mut self) -> Option<egui::FullOutput> {
+        if !self.assistant_open {
             return None;
         }
-        let elapsed_ms = self.claude_elapsed_ms();
+        let elapsed_ms = self.assistant_elapsed_ms();
         let shown = self.visible_toasts();
         let window = self.window?;
         let renderer = self.renderer.as_mut()?;
         let raw_input = renderer.egui_take_input(window);
         let ctx = renderer.egui_context();
         let ppp = ctx.pixels_per_point();
-        let status = self.claude_status.clone();
-        let show_usage = self.config.claude.show_usage;
-        let running = matches!(status, Some(ClaudeStatus::Running));
+        let status = self.assistant_status.clone();
+        let show_usage = self.config.assistant.show_usage;
+        let running = matches!(status, Some(AssistantStatus::Running));
         let failure = match &status {
-            Some(ClaudeStatus::Failed(message)) => Some(message.clone()),
+            Some(AssistantStatus::Failed(message)) => Some(message.clone()),
             _ => None,
         };
-        let composing = self.claude_compose.is_some();
-        let phase = ask::phase_of(composing, running, failure.is_some(), !self.claude_text.is_empty());
-        let blocks = markdown::parse(&self.claude_text);
-        let title = if self.claude_title == "Claude" { tr("ask.title").to_string() } else { self.claude_title.clone() };
+        let composing = self.assistant_compose.is_some();
+        let phase = ask::phase_of(composing, running, failure.is_some(), !self.assistant_text.is_empty());
+        let blocks = markdown::parse(&self.assistant_text);
+        let title = self.assistant_title.clone();
+        let badge = (self.assistant_tools_badge && self.plugin_retry.is_none()).then(|| tr("ask.badge.tools").to_string());
+        let privacy = match self.assistant_provider_label {
+            Some(label) if self.assistant_tools_badge => tr_args("ask.privacy_tools", &[("agent", label)]),
+            Some(label) => tr_args("ask.privacy", &[("agent", label)]),
+            None => tr_args("ask.privacy", &[("agent", "AI")]),
+        };
         let chip_elapsed = elapsed_ms.map(monkeyshell_panel::format_elapsed_ms);
         let model = if show_usage {
-            self.claude_usage
+            self.assistant_usage
                 .as_ref()
                 .and_then(|u| u.model.clone())
-                .or_else(|| self.claude_model.clone())
+                .or_else(|| self.assistant_model.clone())
                 .filter(|m| !m.is_empty())
         } else {
             None
@@ -515,15 +521,15 @@ impl App {
         let (footer, tooltip) = if running {
             (None, None)
         } else {
-            claude_footer(self.claude_usage.as_ref(), elapsed_ms, show_usage)
+            assistant_footer(self.assistant_usage.as_ref(), elapsed_ms, show_usage)
         };
-        let plugin_name = self.plugin_retry.as_ref().map(|_| self.claude_title.as_str());
+        let plugin_name = self.plugin_retry.as_ref().map(|_| self.assistant_title.as_str());
         let failure_copy = failure
             .as_deref()
-            .map(|message| ask::failure_copy(message, CLAUDE_NOT_FOUND_MESSAGE, CLAUDE_NOTHING_TO_EXPLAIN, plugin_name));
-        let mut compose_state = self.claude_compose.take();
+            .map(|message| ask::failure_copy(message, ASSISTANT_NOT_FOUND_MESSAGE, ASSISTANT_NOTHING_TO_EXPLAIN, plugin_name));
+        let mut compose_state = self.assistant_compose.take();
         let mut preview = String::new();
-        let reply_language = self.config.claude.reply_language.clone();
+        let reply_language = self.config.assistant.reply_language.clone();
         let mut toast_output = ToastOutput::default();
         let mut result = ask::AskOutput::default();
         let full_output = ctx.run_pass(raw_input, |ctx| {
@@ -537,7 +543,7 @@ impl App {
                 )
                 .chars()
                 .count();
-                preview = claude_preview(&compose.text, compose.exit_code, &compose.question, compose.include_last);
+                preview = assistant_preview(&compose.text, compose.exit_code, &compose.question, compose.include_last);
                 let can_send = compose.can_send();
                 let request_focus = std::mem::take(&mut compose.request_focus);
                 Body::Compose(ComposeView {
@@ -551,6 +557,7 @@ impl App {
                     can_send,
                     send_hint: tr("ask.send_hint"),
                     max_question_chars: monkeyshell_panel::MAX_QUESTION_CHARS,
+                    privacy: &privacy,
                 })
             } else if let Some((title, text, offer_settings)) = failure_copy.as_ref() {
                 Body::Failed(FailureView { title, body: text, offer_settings: *offer_settings })
@@ -559,12 +566,19 @@ impl App {
             };
             result = ask::show(
                 ctx,
-                AskView { title: &title, phase, chip_elapsed: chip_elapsed.as_deref(), model: model.as_deref(), body },
+                AskView {
+                    title: &title,
+                    phase,
+                    chip_elapsed: chip_elapsed.as_deref(),
+                    model: model.as_deref(),
+                    badge: badge.as_deref(),
+                    body,
+                },
             );
             toast_output = monkeyshell_ui::toast::show(ctx, &shown);
         });
         renderer.egui_handle_platform_output(window, full_output.platform_output.clone());
-        self.claude_compose = compose_state;
+        self.assistant_compose = compose_state;
         self.apply_toast_output(toast_output, ppp, &shown);
         for action in std::mem::take(&mut result.markdown) {
             match action {
@@ -577,21 +591,21 @@ impl App {
             }
         }
         if result.copy_answer {
-            copy_to_clipboard(&mut self.clipboard, &self.claude_text);
+            copy_to_clipboard(&mut self.clipboard, &self.assistant_text);
             self.push_toast(ToastKind::Success, tr("toast.copied_answer"), None, None);
         }
         if result.open_settings {
-            self.close_claude_panel();
+            self.close_assistant_panel();
             self.open_preferences();
             self.preferences_section = PreferencesSection::Features;
         } else if result.ask_again {
             self.retry_ask();
         } else if result.close {
-            self.close_claude_panel();
+            self.close_assistant_panel();
         } else if result.send {
-            self.send_claude_compose();
+            self.send_assistant_compose();
         } else {
-            self.claude_dirty = true;
+            self.assistant_dirty = true;
         }
         Some(full_output)
     }
@@ -664,7 +678,7 @@ mod tests {
 
     #[test]
     fn the_answer_footer_shows_time_cost_and_context_and_hides_with_show_usage_off() {
-        let usage = monkeyshell_panel::ClaudeUsage {
+        let usage = monkeyshell_panel::AssistantUsage {
             model: Some("claude-test".into()),
             input_tokens: Some(100),
             output_tokens: Some(20),
@@ -673,12 +687,12 @@ mod tests {
             context_window: Some(1000),
             is_error: false,
         };
-        let (footer, tooltip) = claude_footer(Some(&usage), None, true);
+        let (footer, tooltip) = assistant_footer(Some(&usage), None, true);
         assert_eq!(footer.as_deref(), Some("1.5s \u{b7} $0.03 \u{b7} 10% ctx"));
         let tooltip = tooltip.unwrap();
         assert!(tooltip.contains("claude-test"));
         assert!(tooltip.contains("100 in / 20 out"));
-        assert_eq!(claude_footer(Some(&usage), None, false), (None, None));
-        assert_eq!(claude_footer(None, None, true), (None, None));
+        assert_eq!(assistant_footer(Some(&usage), None, false), (None, None));
+        assert_eq!(assistant_footer(None, None, true), (None, None));
     }
 }

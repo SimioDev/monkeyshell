@@ -687,7 +687,7 @@ mod tests {
             (|a: &mut App| a.preferences_open = true) as fn(&mut App),
             |a| a.search_open = true,
             |a| a.tab_rename_open = true,
-            |a| a.claude_open = true,
+            |a| a.assistant_open = true,
             |a| a.palette_open = true,
             |a| a.changes_open = true,
             |a| a.pending_close = Some(crate::app::CloseRequest::Window),

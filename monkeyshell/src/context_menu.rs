@@ -14,7 +14,7 @@ pub(crate) enum MenuAction {
     ClosePane,
     NewTab,
     NewAgentWorktree,
-    AskClaude,
+    AskAssistant,
     Preferences,
     ToggleBroadcastGroupMember,
     RenameTab,
@@ -38,7 +38,7 @@ impl MenuAction {
             MenuAction::ClosePane => tr("menu.close_pane"),
             MenuAction::NewTab => tr("menu.new_tab"),
             MenuAction::NewAgentWorktree => tr("menu.new_agent_worktree"),
-            MenuAction::AskClaude => tr("menu.ask_claude"),
+            MenuAction::AskAssistant => tr("menu.ask_claude"),
             MenuAction::Preferences => tr("menu.preferences"),
             MenuAction::ToggleBroadcastGroupMember => tr("menu.broadcast_member"),
             MenuAction::RenameTab => tr("menu.rename_tab"),
@@ -62,7 +62,7 @@ impl MenuAction {
             MenuAction::ClosePane | MenuAction::CloseTab | MenuAction::CloseOtherTabs => Icon::X,
             MenuAction::NewTab => Icon::Plus,
             MenuAction::NewAgentWorktree => Icon::Worktree,
-            MenuAction::AskClaude => Icon::Sparkle,
+            MenuAction::AskAssistant => Icon::Sparkle,
             MenuAction::Preferences => Icon::Sliders,
             MenuAction::ToggleBroadcastGroupMember => Icon::Broadcast,
             MenuAction::RenameTab => Icon::Rename,
@@ -81,7 +81,7 @@ impl MenuAction {
             MenuAction::SplitVertical => Some(KeyAction::SplitVertical),
             MenuAction::ClosePane => Some(KeyAction::ClosePane),
             MenuAction::NewTab => Some(KeyAction::NewTab),
-            MenuAction::AskClaude => Some(KeyAction::AskClaude),
+            MenuAction::AskAssistant => Some(KeyAction::AskAssistant),
             MenuAction::Preferences => Some(KeyAction::OpenPreferences),
             MenuAction::ToggleBroadcastGroupMember => Some(KeyAction::ToggleBroadcastGroupMember),
             MenuAction::RenameTab => Some(KeyAction::RenameTab),
@@ -103,7 +103,7 @@ impl MenuAction {
             | MenuAction::ClosePane => 2,
             MenuAction::NewTab
             | MenuAction::NewAgentWorktree
-            | MenuAction::AskClaude
+            | MenuAction::AskAssistant
             | MenuAction::PluginAction(_)
             | MenuAction::RenameTab
             | MenuAction::DuplicateTab => 3,
@@ -128,7 +128,7 @@ pub(crate) fn display_shortcut(raw: &str) -> Option<String> {
     (!parts.is_empty()).then(|| parts.join("+"))
 }
 
-pub(crate) fn context_menu_actions(has_selection: bool, claude_enabled: bool) -> Vec<MenuAction> {
+pub(crate) fn context_menu_actions(has_selection: bool, assistant_enabled: bool) -> Vec<MenuAction> {
     let mut actions = Vec::with_capacity(12);
     if has_selection {
         actions.push(MenuAction::Copy);
@@ -142,8 +142,8 @@ pub(crate) fn context_menu_actions(has_selection: bool, claude_enabled: bool) ->
     actions.push(MenuAction::ClosePane);
     actions.push(MenuAction::NewTab);
     actions.push(MenuAction::NewAgentWorktree);
-    if claude_enabled {
-        actions.push(MenuAction::AskClaude);
+    if assistant_enabled {
+        actions.push(MenuAction::AskAssistant);
     }
     actions.push(MenuAction::Preferences);
     actions
@@ -287,13 +287,13 @@ pub(crate) fn build_context_menu(
     x: f64,
     y: f64,
     has_selection: bool,
-    claude_enabled: bool,
+    assistant_enabled: bool,
     cell_width: f32,
     cell_height: f32,
     window_width: f32,
     window_height: f32,
 ) -> ContextMenu {
-    let mut menu = new_menu(context_menu_actions(has_selection, claude_enabled), (x as f32, y as f32), false);
+    let mut menu = new_menu(context_menu_actions(has_selection, assistant_enabled), (x as f32, y as f32), false);
     menu.relayout(cell_width, cell_height, window_width, window_height);
     menu
 }
@@ -395,7 +395,7 @@ pub(crate) fn open_or_reposition_context_menu(
     x: f64,
     y: f64,
     has_selection: bool,
-    claude_enabled: bool,
+    assistant_enabled: bool,
     cell_width: f32,
     cell_height: f32,
     window_width: f32,
@@ -405,7 +405,7 @@ pub(crate) fn open_or_reposition_context_menu(
         x,
         y,
         has_selection,
-        claude_enabled,
+        assistant_enabled,
         cell_width,
         cell_height,
         window_width,
@@ -621,7 +621,7 @@ mod context_menu_tests {
                 MenuAction::ClosePane,
                 MenuAction::NewTab,
                 MenuAction::NewAgentWorktree,
-                MenuAction::AskClaude,
+                MenuAction::AskAssistant,
                 MenuAction::Preferences,
             ]
         );
@@ -639,7 +639,7 @@ mod context_menu_tests {
                 MenuAction::ClosePane,
                 MenuAction::NewTab,
                 MenuAction::NewAgentWorktree,
-                MenuAction::AskClaude,
+                MenuAction::AskAssistant,
                 MenuAction::Preferences,
             ]
         );
@@ -647,11 +647,11 @@ mod context_menu_tests {
 
     #[test]
     fn ask_claude_is_left_out_of_the_menu_when_disabled() {
-        assert!(context_menu_actions(true, true).contains(&MenuAction::AskClaude));
-        assert!(!context_menu_actions(true, false).contains(&MenuAction::AskClaude));
-        assert!(!context_menu_actions(false, false).contains(&MenuAction::AskClaude));
+        assert!(context_menu_actions(true, true).contains(&MenuAction::AskAssistant));
+        assert!(!context_menu_actions(true, false).contains(&MenuAction::AskAssistant));
+        assert!(!context_menu_actions(false, false).contains(&MenuAction::AskAssistant));
         let menu = build_context_menu(10.0, 10.0, false, false, 8.0, 16.0, 800.0, 600.0);
-        assert!(!menu.actions.contains(&MenuAction::AskClaude));
+        assert!(!menu.actions.contains(&MenuAction::AskAssistant));
     }
 
     #[test]
@@ -677,7 +677,7 @@ mod context_menu_tests {
         for action in [
             MenuAction::Copy, MenuAction::Paste, MenuAction::SelectAll, MenuAction::ClearScrollback,
             MenuAction::SplitHorizontal, MenuAction::SplitVertical, MenuAction::ClosePane, MenuAction::NewTab,
-            MenuAction::NewAgentWorktree, MenuAction::AskClaude, MenuAction::Preferences,
+            MenuAction::NewAgentWorktree, MenuAction::AskAssistant, MenuAction::Preferences,
             MenuAction::ToggleBroadcastGroupMember, MenuAction::RenameTab, MenuAction::DuplicateTab,
             MenuAction::CloseTab, MenuAction::CloseOtherTabs, MenuAction::OpenLink, MenuAction::CopyLink,
             MenuAction::PluginAction(0),
