@@ -556,3 +556,5 @@ prefs.bold_text_uses_the_bright_colors_desc = Draws bold text with the brighter 
 prefs.allow_bold_text_desc = Lets programs use a bold font weight. Turn off if bold text looks too heavy or wide
 prefs.notify_agent_blocked_desc = Desktop notice when an agent stops to ask for permission or an answer
 prefs.notify_agent_error_desc = Desktop notice when an agent ends with an error
+ask.model_chosen = Model: {model}.
+ask.model_default = Model: the CLI default, which may cost more. Pick a cheaper one in Preferences, Features.

@@ -556,3 +556,5 @@ prefs.bold_text_uses_the_bright_colors_desc = Dibuja el texto en negrita con la 
 prefs.allow_bold_text_desc = Permite que los programas usen negrita. Desactívalo si la negrita se ve muy gruesa o ancha
 prefs.notify_agent_blocked_desc = Aviso de escritorio cuando un agente se detiene a pedir permiso o una respuesta
 prefs.notify_agent_error_desc = Aviso de escritorio cuando un agente termina con un error
+ask.model_chosen = Modelo: {model}.
+ask.model_default = Modelo: el predeterminado del CLI, que puede costar más. Elige uno más barato en Preferencias, Funciones.

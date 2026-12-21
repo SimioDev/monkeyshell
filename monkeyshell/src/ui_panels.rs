@@ -508,6 +508,10 @@ impl App {
             Some(label) => tr_args("ask.privacy", &[("agent", label)]),
             None => tr_args("ask.privacy", &[("agent", "AI")]),
         };
+        let privacy = match self.config.assistant.model.as_deref().map(str::trim).filter(|m| !m.is_empty()) {
+            Some(model) => format!("{privacy} {}", tr_args("ask.model_chosen", &[("model", model)])),
+            None => format!("{privacy} {}", tr("ask.model_default")),
+        };
         let chip_elapsed = elapsed_ms.map(monkeyshell_panel::format_elapsed_ms);
         let model = if show_usage {
             self.assistant_usage
