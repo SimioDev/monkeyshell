@@ -27,8 +27,8 @@ pub(crate) const SETTINGS: &[SettingEntry] = &[
     entry(1, "prefs.preset", Some("prefs.preset_desc")),
     entry(1, "prefs.palette_normal", None),
     entry(1, "prefs.palette_bright", None),
-    entry(1, "prefs.bold_text_uses_the_bright_colors", None),
-    entry(1, "prefs.allow_bold_text", None),
+    entry(1, "prefs.bold_text_uses_the_bright_colors", Some("prefs.bold_text_uses_the_bright_colors_desc")),
+    entry(1, "prefs.allow_bold_text", Some("prefs.allow_bold_text_desc")),
     entry(1, "prefs.cursor_shape", None),
     entry(1, "prefs.blink", None),
     entry(1, "prefs.blink_interval_ms", None),
@@ -39,34 +39,34 @@ pub(crate) const SETTINGS: &[SettingEntry] = &[
     entry(1, "prefs.inactive_title_color", None),
     entry(1, "prefs.broadcast_title_color", None),
     entry(2, "prefs.shell", Some("prefs.empty_shell_then_bin_sh")),
-    entry(2, "prefs.run_the_shell_as_a_login", None),
+    entry(2, "prefs.run_the_shell_as_a_login", Some("prefs.run_the_shell_as_a_login_desc")),
     entry(2, "prefs.command", Some("prefs.a_command_runs_as_shell_c")),
     entry(2, "prefs.start_folder", Some("prefs.empty_same_folder_as_the_focused")),
     entry(2, "prefs.history_lines", None),
-    entry(2, "prefs.scroll_to_the_bottom_on_new", None),
-    entry(2, "prefs.scroll_to_the_bottom_on_keystroke", None),
+    entry(2, "prefs.scroll_to_the_bottom_on_new", Some("prefs.scroll_to_the_bottom_on_new_desc")),
+    entry(2, "prefs.scroll_to_the_bottom_on_keystroke", Some("prefs.scroll_to_the_bottom_on_keystroke_desc")),
     entry(2, "prefs.when_the_shell_exits", Some("prefs.keep_open_shows_the_exit_code")),
     entry(2, "prefs.word_characters", Some("prefs.kept_inside_a_word_on_double")),
-    entry(2, "prefs.ask_before_closing_a_pane_or", None),
-    entry(2, "prefs.visual_flash", None),
-    entry(2, "prefs.play_the_system_bell_sound", None),
-    entry(2, "prefs.flag_the_window_as_urgent_while", None),
+    entry(2, "prefs.ask_before_closing_a_pane_or", Some("prefs.ask_before_closing_a_pane_or_desc")),
+    entry(2, "prefs.visual_flash", Some("prefs.visual_flash_desc")),
+    entry(2, "prefs.play_the_system_bell_sound", Some("prefs.play_the_system_bell_sound_desc")),
+    entry(2, "prefs.flag_the_window_as_urgent_while", Some("prefs.flag_the_window_as_urgent_while_desc")),
     entry(2, "prefs.copy_to_the_clipboard_when_a", Some("prefs.the_selection_is_always_copied_to")),
-    entry(2, "prefs.ctrl_c_copies_the_selection_when", None),
-    entry(2, "prefs.disable_middle_click_paste", None),
+    entry(2, "prefs.ctrl_c_copies_the_selection_when", Some("prefs.ctrl_c_copies_the_selection_when_desc")),
+    entry(2, "prefs.disable_middle_click_paste", Some("prefs.disable_middle_click_paste_desc")),
     entry(2, "prefs.pane_focus", Some("prefs.pane_focus_desc")),
     entry(2, "prefs.ime", Some("prefs.ime_desc")),
-    entry(3, "prefs.agent_status_indicator", None),
-    entry(3, "prefs.external_input_flash", None),
+    entry(3, "prefs.agent_status_indicator", Some("prefs.agent_status_indicator_desc")),
+    entry(3, "prefs.external_input_flash", Some("prefs.external_input_flash_desc")),
     entry(3, "prefs.desktop_notifications_on_agent_status_change", None),
     entry(3, "prefs.notify_agent_done", Some("prefs.notify_agent_states_desc")),
-    entry(3, "prefs.notify_agent_blocked", None),
-    entry(3, "prefs.notify_agent_error", None),
+    entry(3, "prefs.notify_agent_blocked", Some("prefs.notify_agent_blocked_desc")),
+    entry(3, "prefs.notify_agent_error", Some("prefs.notify_agent_error_desc")),
     entry(3, "prefs.in_window_notices", Some("prefs.in_window_notices_desc")),
     entry(3, "prefs.long_command_label", Some("prefs.long_command_desc")),
-    entry(3, "prefs.clickable_urls_ctrl_click", None),
-    entry(3, "prefs.title_bar_on_every_pane", None),
-    entry(3, "prefs.git_branch_in_the_pane_title", None),
+    entry(3, "prefs.clickable_urls_ctrl_click", Some("prefs.clickable_urls_ctrl_click_desc")),
+    entry(3, "prefs.title_bar_on_every_pane", Some("prefs.title_bar_on_every_pane_desc")),
+    entry(3, "prefs.git_branch_in_the_pane_title", Some("prefs.git_branch_in_the_pane_title_desc")),
     entry(3, "prefs.control_socket", Some("prefs.lets_other_processes_running_as_you")),
     entry(3, "prefs.enable_ask_claude", Some("prefs.sends_the_last_command_and_its")),
     entry(3, "prefs.assistant_provider", Some("prefs.assistant_provider_desc")),
@@ -262,7 +262,7 @@ fn page_terminal(ui: &mut egui::Ui, d: &mut Draft) {
     let t = &mut d.terminal;
     prefs::group(ui, Some(tr("prefs.shell_and_command")), |ui| {
         prefs::text_row(ui, tr("prefs.shell"), None, &mut t.shell, tr("prefs.empty_shell_then_bin_sh"), 230.0);
-        prefs::switch_row(ui, tr("prefs.run_the_shell_as_a_login"), None, &mut t.login_shell);
+        prefs::switch_row(ui, tr("prefs.run_the_shell_as_a_login"), Some(tr("prefs.run_the_shell_as_a_login_desc")), &mut t.login_shell);
         prefs::text_row(
             ui,
             tr("prefs.command"),
@@ -288,8 +288,8 @@ fn page_terminal(ui: &mut egui::Ui, d: &mut Draft) {
             100.0,
             "",
         );
-        prefs::switch_row(ui, tr("prefs.scroll_to_the_bottom_on_new"), None, &mut t.scroll_on_output);
-        prefs::switch_row(ui, tr("prefs.scroll_to_the_bottom_on_keystroke"), None, &mut t.scroll_on_keystroke);
+        prefs::switch_row(ui, tr("prefs.scroll_to_the_bottom_on_new"), Some(tr("prefs.scroll_to_the_bottom_on_new_desc")), &mut t.scroll_on_output);
+        prefs::switch_row(ui, tr("prefs.scroll_to_the_bottom_on_keystroke"), Some(tr("prefs.scroll_to_the_bottom_on_keystroke_desc")), &mut t.scroll_on_keystroke);
     });
     prefs::group(ui, Some(tr("prefs.closing")), |ui| {
         let actions: Vec<(monkeyshell_config::ExitAction, String)> = monkeyshell_config::ExitAction::ALL
@@ -305,7 +305,7 @@ fn page_terminal(ui: &mut egui::Ui, d: &mut Draft) {
             &actions,
             170.0,
         );
-        prefs::switch_row(ui, tr("prefs.ask_before_closing_a_pane_or"), None, &mut t.confirm_close_running);
+        prefs::switch_row(ui, tr("prefs.ask_before_closing_a_pane_or"), Some(tr("prefs.ask_before_closing_a_pane_or_desc")), &mut t.confirm_close_running);
         prefs::row(ui, tr("prefs.word_characters"), Some(tr("prefs.kept_inside_a_word_on_double")), 250.0, |ui| {
             if widgets::button(ui, ButtonKind::Secondary, tr("prefs.reset")).clicked() {
                 t.word_chars = monkeyshell_config::DEFAULT_WORD_CHARS.to_string();
@@ -314,9 +314,9 @@ fn page_terminal(ui: &mut egui::Ui, d: &mut Draft) {
         });
     });
     prefs::group(ui, Some(tr("prefs.bell")), |ui| {
-        prefs::switch_row(ui, tr("prefs.visual_flash"), None, &mut t.bell.visual);
-        prefs::switch_row(ui, tr("prefs.play_the_system_bell_sound"), None, &mut t.bell.audible);
-        prefs::switch_row(ui, tr("prefs.flag_the_window_as_urgent_while"), None, &mut t.bell.urgent);
+        prefs::switch_row(ui, tr("prefs.visual_flash"), Some(tr("prefs.visual_flash_desc")), &mut t.bell.visual);
+        prefs::switch_row(ui, tr("prefs.play_the_system_bell_sound"), Some(tr("prefs.play_the_system_bell_sound_desc")), &mut t.bell.audible);
+        prefs::switch_row(ui, tr("prefs.flag_the_window_as_urgent_while"), Some(tr("prefs.flag_the_window_as_urgent_while_desc")), &mut t.bell.urgent);
     });
     prefs::group(ui, Some(tr("prefs.copy_and_paste")), |ui| {
         prefs::switch_row(
@@ -325,8 +325,8 @@ fn page_terminal(ui: &mut egui::Ui, d: &mut Draft) {
             Some(tr("prefs.the_selection_is_always_copied_to")),
             &mut t.copy_on_selection,
         );
-        prefs::switch_row(ui, tr("prefs.ctrl_c_copies_the_selection_when"), None, &mut t.smart_copy);
-        prefs::switch_row(ui, tr("prefs.disable_middle_click_paste"), None, &mut t.disable_mouse_paste);
+        prefs::switch_row(ui, tr("prefs.ctrl_c_copies_the_selection_when"), Some(tr("prefs.ctrl_c_copies_the_selection_when_desc")), &mut t.smart_copy);
+        prefs::switch_row(ui, tr("prefs.disable_middle_click_paste"), Some(tr("prefs.disable_middle_click_paste_desc")), &mut t.disable_mouse_paste);
     });
     prefs::group(ui, Some(tr("prefs.group_input")), |ui| {
         let modes: Vec<(monkeyshell_config::FocusMode, String)> = monkeyshell_config::FocusMode::ALL
@@ -349,12 +349,12 @@ fn page_terminal(ui: &mut egui::Ui, d: &mut Draft) {
 fn page_features(ui: &mut egui::Ui, d: &mut Draft) {
     let f = &mut d.features;
     prefs::group(ui, Some(tr("prefs.group_notifications")), |ui| {
-        prefs::switch_row(ui, tr("prefs.agent_status_indicator"), None, &mut f.agent_status_indicator);
-        prefs::switch_row(ui, tr("prefs.external_input_flash"), None, &mut f.external_input_flash);
+        prefs::switch_row(ui, tr("prefs.agent_status_indicator"), Some(tr("prefs.agent_status_indicator_desc")), &mut f.agent_status_indicator);
+        prefs::switch_row(ui, tr("prefs.external_input_flash"), Some(tr("prefs.external_input_flash_desc")), &mut f.external_input_flash);
         prefs::switch_row(ui, tr("prefs.desktop_notifications_on_agent_status_change"), None, &mut f.agent_notifications);
         prefs::switch_row(ui, tr("prefs.notify_agent_done"), Some(tr("prefs.notify_agent_states_desc")), &mut f.agent_notify_done);
-        prefs::switch_row(ui, tr("prefs.notify_agent_blocked"), None, &mut f.agent_notify_blocked);
-        prefs::switch_row(ui, tr("prefs.notify_agent_error"), None, &mut f.agent_notify_error);
+        prefs::switch_row(ui, tr("prefs.notify_agent_blocked"), Some(tr("prefs.notify_agent_blocked_desc")), &mut f.agent_notify_blocked);
+        prefs::switch_row(ui, tr("prefs.notify_agent_error"), Some(tr("prefs.notify_agent_error_desc")), &mut f.agent_notify_error);
         prefs::switch_row(ui, tr("prefs.in_window_notices"), Some(tr("prefs.in_window_notices_desc")), &mut d.ui_toasts);
         prefs::row(ui, tr("prefs.long_command_label"), Some(tr("prefs.long_command_desc")), 150.0, |ui| {
             widgets::toggle(ui, &mut f.long_command_notifications);
@@ -367,9 +367,9 @@ fn page_features(ui: &mut egui::Ui, d: &mut Draft) {
         });
     });
     prefs::group(ui, Some(tr("prefs.group_panes_links")), |ui| {
-        prefs::switch_row(ui, tr("prefs.clickable_urls_ctrl_click"), None, &mut f.clickable_urls);
-        prefs::switch_row(ui, tr("prefs.title_bar_on_every_pane"), None, &mut f.pane_titlebar);
-        prefs::switch_row(ui, tr("prefs.git_branch_in_the_pane_title"), None, &mut f.pane_branch);
+        prefs::switch_row(ui, tr("prefs.clickable_urls_ctrl_click"), Some(tr("prefs.clickable_urls_ctrl_click_desc")), &mut f.clickable_urls);
+        prefs::switch_row(ui, tr("prefs.title_bar_on_every_pane"), Some(tr("prefs.title_bar_on_every_pane_desc")), &mut f.pane_titlebar);
+        prefs::switch_row(ui, tr("prefs.git_branch_in_the_pane_title"), Some(tr("prefs.git_branch_in_the_pane_title_desc")), &mut f.pane_branch);
     });
     prefs::group(ui, Some(tr("prefs.group_advanced")), |ui| {
         prefs::switch_row(ui, tr("prefs.control_socket"), Some(tr("prefs.lets_other_processes_running_as_you")), &mut f.control_socket);

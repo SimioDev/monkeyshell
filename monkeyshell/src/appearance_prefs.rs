@@ -93,8 +93,8 @@ pub(crate) fn show(ui: &mut egui::Ui, appearance: &mut Appearance, preset_select
     });
 
     prefs::group(ui, Some(tr("prefs.bold")), |ui| {
-        prefs::switch_row(ui, tr("prefs.bold_text_uses_the_bright_colors"), None, &mut appearance.bold_is_bright);
-        prefs::switch_row(ui, tr("prefs.allow_bold_text"), None, &mut appearance.allow_bold);
+        prefs::switch_row(ui, tr("prefs.bold_text_uses_the_bright_colors"), Some(tr("prefs.bold_text_uses_the_bright_colors_desc")), &mut appearance.bold_is_bright);
+        prefs::switch_row(ui, tr("prefs.allow_bold_text"), Some(tr("prefs.allow_bold_text_desc")), &mut appearance.allow_bold);
     });
 
     prefs::group(ui, Some(tr("prefs.cursor")), |ui| {
