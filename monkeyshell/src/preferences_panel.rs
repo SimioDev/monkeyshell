@@ -59,6 +59,7 @@ pub(crate) const SETTINGS: &[SettingEntry] = &[
     entry(3, "prefs.agent_status_indicator", None),
     entry(3, "prefs.external_input_flash", None),
     entry(3, "prefs.desktop_notifications_on_agent_status_change", None),
+    entry(3, "prefs.in_window_notices", Some("prefs.in_window_notices_desc")),
     entry(3, "prefs.long_command_label", Some("prefs.long_command_desc")),
     entry(3, "prefs.clickable_urls_ctrl_click", None),
     entry(3, "prefs.title_bar_on_every_pane", None),
@@ -160,6 +161,7 @@ struct Draft {
     claude_confirm: bool,
     claude_reply_language: String,
     ui_language: monkeyshell_config::UiLanguage,
+    ui_toasts: bool,
     config_notice: Option<String>,
     terminal_issues: Vec<String>,
     plugins_list: Vec<monkeyshell_plugin::Installed>,
@@ -331,6 +333,7 @@ fn page_features(ui: &mut egui::Ui, d: &mut Draft) {
         prefs::switch_row(ui, tr("prefs.agent_status_indicator"), None, &mut f.agent_status_indicator);
         prefs::switch_row(ui, tr("prefs.external_input_flash"), None, &mut f.external_input_flash);
         prefs::switch_row(ui, tr("prefs.desktop_notifications_on_agent_status_change"), None, &mut f.agent_notifications);
+        prefs::switch_row(ui, tr("prefs.in_window_notices"), Some(tr("prefs.in_window_notices_desc")), &mut d.ui_toasts);
         prefs::row(ui, tr("prefs.long_command_label"), Some(tr("prefs.long_command_desc")), 150.0, |ui| {
             widgets::toggle(ui, &mut f.long_command_notifications);
             ui.add_enabled(
@@ -956,6 +959,7 @@ impl App {
             claude_confirm: self.config.claude.confirm_before_send,
             claude_reply_language: self.config.claude.reply_language.clone(),
             ui_language: self.config.ui.language,
+            ui_toasts: self.config.ui.toasts,
             config_notice: self.config_notice.as_ref().map(crate::config_issue_text),
             terminal_issues: crate::terminal_prefs::validate(&self.config.terminal),
             plugin_shortcuts: crate::plugins::resolve_shortcuts(&plugins_list, &self.config.keybindings),
@@ -1292,6 +1296,9 @@ impl App {
         if let Some(action) = d.profile_action {
             self.handle_profile_action(action);
         }
+        if d.ui_toasts != self.config.ui.toasts {
+            self.config.ui.toasts = d.ui_toasts;
+        }
         if d.ui_language != self.config.ui.language {
             self.set_ui_language(d.ui_language);
         }
@@ -1339,5 +1346,13 @@ mod tests {
         assert!(hits.iter().any(|i| SETTINGS[*i].page == 2));
         let hits = prefs::search_settings(Lang::En, SETTINGS, &PAGE_KEYS, "bell");
         assert!(hits.iter().any(|i| SETTINGS[*i].label == "prefs.play_the_system_bell_sound"));
+    }
+
+    #[test]
+    fn the_in_window_notices_switch_is_searchable_on_the_features_page_in_both_languages() {
+        for (lang, query) in [(Lang::En, "in-window notices"), (Lang::Es, "avisos dentro")] {
+            let hits = prefs::search_settings(lang, SETTINGS, &PAGE_KEYS, query);
+            assert!(hits.iter().any(|i| SETTINGS[*i].label == "prefs.in_window_notices" && SETTINGS[*i].page == 3));
+        }
     }
 }

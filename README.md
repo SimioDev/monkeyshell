@@ -167,7 +167,7 @@ The look of MonkeyShell's own menus and dialogs follows your terminal theme (sur
 [ui]
 accent = "#81a2be"          # dialogs, focus rings and selected rows; unset = automatic (the focus border color, or ANSI blue when it is a red too close to the danger color)
 show_toolbar_icons = true   # icon buttons at the right of the tab bar (Agents with a counter, Changes, Ask Claude, Preferences); false hides them
-toasts = true               # in-window notices (agent finished, long command, config problems) while the window has focus; false keeps only desktop notifications
+toasts = true               # in-window notices (agent finished, long command, config problems) while the window has focus; false keeps only desktop notifications; also a switch in Preferences, Features
 language = "auto"           # auto | en | es: interface language; auto follows LC_ALL, LC_MESSAGES, LANGUAGE, LANG
 ```
 
