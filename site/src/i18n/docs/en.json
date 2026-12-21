@@ -33,7 +33,7 @@
     "eyebrow": "Documentation",
     "h1": "Everything you can configure, bind and extend.",
     "lede": "Reference pages written against the source code, not the marketing. If a page and the code ever disagree, the code is right and the page is a bug: please open an issue.",
-    "versionLine": "Written for v0.7.0.",
+    "versionLine": "Written for v0.7.1.",
     "open": "Read the guide",
     "changelogCard": "Every release, newest first, with its own page, a feed you can subscribe to and links to the downloads."
   },

@@ -33,7 +33,7 @@
     "lede": "MonkeyShell is a terminal emulator for Linux, drawn on wgpu. Split panes with title bars, a command palette, a git diff view, plugins and a Claude panel that sends nothing until you ask. One process, no GTK.",
     "build": "Builds in release mode, a few minutes.",
     "binary": "Prefer a binary?",
-    "download": "Download v0.7.0",
+    "download": "Download v0.7.1",
     "source": "View source",
     "copyLabel": "Copy install commands",
     "meta": [
@@ -296,7 +296,7 @@
     "copyRelease": "Copy release install commands",
     "copySource": "Copy source install commands",
     "after": "The script installs the binary to <code>~/.local/bin</code>, plus the icons and a desktop entry. Run it again to update.",
-    "packages": "Debian and Ubuntu: releases after v0.6.0 may also carry a <code>.deb</code> on the releases page; install it with <code>sudo apt install ./monkeyshell_&lt;version&gt;_amd64.deb</code>. Arch Linux: <code>monkeyshell-bin</code> on the AUR, coming soon.",
+    "packages": "Debian and Ubuntu: releases from v0.7.0 on also carry a <code>.deb</code> on the releases page; install it with <code>sudo apt install ./monkeyshell_&lt;version&gt;_amd64.deb</code>. Arch Linux: <code>monkeyshell-bin</code> on the AUR, coming soon.",
     "reqTitle": "Requirements",
     "req": [
       {
@@ -328,8 +328,8 @@
     "items": [
       {
         "small": "Latest",
-        "h": "v0.7.0",
-        "p": "A command line compatible with Terminator and a single running instance, an attention tray that jumps to the next agent that needs you, key echo down from about 10 ms to about 1 ms in our measurements, optional ligatures, hardened plugins with a plugin command, and a .deb package."
+        "h": "v0.7.1",
+        "p": "Ask AI with a provider selector (Claude, OpenCode or your own command), the worktree launcher for the agent you choose, per-state agent notifications and an in-window notices switch, on top of the 0.7.0 command line, attention tray, faster key echo, ligatures, hardened plugins and .deb package."
       },
       {
         "small": "Direction",
@@ -416,7 +416,7 @@
       "rows": [
         {
           "k": "Version",
-          "v": "0.7.0"
+          "v": "0.7.1"
         },
         {
           "k": "License",

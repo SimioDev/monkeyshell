@@ -33,7 +33,7 @@
     "eyebrow": "Documentación",
     "h1": "Todo lo que puedes configurar, atar a una tecla y ampliar.",
     "lede": "Páginas de referencia escritas contra el código fuente, no contra el folleto. Si una página y el código no coinciden, manda el código y la página tiene un error: abre un issue, por favor.",
-    "versionLine": "Escrita para la v0.7.0.",
+    "versionLine": "Escrita para la v0.7.1.",
     "open": "Leer la guía",
     "changelogCard": "Todas las versiones, de la más reciente a la más antigua, cada una con su página, un feed al que suscribirte y enlaces a las descargas."
   },

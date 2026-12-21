@@ -2,7 +2,7 @@
 
 All notable changes to MonkeyShell are listed here. The project follows semantic versioning while it is below 1.0: minor versions may change behavior.
 
-## Unreleased
+## 0.7.1 - 2026-12-21
 
 - Added: a Provider selector in Preferences, Features, Ask AI (Automatic, Claude, OpenCode, Custom command). A provider set to something else in the file (codex, gemini, antigravity, amp) is shown as "Other" and is left untouched unless you pick another one. `[assistant.custom]` and the per-provider overrides are still edited in the file.
 - Added: per-state agent notifications. `[features] agent_notify_done`, `agent_notify_blocked` and `agent_notify_error` (all default `true`, switches in Preferences, Features) choose which of the states an agent that was working can change to raise a notice; they apply to both desktop notifications and in-window notices and sit under the existing `agent_notifications` master switch. A wrongly typed value in `[features]` still resets the whole table to its defaults, as for every other key there.

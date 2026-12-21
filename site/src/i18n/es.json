@@ -33,7 +33,7 @@
     "lede": "MonkeyShell es un emulador de terminal para Linux, dibujado sobre wgpu. Paneles divididos con barra de título, paleta de comandos, vista de diferencias de git, plugins y un panel de Claude que no envía nada hasta que se lo pides. Un solo proceso, sin GTK.",
     "build": "Compila en modo release, unos minutos.",
     "binary": "¿Prefieres un binario?",
-    "download": "Descargar v0.7.0",
+    "download": "Descargar v0.7.1",
     "source": "Ver el código",
     "copyLabel": "Copiar los comandos de instalación",
     "meta": [
@@ -296,7 +296,7 @@
     "copyRelease": "Copiar los comandos de instalación de la release",
     "copySource": "Copiar los comandos de instalación desde el código",
     "after": "El script instala el binario en <code>~/.local/bin</code>, además de los iconos y una entrada de escritorio. Vuelve a ejecutarlo para actualizar.",
-    "packages": "Debian y Ubuntu: las releases posteriores a v0.6.0 pueden incluir también un <code>.deb</code> en la página de releases; se instala con <code>sudo apt install ./monkeyshell_&lt;versión&gt;_amd64.deb</code>. Arch Linux: <code>monkeyshell-bin</code> en el AUR, próximamente.",
+    "packages": "Debian y Ubuntu: las releases desde la v0.7.0 incluyen también un <code>.deb</code> en la página de releases; se instala con <code>sudo apt install ./monkeyshell_&lt;versión&gt;_amd64.deb</code>. Arch Linux: <code>monkeyshell-bin</code> en el AUR, próximamente.",
     "reqTitle": "Requisitos",
     "req": [
       {
@@ -328,8 +328,8 @@
     "items": [
       {
         "small": "Última versión",
-        "h": "v0.7.0",
-        "p": "Línea de comandos compatible con Terminator e instancia única, bandeja de atención que salta al siguiente agente que te necesita, eco al teclear de unos 10 ms a 1 ms en nuestras medidas, ligaduras opcionales, plugins endurecidos con el comando plugin y paquete .deb."
+        "h": "v0.7.1",
+        "p": "Ask AI con selector de proveedor (Claude, OpenCode o tu propio comando), lanzador de worktree para el agente que elijas, notificaciones de agente por estado y un interruptor de avisos en la ventana, además de la línea de comandos, la bandeja de atención, el eco más rápido, las ligaduras, los plugins endurecidos y el paquete .deb de la 0.7.0."
       },
       {
         "small": "Dirección",
@@ -416,7 +416,7 @@
       "rows": [
         {
           "k": "Versión",
-          "v": "0.7.0"
+          "v": "0.7.1"
         },
         {
           "k": "Licencia",
