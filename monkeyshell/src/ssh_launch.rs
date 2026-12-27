@@ -360,7 +360,7 @@ mod tests {
 
     #[test]
     fn a_shell_pane_offers_to_type_the_last_ssh_line_only_after_a_failed_command() {
-        let mut app = test_app("sshreconnect2");
+        let app = test_app("sshreconnect2");
         let pane_id = app.tabs[0].focused;
         assert_eq!(app.reconnect_plan(pane_id), None);
         assert!(app.pane_ssh_menu_actions(pane_id).is_empty());
