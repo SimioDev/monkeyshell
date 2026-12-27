@@ -343,6 +343,11 @@
     .hero-grid { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 3.5rem; align-items: start; }
     .hero-demo { margin-top: clamp(17rem, 46svh, 30rem); }
   }
+  .hero h1 em {
+    font-style: normal;
+    color: var(--color-glow);
+  }
+
   .hero h1 {
     margin-top: 1.4rem;
     font-size: clamp(2.6rem, min(1.1rem + 6vw, 9.5svh + 1rem), 4.4rem);

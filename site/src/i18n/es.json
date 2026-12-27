@@ -29,8 +29,8 @@
     "illustration": "Ilustración"
   },
   "hero": {
-    "h1": "Paneles de terminal, dibujados en la&nbsp;GPU",
-    "lede": "MonkeyShell es un emulador de terminal para Linux, dibujado sobre wgpu. Paneles divididos con barra de título, paleta de comandos, hosts SSH, autocompletado de entorno, vista de diferencias de git, plugins y un panel de Ask AI que no envía nada hasta que se lo pides. Un solo proceso, sin GTK.",
+    "h1": "Tus agentes. Tus servidores.<br><em>Una terminal.</em>",
+    "lede": "MonkeyShell es una terminal con GPU para Linux que muestra qué hace cada agente de código, abre tus hosts SSH desde la paleta y completa git, npm y make. Paneles divididos, plugins, sin cuenta ni nube, un solo proceso.",
     "build": "Compila en modo release, unos minutos.",
     "binary": "¿Prefieres un binario?",
     "download": "Descargar v0.8.0",
