@@ -121,15 +121,11 @@ fn dummy_device_id() -> DeviceId {
 }
 
 fn proc_status_kib(field: &str) -> Option<u64> {
-    let status = std::fs::read_to_string("/proc/self/status").ok()?;
-    status.lines().find_map(|line| {
-        let rest = line.strip_prefix(field)?.strip_prefix(':')?;
-        rest.split_whitespace().next()?.parse().ok()
-    })
+    monkeyshell_platform::process::self_status_kib(field)
 }
 
 fn open_fd_count() -> Option<usize> {
-    Some(std::fs::read_dir("/proc/self/fd").ok()?.count())
+    monkeyshell_platform::process::self_open_fd_count()
 }
 
 pub(crate) fn crc32(bytes: &[u8]) -> u32 {
@@ -180,13 +176,8 @@ pub(crate) fn validate_screenshot_path(raw: &str) -> Result<PathBuf, String> {
 
 fn write_screenshot(path: &std::path::Path, png: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
-    use std::os::unix::fs::OpenOptionsExt;
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .custom_flags(nix::libc::O_NOFOLLOW)
-        .open(path)?;
+    let mut options = std::fs::OpenOptions::new();
+    let mut file = monkeyshell_platform::fs_private::no_follow(options.write(true).create(true).truncate(true)).open(path)?;
     file.write_all(png)
 }
 

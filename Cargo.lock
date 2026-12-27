@@ -1653,12 +1653,12 @@ dependencies = [
  "egui",
  "monkeyshell_config",
  "monkeyshell_panel",
+ "monkeyshell_platform",
  "monkeyshell_plugin",
  "monkeyshell_pty",
  "monkeyshell_renderer",
  "monkeyshell_ui",
  "monkeyshell_vt",
- "nix",
  "serde",
  "serde_json",
  "toml",
@@ -1688,6 +1688,7 @@ dependencies = [
 name = "monkeyshell_platform"
 version = "0.8.0"
 dependencies = [
+ "getrandom 0.4.3",
  "libc",
  "nix",
  "tempfile",

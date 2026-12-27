@@ -266,8 +266,7 @@ impl App {
     pub(crate) fn export_plugin(&mut self, id: &str, destination: &str) {
         let trimmed = destination.trim();
         let target = if trimmed.is_empty() {
-            std::env::var_os("HOME")
-                .map(PathBuf::from)
+            monkeyshell_platform::dirs::home_dir()
                 .unwrap_or_default()
                 .join(format!("{id}.mcplugin"))
         } else {

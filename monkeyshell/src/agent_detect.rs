@@ -593,9 +593,7 @@ mod tests {
         let snapshots = app.agent_snapshots();
         assert_eq!(snapshots[0].agent_label.as_deref(), Some("Claude Code"));
         let pgid = app.panes[&pane_id].pty.foreground_pgid().expect("a foreground group");
-        unsafe {
-            nix::libc::kill(-pgid, nix::libc::SIGKILL);
-        }
+        let _ = monkeyshell_platform::process::kill_process_group(pgid as u32);
         let cleared = wait_until(test_timeout(), || {
             tick += 1;
             let pane = app.panes.get_mut(&pane_id).unwrap();

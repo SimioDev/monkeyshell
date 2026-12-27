@@ -75,7 +75,7 @@ mod tests {
     fn the_watcher_follows_the_set_of_panes() {
         let mut app = crate::test_support::test_app("watch_follows_panes");
         app.start_pty_watch();
-        let expected: Vec<std::os::fd::RawFd> = {
+        let expected: Vec<monkeyshell_pty::WatchFd> = {
             let mut fds: Vec<_> = app.panes.values().map(|pane| pane.pty.raw_fd()).collect();
             fds.sort_unstable();
             fds

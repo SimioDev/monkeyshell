@@ -151,12 +151,12 @@ pub(crate) fn deliver(plan: &AgentStatusPlan, proc_root: &Path, start_pid: i32) 
 }
 
 fn own_parent_pid() -> i32 {
-    parent_pid(Path::new("/proc"), std::process::id() as i32).unwrap_or(0)
+    parent_pid(monkeyshell_platform::process::proc_root(), std::process::id() as i32).unwrap_or(0)
 }
 
 pub(crate) fn run(args: &[String]) {
     let plan = plan_agent_status(args, &|key| std::env::var(key).ok());
-    deliver(&plan, Path::new("/proc"), own_parent_pid());
+    deliver(&plan, monkeyshell_platform::process::proc_root(), own_parent_pid());
     if !plan.stdout.is_empty() {
         println!("{}", plan.stdout);
     }

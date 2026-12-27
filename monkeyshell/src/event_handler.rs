@@ -15,8 +15,9 @@ impl ApplicationHandler<crate::wake::AppEvent> for App {
             .with_fullscreen(self.window_plan.fullscreen_mode())
             .with_decorations(!self.window_plan.borderless)
             .with_transparent(true)
-            .with_window_icon(app_icon())
-            .with_name("monkeyshell", "monkeyshell");
+            .with_window_icon(app_icon());
+        #[cfg(target_os = "linux")]
+        let window_attrs = window_attrs.with_name("monkeyshell", "monkeyshell");
         let window = event_loop
             .create_window(window_attrs)
             .expect("failed to create window");

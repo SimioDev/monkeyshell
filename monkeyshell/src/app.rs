@@ -228,7 +228,7 @@ pub(crate) close_dont_ask_again: bool,
     pub(crate) ui_waiters: Vec<crate::ui_control::UiWaiter>,
     pub(crate) latency_probe: crate::latency_probe::LatencyProbe,
     pub(crate) pty_watch: Option<monkeyshell_pty::PtyWatch>,
-    pub(crate) watched_fds: Vec<std::os::fd::RawFd>,
+    pub(crate) watched_fds: Vec<monkeyshell_pty::WatchFd>,
     pub(crate) last_activity: Instant,
     pub(crate) single_instance: Option<crate::single_instance::SingleInstance>,
     pub(crate) window_plan: crate::window_options::WindowPlan,
@@ -254,7 +254,7 @@ impl App {
         request: &crate::cli::LaunchRequest,
     ) -> Result<(App, Vec<String>), String> {
         let default_cwd = crate::session::configured_working_directory(&config.terminal);
-        let env_shell = std::env::var("SHELL").ok();
+        let env_shell = monkeyshell_platform::shell::env_shell();
         let plan = PaneLaunch::from_request(request, &config, default_cwd, env_shell.as_deref())?;
         let mut warnings = plan.warnings;
         let layout = match request.layout.as_deref() {
@@ -2347,7 +2347,7 @@ close_dont_ask_again: false,
         let Some(watch) = self.pty_watch.as_ref() else {
             return;
         };
-        let mut fds: Vec<std::os::fd::RawFd> = self.panes.values().map(|pane| pane.pty.raw_fd()).collect();
+        let mut fds: Vec<monkeyshell_pty::WatchFd> = self.panes.values().map(|pane| pane.pty.raw_fd()).collect();
         fds.sort_unstable();
         if fds != self.watched_fds {
             watch.set_fds(fds.clone());

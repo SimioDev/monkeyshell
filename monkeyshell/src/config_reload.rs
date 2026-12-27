@@ -17,8 +17,7 @@ pub(crate) struct Stamp {
 }
 
 fn file_identity(meta: &std::fs::Metadata) -> u64 {
-    use std::os::unix::fs::MetadataExt;
-    meta.ino()
+    monkeyshell_platform::fs_private::file_id(meta)
 }
 
 fn stamp_of(path: &Path) -> Option<Stamp> {

@@ -142,7 +142,7 @@ impl App {
     }
 
     pub(crate) fn duplicate_ssh_session(&mut self, pane: PaneId) {
-        if let Err(message) = self.duplicate_ssh_session_with(pane, Path::new("/proc")) {
+        if let Err(message) = self.duplicate_ssh_session_with(pane, monkeyshell_platform::process::proc_root()) {
             self.push_toast(monkeyshell_ui::toast::ToastKind::Error, tr("toast.ssh_failed"), Some(&message), None);
         }
     }

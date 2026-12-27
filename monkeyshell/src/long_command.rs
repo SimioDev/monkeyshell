@@ -71,13 +71,7 @@ pub(crate) fn build_notice(command: Option<&str>, exit_code: Option<i32>, durati
 }
 
 pub(crate) fn send_notice(notice: &LongCommandNotice) {
-    let _ = std::process::Command::new("notify-send")
-        .arg("-a")
-        .arg("MonkeyShell")
-        .arg("--")
-        .arg(&notice.title)
-        .arg(&notice.body)
-        .spawn();
+    let _ = monkeyshell_platform::notify::notify(&notice.title, &notice.body);
 }
 
 #[cfg(test)]

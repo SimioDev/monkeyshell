@@ -1,5 +1,4 @@
 use std::ffi::OsString;
-use std::path::PathBuf;
 
 use monkeyshell_config::TerminalSettings;
 use monkeyshell_pty::{expand_working_directory, find_executable};
@@ -13,7 +12,7 @@ pub fn validate(settings: &TerminalSettings) -> Vec<String> {
             issues.push(monkeyshell_ui::tr_args("prefs.shell_not_found", &[("shell", shell)]));
         }
     }
-    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let home = monkeyshell_platform::dirs::home_dir();
     if let Some(dir) = expand_working_directory(&settings.working_directory, home.as_deref())
         && !dir.is_dir()
     {
@@ -28,6 +27,7 @@ pub fn validate(settings: &TerminalSettings) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     #[test]
     fn defaults_have_no_issues() {

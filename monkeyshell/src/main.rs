@@ -16,6 +16,11 @@ mod completion_ui;
 mod config_reload;
 mod branch_cache;
 mod context_menu;
+mod control_request;
+#[cfg(unix)]
+mod control_socket;
+#[cfg(not(unix))]
+#[path = "control_socket_unsupported.rs"]
 mod control_socket;
 mod drop_paste;
 mod open_request;
@@ -36,6 +41,10 @@ mod pane_titles;
 mod palette;
 mod preferences_panel;
 mod remote_session;
+#[cfg(unix)]
+mod single_instance;
+#[cfg(not(unix))]
+#[path = "single_instance_unsupported.rs"]
 mod single_instance;
 mod ssh_hosts;
 mod ssh_launch;
@@ -70,6 +79,7 @@ use winit::application::ApplicationHandler;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{Key, ModifiersState, NamedKey};
+#[cfg(target_os = "linux")]
 use winit::platform::wayland::WindowAttributesExtWayland;
 use winit::window::{Icon, Window, WindowId};
 
@@ -343,13 +353,7 @@ fn col_in_any_span(col: u16, spans: &[(u16, u16)]) -> bool {
 fn notify_agent_status_change(pane_title: Option<&str>, status: AgentStatus) {
     let title = pane_title.unwrap_or(monkeyshell_ui::tr("agent.pane_fallback"));
     let body = monkeyshell_ui::tr_args("agent.notice.body", &[("name", title), ("status", agent_status_text(status))]);
-    let _ = std::process::Command::new("notify-send")
-        .arg("-a")
-        .arg("MonkeyShell")
-        .arg("--")
-        .arg(monkeyshell_ui::tr("agent.notice.title"))
-        .arg(body)
-        .spawn();
+    let _ = monkeyshell_platform::notify::notify(monkeyshell_ui::tr("agent.notice.title"), &body);
 }
 
 fn external_input_flash_active(started: Instant, now: Instant) -> bool {
@@ -448,6 +452,7 @@ fn read_clipboard(clipboard: &mut Option<arboard::Clipboard>) -> Option<String> 
     clipboard_handle(clipboard)?.get_text().ok()
 }
 
+#[cfg(target_os = "linux")]
 fn copy_to_primary(clipboard: &mut Option<arboard::Clipboard>, text: &str) {
     use arboard::{LinuxClipboardKind, SetExtLinux};
     if let Some(cb) = clipboard_handle(clipboard) {
@@ -455,9 +460,18 @@ fn copy_to_primary(clipboard: &mut Option<arboard::Clipboard>, text: &str) {
     }
 }
 
+#[cfg(not(target_os = "linux"))]
+fn copy_to_primary(_clipboard: &mut Option<arboard::Clipboard>, _text: &str) {}
+
+#[cfg(target_os = "linux")]
 fn read_primary(clipboard: &mut Option<arboard::Clipboard>) -> Option<String> {
     use arboard::{GetExtLinux, LinuxClipboardKind};
     clipboard_handle(clipboard)?.get().clipboard(LinuxClipboardKind::Primary).text().ok()
+}
+
+#[cfg(not(target_os = "linux"))]
+fn read_primary(_clipboard: &mut Option<arboard::Clipboard>) -> Option<String> {
+    None
 }
 
 fn paste_payload(bracketed: bool, text: &str) -> Vec<u8> {
@@ -483,7 +497,7 @@ fn open_url_in_browser(url: &str) {
     if !is_openable_url(url) {
         return;
     }
-    let _ = std::process::Command::new("xdg-open").arg(url).spawn();
+    let _ = monkeyshell_platform::open::open_url(url);
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -990,8 +1004,7 @@ fn run() -> i32 {
 }
 
 fn dirs_config_path() -> Option<PathBuf> {
-    let home = std::env::var_os("HOME")?;
-    Some(PathBuf::from(home).join(".config/monkeyshell/monkeyshell.toml"))
+    Some(monkeyshell_platform::dirs::config_dir()?.join("monkeyshell.toml"))
 }
 
 fn plugins_dir_for(config_path: &std::path::Path) -> PathBuf {

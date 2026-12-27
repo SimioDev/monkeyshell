@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::panic::AssertUnwindSafe;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
@@ -215,7 +215,7 @@ impl App {
             self.close_completion();
             return;
         }
-        let Some(cwd) = crate::completion::pane_cwd(pane.vt.cwd(), pane.pty.pid(), Path::new("/proc")) else {
+        let Some(cwd) = crate::completion::pane_cwd(pane.vt.cwd(), pane.pty.pid(), monkeyshell_platform::process::proc_root()) else {
             return;
         };
         let request = Request {
@@ -430,6 +430,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
     use crate::completion::Kind;
     use crate::test_support::{TestDir, start_foreground_job, test_app, test_app_with, test_config, test_timeout, wait_until};
     use winit::event::ElementState;

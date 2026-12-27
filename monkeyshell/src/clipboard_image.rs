@@ -1,5 +1,4 @@
 use std::io::{Read, Write};
-use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -171,7 +170,6 @@ impl ImageStore {
     }
 
     fn ensure_dir(&self) -> std::io::Result<()> {
-        let uid = linux::current_uid();
         let mut missing = Vec::new();
         let mut cursor = Some(self.dir.as_path());
         while let Some(dir) = cursor {
@@ -182,18 +180,18 @@ impl ImageStore {
             cursor = dir.parent();
         }
         for dir in missing.iter().rev() {
-            match std::fs::DirBuilder::new().mode(0o700).create(dir) {
+            match monkeyshell_platform::fs_private::create_dir_with_mode(dir, 0o700) {
                 Ok(()) => {}
                 Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {}
                 Err(err) => return Err(err),
             }
         }
         let meta = self.dir.symlink_metadata()?;
-        if !meta.is_dir() || meta.uid() != uid {
+        if !meta.is_dir() || !monkeyshell_platform::fs_private::is_owned_by_current_user(&meta) {
             return Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "unsafe image directory"));
         }
-        if meta.permissions().mode() & 0o777 != 0o700 {
-            std::fs::set_permissions(&self.dir, std::fs::Permissions::from_mode(0o700))?;
+        if monkeyshell_platform::fs_private::mode_of(&self.dir)? & 0o777 != 0o700 {
+            monkeyshell_platform::fs_private::set_mode(&self.dir, 0o700)?;
         }
         Ok(())
     }
@@ -205,7 +203,8 @@ impl ImageStore {
         self.ensure_dir()?;
         for _ in 0..8 {
             let path = self.dir.join(format!("{}.{extension}", random_id()?));
-            match std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&path) {
+            let mut options = std::fs::OpenOptions::new();
+            match monkeyshell_platform::fs_private::with_mode(options.write(true).create_new(true), 0o600).open(&path) {
                 Ok(mut file) => {
                     if let Err(err) = file.write_all(bytes) {
                         let _ = std::fs::remove_file(&path);
@@ -262,8 +261,6 @@ fn random_id() -> std::io::Result<String> {
 }
 
 mod linux {
-    use std::io::Read;
-    use std::os::unix::fs::PermissionsExt;
     use std::path::PathBuf;
 
     use super::{COMMAND_TIMEOUT, CommandImageSource, ProcessRunner};
@@ -271,17 +268,13 @@ mod linux {
     pub(super) fn images_dir() -> PathBuf {
         let base = match std::env::var_os("XDG_RUNTIME_DIR").filter(|value| !value.is_empty()) {
             Some(runtime) => PathBuf::from(runtime).join("monkeyshell"),
-            None => std::env::temp_dir().join(format!("monkeyshell-{}", current_uid())),
+            None => std::env::temp_dir().join(format!("monkeyshell-{}", monkeyshell_platform::fs_private::user_tag())),
         };
         base.join("images")
     }
 
-    pub(super) fn current_uid() -> u32 {
-        nix::unistd::Uid::current().as_raw()
-    }
-
     pub(super) fn fill_random(bytes: &mut [u8]) -> std::io::Result<()> {
-        std::fs::File::open("/dev/urandom")?.read_exact(bytes)
+        monkeyshell_platform::random::fill(bytes)
     }
 
     pub(super) fn detect_image_source() -> CommandImageSource {
@@ -304,7 +297,7 @@ pub(crate) fn find_in_path(name: &str, path_var: Option<&std::ffi::OsStr>) -> Op
     let path_var = path_var?;
     std::env::split_paths(path_var)
         .map(|dir| dir.join(name))
-        .find(|candidate| candidate.metadata().is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0))
+        .find(|candidate| monkeyshell_platform::fs_private::is_executable(candidate))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -447,6 +440,8 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::linux::{Backend, find_in_path};
+    #[cfg(unix)]
+    use std::os::unix::fs::PermissionsExt;
     use super::*;
     use crate::test_support::{TestDir, test_app};
     use std::sync::Arc;

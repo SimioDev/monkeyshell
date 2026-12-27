@@ -48,7 +48,7 @@ impl App {
 
     pub(crate) fn agent_rows(&mut self) -> Vec<AgentRow> {
         let snapshots = self.agent_snapshots();
-        let home = std::env::var("HOME").ok();
+        let home = monkeyshell_platform::dirs::home_dir().and_then(|home| home.into_os_string().into_string().ok());
         let show_branch = self.config.features.pane_branch;
         let now = Instant::now();
         let cache = &mut self.branch_cache;

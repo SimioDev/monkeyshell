@@ -1,4 +1,3 @@
-use std::os::unix::process::ExitStatusExt;
 use std::process::ExitStatus;
 use std::time::Duration;
 
@@ -93,7 +92,7 @@ impl RestartTracker {
 }
 
 pub fn exit_code_of(status: ExitStatus) -> i32 {
-    status.code().or_else(|| status.signal().map(|signal| 128 + signal)).unwrap_or(-1)
+    monkeyshell_platform::process::exit_code_of(status)
 }
 
 pub const TERMINAL_STATE_RESET: &str = "\x1b[?1049l\x1b[?1047l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1004l\x1b[?1005l\x1b[?1006l\x1b[?2004l\x1b[?1l\x1b>\x1b[?7h\x1b[?25h\x1b[0m";
@@ -237,8 +236,10 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn exit_code_reports_status_codes_and_signals() {
+        use std::os::unix::process::ExitStatusExt;
         assert_eq!(exit_code_of(ExitStatus::from_raw(3 << 8)), 3);
         assert_eq!(exit_code_of(ExitStatus::from_raw(9)), 137);
     }

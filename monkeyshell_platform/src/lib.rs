@@ -7,6 +7,7 @@ pub mod ipc;
 pub mod notify;
 pub mod open;
 pub mod process;
+pub mod random;
 pub mod shell;
 
 pub use error::PlatformError;

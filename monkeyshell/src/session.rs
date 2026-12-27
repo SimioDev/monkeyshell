@@ -198,7 +198,7 @@ impl Pane {
         self.agent_tracker.mark_polled(now);
         let root_is_command = self.launch.as_ref().is_some_and(|launch| launch.spec.is_some()) && self.exit_code.is_none();
         let job = if self.pty.has_foreground_job() || root_is_command { self.pty.foreground_pgid() } else { None };
-        if self.agent_tracker.poll(job, settings, Path::new("/proc")) {
+        if self.agent_tracker.poll(job, settings, monkeyshell_platform::process::proc_root()) {
             self.vt.drop_transient_agent_status();
         }
         self.vt.set_heuristic_profile(heuristic_profile_for(settings, self.agent_tracker.agent()));
@@ -326,7 +326,7 @@ impl Pane {
 }
 
 pub fn configured_working_directory(terminal: &TerminalSettings) -> Option<PathBuf> {
-    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let home = monkeyshell_platform::dirs::home_dir();
     expand_working_directory(&terminal.working_directory, home.as_deref())
 }
 

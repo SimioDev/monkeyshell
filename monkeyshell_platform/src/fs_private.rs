@@ -70,6 +70,27 @@ pub fn is_executable(path: &Path) -> bool {
 }
 
 #[cfg(unix)]
+pub fn is_owned_by_current_user(meta: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    meta.uid() == crate::ipc::current_uid()
+}
+
+#[cfg(not(unix))]
+pub fn is_owned_by_current_user(_meta: &std::fs::Metadata) -> bool {
+    true
+}
+
+#[cfg(unix)]
+pub fn user_tag() -> String {
+    crate::ipc::current_uid().to_string()
+}
+
+#[cfg(not(unix))]
+pub fn user_tag() -> String {
+    std::env::var("USERNAME").unwrap_or_else(|_| "user".to_string())
+}
+
+#[cfg(unix)]
 pub fn file_id(meta: &std::fs::Metadata) -> u64 {
     use std::os::unix::fs::MetadataExt;
     meta.ino()
@@ -114,6 +135,13 @@ mod tests {
         assert!(is_executable(&path));
         assert!(!is_executable(dir.path()));
         assert!(!is_executable(&dir.path().join("missing")));
+    }
+
+    #[test]
+    fn files_we_create_are_owned_by_the_current_user() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(is_owned_by_current_user(&std::fs::metadata(dir.path()).unwrap()));
+        assert!(!user_tag().is_empty());
     }
 
     #[test]

@@ -1,5 +1,4 @@
 use std::io::{BufRead, BufReader, Write};
-use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -7,23 +6,14 @@ use std::thread;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
-use nix::sys::socket::{getsockopt, sockopt::PeerCredentials};
-use nix::unistd::Uid;
+use monkeyshell_platform::fs_private::set_mode;
+use monkeyshell_platform::ipc::{self, peer_is_same_user};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::ui_control::UiOp;
 
-pub enum ControlRequest {
-    ListTabs { reply: Sender<Value> },
-    ListPanes { tab_id: usize, reply: Sender<Value> },
-    ReadPane { pane_id: u64, lines: Option<usize>, reply: Sender<Value> },
-    ReadBlock { pane_id: u64, block_id: i64, reply: Sender<Value> },
-    SendInput { pane_id: u64, bytes: Vec<u8>, reply: Sender<Value> },
-    Subscribe { pane_id: u64, ack: Sender<Value>, events: Sender<Value> },
-    ActivityLog { reply: Sender<Value> },
-    Ui { op: UiOp, reply: Sender<Value> },
-}
+pub use crate::control_request::ControlRequest;
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
@@ -75,32 +65,24 @@ impl Drop for ControlSocketServer {
 fn bind_and_serve(socket_path: PathBuf) -> std::io::Result<ControlSocketServer> {
     if let Some(parent) = socket_path.parent() {
         std::fs::create_dir_all(parent)?;
-        let _ = std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700));
+        let _ = set_mode(parent, 0o700);
     }
     let _ = std::fs::remove_file(&socket_path);
     let listener = UnixListener::bind(&socket_path)?;
-    std::fs::set_permissions(&socket_path, std::fs::Permissions::from_mode(0o600))?;
+    set_mode(&socket_path, 0o600)?;
 
     let (requests_tx, requests_rx) = mpsc::channel();
-    let our_uid = Uid::current();
+    let our_uid = ipc::current_uid();
     thread::spawn(move || accept_loop(listener, requests_tx, our_uid));
 
     Ok(ControlSocketServer { requests: requests_rx, socket_path })
 }
 
 fn default_socket_path() -> PathBuf {
-    runtime_base_dir().join("monkeyshell").join(format!("control-{}.sock", std::process::id()))
+    monkeyshell_platform::dirs::runtime_base_dir().join("monkeyshell").join(format!("control-{}.sock", std::process::id()))
 }
 
-pub(crate) fn runtime_base_dir() -> PathBuf {
-    if let Some(dir) = std::env::var_os("XDG_RUNTIME_DIR") {
-        return PathBuf::from(dir);
-    }
-    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"));
-    home.join(".local/state")
-}
-
-fn accept_loop(listener: UnixListener, requests: Sender<ControlRequest>, our_uid: Uid) {
+fn accept_loop(listener: UnixListener, requests: Sender<ControlRequest>, our_uid: u32) {
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
         if !peer_is_same_user(&stream, our_uid) {
@@ -109,18 +91,6 @@ fn accept_loop(listener: UnixListener, requests: Sender<ControlRequest>, our_uid
         let requests = requests.clone();
         thread::spawn(move || handle_connection(stream, requests));
     }
-}
-
-fn peer_uid(stream: &UnixStream) -> Option<u32> {
-    getsockopt(stream, PeerCredentials).ok().map(|creds| creds.uid())
-}
-
-pub(crate) fn is_same_user(peer_uid: Option<u32>, our_uid: u32) -> bool {
-    peer_uid == Some(our_uid)
-}
-
-pub(crate) fn peer_is_same_user(stream: &UnixStream, our_uid: Uid) -> bool {
-    is_same_user(peer_uid(stream), our_uid.as_raw())
 }
 
 fn handle_connection(stream: UnixStream, requests: Sender<ControlRequest>) {
@@ -247,6 +217,7 @@ fn write_line(writer: &mut UnixStream, value: &Value) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use monkeyshell_platform::ipc::is_same_user;
     use std::os::unix::net::UnixListener as StdUnixListener;
 
     #[test]
@@ -364,11 +335,11 @@ mod tests {
         let _client = UnixStream::connect(&socket_path).unwrap();
         let server_side = acceptor.join().unwrap().unwrap();
 
-        let our_uid = Uid::current();
-        assert_eq!(peer_uid(&server_side), Some(our_uid.as_raw()));
+        let our_uid = ipc::current_uid();
+        assert_eq!(ipc::peer_uid(&server_side), Some(our_uid));
         assert!(peer_is_same_user(&server_side, our_uid));
 
-        let wrong_uid = Uid::from_raw(our_uid.as_raw().wrapping_add(1));
+        let wrong_uid = our_uid.wrapping_add(1);
         assert!(!peer_is_same_user(&server_side, wrong_uid));
 
         let _ = std::fs::remove_file(&socket_path);
@@ -389,8 +360,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
 
         let server = bind_and_serve(socket_path.clone()).unwrap();
-        let metadata = std::fs::metadata(&socket_path).unwrap();
-        assert_eq!(metadata.permissions().mode() & 0o777, 0o600);
+        assert_eq!(monkeyshell_platform::fs_private::mode_of(&socket_path).unwrap() & 0o777, 0o600);
 
         drop(server);
         assert!(!socket_path.exists());

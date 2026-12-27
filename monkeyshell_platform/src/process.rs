@@ -1,5 +1,5 @@
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, ExitStatus};
 
 use crate::PlatformError;
 
@@ -42,6 +42,17 @@ pub fn is_alive(pid: i32) -> bool {
         Ok(stat) => stat.rsplit(')').next().and_then(|rest| rest.trim().chars().next()).is_some_and(|state| state != 'Z'),
         Err(_) => false,
     }
+}
+
+#[cfg(unix)]
+pub fn exit_code_of(status: ExitStatus) -> i32 {
+    use std::os::unix::process::ExitStatusExt;
+    status.code().or_else(|| status.signal().map(|signal| 128 + signal)).unwrap_or(-1)
+}
+
+#[cfg(not(unix))]
+pub fn exit_code_of(status: ExitStatus) -> i32 {
+    status.code().unwrap_or(-1)
 }
 
 #[cfg(unix)]
@@ -100,5 +111,17 @@ mod tests {
         assert!(self_open_fd_count().is_none());
         assert!(command_line_of(1).is_none());
         assert!(!is_alive(1));
+    }
+}
+
+#[cfg(all(test, unix))]
+mod exit_tests {
+    use super::*;
+    use std::os::unix::process::ExitStatusExt;
+
+    #[test]
+    fn exit_code_reports_status_codes_and_signals() {
+        assert_eq!(exit_code_of(ExitStatus::from_raw(3 << 8)), 3);
+        assert_eq!(exit_code_of(ExitStatus::from_raw(9)), 137);
     }
 }

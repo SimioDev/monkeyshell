@@ -210,7 +210,7 @@ impl App {
         if tag == "reveal" {
             let dir = self.config_path.parent().map(std::path::Path::to_path_buf);
             if let Some(dir) = dir {
-                let _ = std::process::Command::new("xdg-open").arg(dir).spawn();
+                let _ = monkeyshell_platform::open::open_path(&dir);
             }
         } else if let Some(index) = tag.strip_prefix("tab:").and_then(|n| n.parse::<usize>().ok())
             && index < self.tabs.len()
@@ -264,9 +264,7 @@ impl App {
             _ => return None,
         };
         let pgid = self.panes.get(&pane_id)?.pty.foreground_pgid()?;
-        let raw = std::fs::read_to_string(format!("/proc/{pgid}/cmdline"))
-            .ok()
-            .or_else(|| std::fs::read_to_string(format!("/proc/{pgid}/comm")).ok())?;
+        let raw = monkeyshell_platform::process::command_line_of(pgid)?;
         sanitize_process_name(&raw)
     }
 

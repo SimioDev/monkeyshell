@@ -187,7 +187,7 @@ impl App {
     }
 
     pub(crate) fn pane_folder_label(&self, pane_id: PaneId) -> String {
-        let home = std::env::var("HOME").ok();
+        let home = monkeyshell_platform::dirs::home_dir().and_then(|home| home.into_os_string().into_string().ok());
         self.panes
             .get(&pane_id)
             .and_then(|pane| pane.vt.cwd().filter(|cwd| !cwd.is_empty()).map(|cwd| crate::agents::abbreviate_home(cwd, home.as_deref())))
