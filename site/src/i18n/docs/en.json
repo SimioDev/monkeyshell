@@ -1054,6 +1054,154 @@
           ]
         }
       ]
+    },
+    "mcp": {
+      "title": "MCP",
+      "short": "MCP",
+      "meta": "MCP guide | MonkeyShell",
+      "description": "Let AI agents use MonkeyShell as a tool: the monkeyshell mcp server, its five tools, the permission dialogs, the threat model and how to register it in Claude Code, Codex and OpenCode.",
+      "card": "Five tools for agents, permission dialogs, threat model and setup.",
+      "lede": "monkeyshell mcp is a Model Context Protocol server over stdio. An agent started in a MonkeyShell pane can see its own pane, open a command in a new tab, leave you a notice or ask you a question. Anything that runs code or reads another pane waits for your click.",
+      "sections": [
+        {
+          "id": "tools",
+          "h": "Tools",
+          "next": true,
+          "blocks": [
+            {
+              "t": "table",
+              "head": [
+                "Tool",
+                "What it does",
+                "Your approval"
+              ],
+              "rows": [
+                [
+                  "terminal_list_panes",
+                  "Lists your own pane and the panes you opened. all=true lists every pane.",
+                  "Only for all=true"
+                ],
+                [
+                  "terminal_read",
+                  "Last lines or last command block of a pane, size capped and cleaned of control sequences.",
+                  "Only for panes that are not yours"
+                ],
+                [
+                  "terminal_run",
+                  "Runs a shell command in a new background tab and returns its pane id. It never types into a pane you work in.",
+                  "Always, with the full command"
+                ],
+                [
+                  "terminal_notify",
+                  "Shows a notice in the window, one per 1.5 seconds per pane.",
+                  "No"
+                ],
+                [
+                  "terminal_ask_user",
+                  "Asks a question with options or text and returns your answer, with a timeout.",
+                  "It is the dialog"
+                ]
+              ]
+            },
+            {
+              "t": "p",
+              "html": "The server speaks protocol <code>2026-07-28</code> (<code>server/discover</code>, per request <code>_meta</code>) and the <code>initialize</code> handshake of <code>2025-11-25</code> and older. It needs a running MonkeyShell and an agent started from one of its panes, because each pane exports <code>MONKEYSHELL_PANE_ID</code> and <code>MONKEYSHELL_CONTROL_SOCKET</code>."
+            }
+          ]
+        },
+        {
+          "id": "permissions",
+          "h": "What you see and decide",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Running a command and reading another pane open a modal dialog with the full command, who asks and three buttons: <strong>Allow once</strong>, <strong>Allow for this session</strong> and <strong>Deny</strong>. Focus starts on Deny; <kbd>Esc</kbd>, a click outside or two minutes without an answer deny. The terminal receives no keys while a dialog is open."
+            },
+            {
+              "t": "ul",
+              "items": [
+                "Session grants live in memory only and end when the requesting pane closes. A run grant lets that pane start more commands without a dialog (the toast and the log remain), so pick Allow once when unsure.",
+                "Panes an agent opened with <code>terminal_run</code> are readable by that agent without asking, because you approved the command.",
+                "Approved runs and reads show a toast, and every request is written to the activity log of the control socket (<code>activity_log</code>). There is no log viewer in the window yet.",
+                "Output is stripped of escape sequences, control characters and invisible direction marks, and every string is size capped."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "config",
+          "h": "Settings",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Both keys are in Preferences, Features. <code>enabled = false</code> makes every tool answer “disabled by the user”."
+            },
+            {
+              "t": "code",
+              "id": "mcp-config"
+            },
+            {
+              "t": "cfg",
+              "section": "mcp"
+            }
+          ]
+        },
+        {
+          "id": "register",
+          "h": "Register it",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Claude Code (checked with 2.1.358):"
+            },
+            {
+              "t": "code",
+              "id": "mcp-claude"
+            },
+            {
+              "t": "p",
+              "html": "Codex. Its default tool timeout is 60 seconds, shorter than a dialog nobody answered yet, so raise it. Format taken from the Codex documentation and not run here."
+            },
+            {
+              "t": "code",
+              "id": "mcp-codex"
+            },
+            {
+              "t": "p",
+              "html": "OpenCode. <code>opencode mcp add --global monkeyshell -- monkeyshell mcp</code> writes this shape; the connection itself was not tested."
+            },
+            {
+              "t": "code",
+              "id": "mcp-opencode"
+            }
+          ]
+        },
+        {
+          "id": "threat",
+          "h": "Threat model",
+          "blocks": [
+            {
+              "t": "note",
+              "kind": "warn",
+              "html": "MCP is a control over agents that obey instructions they should not, for example from a web page or an issue. It is <strong>not</strong> a boundary against malicious local code: any process of your user can open the control socket and use its older operations without a dialog, and an agent that can run shell commands in its pane can do the same. <code>MONKEYSHELL_PANE_ID</code> and the agent name in the dialog are claims made by the agent."
+            },
+            {
+              "t": "p",
+              "html": "An approved command runs with all your privileges. The full threat model is in <code>docs/mcp.md</code>."
+            }
+          ]
+        },
+        {
+          "id": "uninstall",
+          "h": "Uninstall",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Remove the server from each agent (<code>claude mcp remove monkeyshell</code>, the <code>[mcp_servers.monkeyshell]</code> table of Codex, the <code>monkeyshell</code> entry of OpenCode) or set <code>[mcp] enabled = false</code> to keep the registration and refuse every tool. Nothing else is installed."
+            }
+          ]
+        }
+      ]
     }
   },
   "cfg": {
@@ -1446,6 +1594,16 @@
       "notes": {
         "range": "A text of up to 256 characters",
         "d": "Shown under the name in Preferences."
+      }
+    },
+    "mcp": {
+      "enabled": {
+        "range": "true or false",
+        "d": "Lets AI agents started in a pane use the MCP tools. When false every tool answers that MCP is disabled by the user. Read live by the window."
+      },
+      "allow_remember": {
+        "range": "true or false",
+        "d": "Offers Allow for this session in permission dialogs. Grants live in memory and end when the pane closes. When false only Allow once is offered."
       }
     }
   },

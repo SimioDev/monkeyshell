@@ -59,6 +59,19 @@ pub(crate) struct McpState {
     pub dirty: bool,
 }
 
+fn last_lines(text: &str, count: usize) -> &str {
+    let mut seen = 0;
+    for (index, byte) in text.bytes().enumerate().rev() {
+        if byte == b'\n' {
+            seen += 1;
+            if seen == count {
+                return &text[index + 1..];
+            }
+        }
+    }
+    text
+}
+
 fn failure(code: &str, message: String) -> Value {
     json!({"ok": false, "code": code, "error": message})
 }
@@ -328,10 +341,12 @@ impl App {
                 None => String::new(),
             }
         } else {
-            pane.vt.recent_text(Some(*lines))
+            pane.vt.recent_text(Some(lines.saturating_add(pane.rows as usize)))
         };
         let cleaned = sanitize(&raw);
-        let (text, truncated) = tail_chars(cleaned.trim_end(), *max_chars);
+        let trimmed = cleaned.trim_end();
+        let wanted = if *last_block { trimmed } else { last_lines(trimmed, *lines) };
+        let (text, truncated) = tail_chars(wanted, *max_chars);
         let mut result = json!({"pane_id": target, "text": text, "truncated": truncated});
         if let (Some(result), Some(extra)) = (result.as_object_mut(), extra.as_object()) {
             result.extend(extra.clone());
@@ -586,6 +601,26 @@ mod tests {
         assert!(text.contains("visible red text"), "{text}");
         assert!(!text.contains('\u{1b}') && !text.contains("evil"));
         assert!(app.mcp.prompts.is_empty());
+    }
+
+    #[test]
+    fn the_last_n_lines_skip_the_blank_rows_below_the_content() {
+        let mut app = test_app("mcp-read-lines");
+        let first = first_pane(&app);
+        feed(&mut app, first, "one\r\ntwo\r\nthree\r\n");
+        let reply = call(&mut app, first, "terminal_read", json!({"lines": 2})).try_recv().unwrap();
+        let text = reply["result"]["text"].as_str().unwrap();
+        assert!(text.ends_with("two\nthree"), "{text:?}");
+        assert!(!text.contains("one"), "{text:?}");
+    }
+
+    #[test]
+    fn last_lines_handles_short_and_exact_inputs() {
+        assert_eq!(last_lines("a\nb\nc", 2), "b\nc");
+        assert_eq!(last_lines("a\nb", 5), "a\nb");
+        assert_eq!(last_lines("a\nb\nc", 3), "a\nb\nc");
+        assert_eq!(last_lines("", 3), "");
+        assert_eq!(last_lines("é\nü", 1), "ü");
     }
 
     #[test]

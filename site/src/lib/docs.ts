@@ -1,4 +1,4 @@
-export const GUIDES = ['configuration', 'keybindings', 'plugins', 'panes', 'claude', 'ssh'] as const;
+export const GUIDES = ['configuration', 'keybindings', 'plugins', 'panes', 'claude', 'ssh', 'mcp'] as const;
 export type Guide = (typeof GUIDES)[number];
 
 export type CfgRow = { k: string; type: string; def: string; next?: boolean };
@@ -157,6 +157,15 @@ export const CONFIG: CfgSection[] = [
       { k: 'ssh', type: 'bool', def: 'true' },
       { k: 'kube', type: 'bool', def: 'true' },
       { k: 'paths', type: 'bool', def: 'true' },
+    ],
+  },
+  {
+    id: 'mcp',
+    head: '[mcp]',
+    next: true,
+    rows: [
+      { k: 'enabled', type: 'bool', def: 'true', next: true },
+      { k: 'allow_remember', type: 'bool', def: 'true', next: true },
     ],
   },
   {
@@ -387,6 +396,45 @@ show_usage = false
     lang: 'bash',
     title: 'shell',
     code: `MONKEYSHELL_CLAUDE_BIN=/path/to/claude monkeyshell
+`,
+  },
+  'mcp-claude': {
+    lang: 'bash',
+    title: 'shell',
+    code: `claude mcp add monkeyshell -- monkeyshell mcp
+`,
+  },
+  'mcp-codex': {
+    lang: 'toml',
+    title: '~/.codex/config.toml',
+    code: `[mcp_servers.monkeyshell]
+command = "monkeyshell"
+args = ["mcp"]
+tool_timeout_sec = 180
+`,
+  },
+  'mcp-opencode': {
+    lang: 'json',
+    title: 'opencode.json',
+    code: `{
+  "mcp": {
+    "servers": {
+      "monkeyshell": {
+        "type": "local",
+        "command": ["monkeyshell", "mcp"],
+        "timeout": { "execution": 180000 }
+      }
+    }
+  }
+}
+`,
+  },
+  'mcp-config': {
+    lang: 'toml',
+    title: 'monkeyshell.toml',
+    code: `[mcp]
+enabled = true
+allow_remember = true
 `,
   },
   'config-path': {

@@ -295,3 +295,11 @@ and mouse events through the same handlers as `WindowEvent`s.
 
 Screenshots add `COPY_SRC` to the surface usage when the adapter supports it
 and copy only when requested; the normal render path only tests one boolean.
+
+## `mcp_call` (used by `monkeyshell mcp`)
+
+```json
+{"op": "mcp_call", "pane": 3, "client": "claude-code", "tool": "terminal_read", "arguments": {"lines": 50}}
+```
+
+`pane` is the pane the agent runs in (`MONKEYSHELL_PANE_ID`), `tool` is one of `terminal_list_panes`, `terminal_read`, `terminal_run`, `terminal_notify` and `terminal_ask_user`, and `arguments` is the tool input. The window validates the arguments with the same limits as the MCP server, decides whether a dialog is needed, and answers only after the user did (the connection waits, up to the dialog timeout). A client that disconnects while waiting withdraws its dialog. Replies are `{"ok": true, "result": {...}}` or `{"ok": false, "code": "denied|timeout|cancelled|disabled|pane_not_found|invalid|unknown_tool|busy|rate_limited|run_failed", "error": "message in the interface language"}`. Like every verb it is served only to the same uid. `activity_log` entries now carry `kind` (`input`, `mcp_run`, `mcp_run_denied`, `mcp_read`, `mcp_read_denied`, `mcp_list`, `mcp_ask`, `mcp_notify`), `client` and `detail`. See `docs/mcp.md`.

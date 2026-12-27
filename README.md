@@ -37,6 +37,7 @@ GPU-accelerated terminal emulator for Linux/GNOME/Wayland, built in Rust on top 
 - Live config reload (`[features] config_hot_reload`, on by default): edits to the config file are applied to the running window within about a second (fonts, colors, cursor, shortcuts, language, features, terminal behaviour, assistant and agents). An invalid file keeps the last valid settings and shows a notice with the line. `monkeyshell config check [PATH]` validates a file without opening a window. See [docs/config.md](docs/config.md) for exactly what applies live.
 - Paste an image into an agent: with an image and no text on the clipboard, `Ctrl+Shift+V` saves it under `$XDG_RUNTIME_DIR/monkeyshell/images` (private, 20 MiB at most, removed after 24 hours) and types its quoted path so Claude Code, Codex or OpenCode can read it (`[terminal] paste_images = "path" | "off"`; needs `wl-paste` or `xclip`).
 - Environment completion (`[completion] mode = "off" | "on-demand" | "auto"`, default `on-demand`, shortcut `Ctrl+Shift+I`): a list next to the cursor with git branches, tags and remotes, package scripts, make and just targets, cargo subcommands and targets, ssh hosts, kubectl contexts, folders and files, found without a shell plugin and without running anything from the repository. It sits beside your shell's own completion: while the list is closed every key reaches the shell, and accepting writes only the missing text, quoted, never Enter. It needs OSC 133 prompt marks and acts only at the prompt. See [docs/completion.md](docs/completion.md).
+- MCP server for AI agents (`monkeyshell mcp`, [docs/mcp.md](docs/mcp.md)): an agent started in a pane (Claude Code, Codex, OpenCode) can list and read its own pane, open a command in a new tab, leave you a notice or ask you a question. Running a command or reading another pane always opens a dialog with the full command and Allow once / Allow for this session / Deny (Esc denies); grants live in memory and end when the pane closes. `[mcp] enabled` and `allow_remember`, switches in Preferences, Features. It is a control over agents that obey injected instructions, not a boundary against malicious local code: any process of your user can still open the control socket.
 
 ## Why MonkeyShell
 
@@ -131,6 +132,10 @@ Exit codes: 0 success, 1 the window could not start, 2 usage error or unknown pr
 ### Checking the config
 
 `monkeyshell config check [PATH]` validates the active config file, or `PATH`, without opening a window or touching a running instance. Each problem is printed as `file:line: error|warning: message` in the interface language; unknown keys are warnings. Exit codes: 0 clean, 1 warnings only, 2 errors.
+
+### MCP
+
+`monkeyshell mcp` is the MCP server (stdio) that agents use to work with the terminal they run in. Register it from a MonkeyShell pane with `claude mcp add monkeyshell -- monkeyshell mcp`; Codex and OpenCode snippets, the tools, the permission dialogs, the threat model and how to uninstall are in [docs/mcp.md](docs/mcp.md).
 
 ### SSH
 

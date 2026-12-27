@@ -1054,6 +1054,154 @@
           ]
         }
       ]
+    },
+    "mcp": {
+      "title": "MCP",
+      "short": "MCP",
+      "meta": "Guía de MCP | MonkeyShell",
+      "description": "Deja que los agentes de IA usen MonkeyShell como herramienta: el servidor monkeyshell mcp, sus cinco herramientas, los diálogos de permiso, el modelo de amenazas y cómo registrarlo en Claude Code, Codex y OpenCode.",
+      "card": "Cinco herramientas para agentes, diálogos de permiso, modelo de amenazas y puesta en marcha.",
+      "lede": "monkeyshell mcp es un servidor del Model Context Protocol por stdio. Un agente lanzado en un panel de MonkeyShell puede ver su propio panel, abrir un comando en una pestaña nueva, dejarte un aviso o hacerte una pregunta. Todo lo que ejecuta código o lee otro panel espera a tu clic.",
+      "sections": [
+        {
+          "id": "tools",
+          "h": "Herramientas",
+          "next": true,
+          "blocks": [
+            {
+              "t": "table",
+              "head": [
+                "Herramienta",
+                "Qué hace",
+                "Tu aprobación"
+              ],
+              "rows": [
+                [
+                  "terminal_list_panes",
+                  "Lista tu panel y los que abriste. all=true lista todos.",
+                  "Solo con all=true"
+                ],
+                [
+                  "terminal_read",
+                  "Últimas líneas o último bloque de comando de un panel, con tope de tamaño y sin secuencias de control.",
+                  "Solo para paneles que no son tuyos"
+                ],
+                [
+                  "terminal_run",
+                  "Ejecuta un comando de shell en una pestaña nueva en segundo plano y devuelve su id de panel. Nunca escribe en un panel donde trabajas.",
+                  "Siempre, con el comando completo"
+                ],
+                [
+                  "terminal_notify",
+                  "Muestra un aviso en la ventana, uno cada 1,5 segundos por panel.",
+                  "No"
+                ],
+                [
+                  "terminal_ask_user",
+                  "Hace una pregunta con opciones o texto y devuelve tu respuesta, con tiempo máximo.",
+                  "Es el propio diálogo"
+                ]
+              ]
+            },
+            {
+              "t": "p",
+              "html": "El servidor habla el protocolo <code>2026-07-28</code> (<code>server/discover</code>, <code>_meta</code> en cada petición) y el saludo <code>initialize</code> de <code>2025-11-25</code> y anteriores. Necesita un MonkeyShell en marcha y un agente lanzado desde uno de sus paneles, porque cada panel exporta <code>MONKEYSHELL_PANE_ID</code> y <code>MONKEYSHELL_CONTROL_SOCKET</code>."
+            }
+          ]
+        },
+        {
+          "id": "permissions",
+          "h": "Qué ves y qué decides",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Ejecutar un comando y leer otro panel abren un diálogo modal con el comando completo, quién lo pide y tres botones: <strong>Permitir una vez</strong>, <strong>Permitir durante esta sesión</strong> y <strong>Denegar</strong>. El foco empieza en Denegar; <kbd>Esc</kbd>, un clic fuera o dos minutos sin respuesta deniegan. El terminal no recibe teclas mientras hay un diálogo abierto."
+            },
+            {
+              "t": "ul",
+              "items": [
+                "Las concesiones de sesión viven solo en memoria y terminan al cerrar el panel que las pidió. Una concesión de ejecución deja que ese panel lance más comandos sin diálogo (el aviso y el registro siguen), así que elige Permitir una vez si dudas.",
+                "Los paneles que un agente abrió con <code>terminal_run</code> los puede leer ese agente sin preguntar, porque aprobaste el comando.",
+                "Las ejecuciones y lecturas aprobadas muestran un aviso, y cada petición queda en el registro de actividad del socket de control (<code>activity_log</code>). Todavía no hay visor del registro en la ventana.",
+                "La salida se limpia de secuencias de escape, caracteres de control y marcas de dirección invisibles, y cada cadena tiene un tope de tamaño."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "config",
+          "h": "Ajustes",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Las dos claves están en Preferencias, Funciones. <code>enabled = false</code> hace que cada herramienta responda «desactivado por el usuario»."
+            },
+            {
+              "t": "code",
+              "id": "mcp-config"
+            },
+            {
+              "t": "cfg",
+              "section": "mcp"
+            }
+          ]
+        },
+        {
+          "id": "register",
+          "h": "Registrarlo",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Claude Code (comprobado con la 2.1.358):"
+            },
+            {
+              "t": "code",
+              "id": "mcp-claude"
+            },
+            {
+              "t": "p",
+              "html": "Codex. Su tiempo máximo por herramienta es 60 segundos, menos de lo que tarda un diálogo sin responder, así que súbelo. Formato tomado de la documentación de Codex y no probado aquí."
+            },
+            {
+              "t": "code",
+              "id": "mcp-codex"
+            },
+            {
+              "t": "p",
+              "html": "OpenCode. <code>opencode mcp add --global monkeyshell -- monkeyshell mcp</code> escribe esta forma; la conexión en sí no se probó."
+            },
+            {
+              "t": "code",
+              "id": "mcp-opencode"
+            }
+          ]
+        },
+        {
+          "id": "threat",
+          "h": "Modelo de amenazas",
+          "blocks": [
+            {
+              "t": "note",
+              "kind": "warn",
+              "html": "MCP es un control sobre agentes que obedecen instrucciones que no deberían, por ejemplo de una página web o una incidencia. <strong>No</strong> es una frontera frente a código local malicioso: cualquier proceso de tu usuario puede abrir el socket de control y usar sus operaciones anteriores sin diálogo, y un agente que pueda ejecutar comandos en su panel puede hacer lo mismo. <code>MONKEYSHELL_PANE_ID</code> y el nombre del agente en el diálogo son afirmaciones del propio agente."
+            },
+            {
+              "t": "p",
+              "html": "Un comando aprobado se ejecuta con todos tus privilegios. El modelo de amenazas completo está en <code>docs/mcp.md</code>."
+            }
+          ]
+        },
+        {
+          "id": "uninstall",
+          "h": "Desinstalar",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Quita el servidor de cada agente (<code>claude mcp remove monkeyshell</code>, la tabla <code>[mcp_servers.monkeyshell]</code> de Codex, la entrada <code>monkeyshell</code> de OpenCode) o pon <code>[mcp] enabled = false</code> para conservar el registro y rechazar toda herramienta. No se instala nada más."
+            }
+          ]
+        }
+      ]
     }
   },
   "cfg": {
@@ -1446,6 +1594,16 @@
       "notes": {
         "range": "Un texto de hasta 256 caracteres",
         "d": "Se muestra bajo el nombre en Preferencias."
+      }
+    },
+    "mcp": {
+      "enabled": {
+        "range": "true o false",
+        "d": "Permite que los agentes de IA lanzados en un panel usen las herramientas MCP. Con false cada herramienta responde que MCP está desactivado por el usuario. La ventana lo lee en vivo."
+      },
+      "allow_remember": {
+        "range": "true o false",
+        "d": "Ofrece Permitir durante esta sesión en los diálogos de permiso. Las concesiones viven en memoria y terminan al cerrar el panel. Con false solo se ofrece Permitir una vez."
       }
     }
   },
