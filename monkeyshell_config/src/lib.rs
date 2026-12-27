@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 mod agents;
 mod appearance;
 mod terminal;
+mod check;
 mod font;
 pub use font::FontSettings;
 mod ui;
@@ -43,11 +44,12 @@ pub use appearance::{
     MAX_INACTIVE_PANE_DIM, MIN_BLINK_INTERVAL_MS, PALETTE_PRESETS, PalettePreset, UnfocusedCursor,
     clamp_blink_interval_ms, clamp_inactive_pane_dim, resolve_palette,
 };
+pub use check::{Diagnostic, Problem, Severity, check_file, check_text, exit_code as check_exit_code};
 pub use agents::{AgentProfile, AgentsSettings, MAX_AGENT_KEYS_LEN, default_known_agents, sanitize_agent_keys};
 use agents::RawAgents;
 use appearance::{RawAppearanceColors, RawCursor};
 pub use terminal::{
-    BellSettings, DEFAULT_SCROLLBACK_LINES, DEFAULT_WORD_CHARS, ExitAction, FocusMode, MAX_SCROLLBACK_LINES, TerminalSettings,
+    BellSettings, DEFAULT_SCROLLBACK_LINES, PasteImages, DEFAULT_WORD_CHARS, ExitAction, FocusMode, MAX_SCROLLBACK_LINES, TerminalSettings,
     clamp_scrollback_lines,
 };
 use terminal::RawTerminal;
@@ -409,6 +411,8 @@ pub struct Features {
     pub long_command_notifications: bool,
     #[serde(default = "default_long_command_seconds", deserialize_with = "deserialize_long_command_seconds")]
     pub long_command_seconds: u32,
+    #[serde(default = "default_true")]
+    pub config_hot_reload: bool,
 }
 
 fn default_true() -> bool {
@@ -462,6 +466,7 @@ impl Default for Features {
             pane_branch: true,
             long_command_notifications: true,
             long_command_seconds: DEFAULT_LONG_COMMAND_SECONDS,
+            config_hot_reload: true,
         }
     }
 }
@@ -1050,6 +1055,15 @@ mod features_tests {
         assert!(features.control_socket);
         assert!(features.pane_titlebar);
         assert!(features.pane_branch);
+    }
+
+    #[test]
+    fn config_hot_reload_defaults_to_on_and_can_be_switched_off() {
+        assert!(Features::default().config_hot_reload);
+        let features: Features = toml::from_str("config_hot_reload = false").unwrap();
+        assert!(!features.config_hot_reload);
+        let features: Features = toml::from_str("pane_branch = false").unwrap();
+        assert!(features.config_hot_reload);
     }
 
     #[test]

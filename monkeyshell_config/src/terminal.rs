@@ -45,6 +45,25 @@ impl FocusMode {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PasteImages {
+    #[default]
+    Path,
+    Off,
+}
+
+impl PasteImages {
+    pub const ALL: [PasteImages; 2] = [PasteImages::Path, PasteImages::Off];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            PasteImages::Path => "Paste the path of the saved image",
+            PasteImages::Off => "Do not paste images",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct BellSettings {
     pub visual: bool,
@@ -108,6 +127,7 @@ pub struct TerminalSettings {
     pub confirm_close_running: bool,
     pub focus: FocusMode,
     pub ime: bool,
+    pub paste_images: PasteImages,
 }
 
 impl Default for TerminalSettings {
@@ -129,6 +149,7 @@ impl Default for TerminalSettings {
             confirm_close_running: true,
             focus: FocusMode::Click,
             ime: true,
+            paste_images: PasteImages::Path,
         }
     }
 }
@@ -247,6 +268,8 @@ pub(crate) struct RawTerminal {
     focus: Option<FocusMode>,
     #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
     ime: Option<bool>,
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    paste_images: Option<PasteImages>,
 }
 
 impl RawTerminal {
@@ -273,6 +296,7 @@ impl RawTerminal {
             confirm_close_running: self.confirm_close_running.unwrap_or(defaults.confirm_close_running),
             focus: self.focus.unwrap_or(defaults.focus),
             ime: self.ime.unwrap_or(defaults.ime),
+            paste_images: self.paste_images.unwrap_or(defaults.paste_images),
         }
         .sanitized()
     }
@@ -295,6 +319,7 @@ impl RawTerminal {
             confirm_close_running: Some(settings.confirm_close_running),
             focus: Some(settings.focus),
             ime: Some(settings.ime),
+            paste_images: Some(settings.paste_images),
         }
     }
 }
@@ -353,6 +378,22 @@ mod tests {
         assert!(parse("").ime);
         assert!(!parse("[terminal]\nime = false").ime);
         assert!(parse("[terminal]\nime = \"off\"").ime);
+    }
+
+    #[test]
+    fn paste_images_defaults_to_path_and_ignores_unknown_values() {
+        assert_eq!(parse("").paste_images, PasteImages::Path);
+        assert_eq!(parse("[terminal]\npaste_images = \"off\"").paste_images, PasteImages::Off);
+        assert_eq!(parse("[terminal]\npaste_images = \"path\"").paste_images, PasteImages::Path);
+        assert_eq!(parse("[terminal]\npaste_images = \"inline\"").paste_images, PasteImages::Path);
+        assert_eq!(parse("[terminal]\npaste_images = false").paste_images, PasteImages::Path);
+    }
+
+    #[test]
+    fn paste_images_round_trips_through_the_raw_form() {
+        let settings = TerminalSettings { paste_images: PasteImages::Off, ..TerminalSettings::default() };
+        let text = toml::to_string(&RawTerminal::from_settings(&settings)).unwrap();
+        assert_eq!(parse(&format!("[terminal]\n{text}")), settings);
     }
 
     #[test]

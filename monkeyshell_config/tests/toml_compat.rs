@@ -147,6 +147,7 @@ pane_titlebar = true
 pane_branch = true
 long_command_notifications = true
 long_command_seconds = 45
+config_hot_reload = true
 
 [assistant]
 provider = "claude"
@@ -173,6 +174,7 @@ word_chars = "-,./?%&#:_=+@~"
 confirm_close_running = true
 focus = "click"
 ime = true
+paste_images = "path"
 "##;
 
 #[test]
@@ -253,6 +255,7 @@ fn a_fully_customised_terminal_section_round_trips() {
         confirm_close_running: false,
         focus: FocusMode::Sloppy,
         ime: false,
+        paste_images: monkeyshell_config::PasteImages::Off,
         },
         ..Config::default()
     };
