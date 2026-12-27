@@ -107,6 +107,10 @@ set is in `docs/design/after-step3/`, the starting point in `docs/design/before/
 
 `docs/design/capture/capture6.py WIDTH HEIGHT [prefs,prefs-search,changes,agents]` photographs every Preferences page (moving between pages with Ctrl+Tab), the Changes view over a demo repository with staged, unstaged, untracked and deleted files and the Agents view with simulated states (OSC 7501). `LANGUAGE_CODE=en|es` makes `capture.py` and `capture7.py` run with `[ui] language` set, and `docs/design/capture/capture_i18n_switch.py WIDTH HEIGHT` changes the language from Preferences with the window open and photographs before and after; the set of the language work is in `docs/design/i18n/` (`en/`, `es/`, `switch/`). See `docs/i18n.md`.
 
+## Scrollbar
+
+`ui_state` reports per pane `scrollbar` (`mode`, `history`, `offset`, `visible`, `alpha`, `hover`, `dragging`, `track`, `thumb` and `zone` rectangles, `marks`). `ui_mouse` `wheel` over a pane scrolls it; `drag` from the thumb centre moves the offset; a `click` in the zone below the thumb jumps one page and `double_click` near the bottom of the track returns to offset 0. Captures of the three states are in `docs/design/after-scrollbar/`.
+
 ## Environment completion
 
 `ui_state` reports `completion` (`mode`, `open` and, while the list is open, `pane_id`, `selected`, `typed` and `candidates` with `label`, `kind`, `detail`, `delete` and `insert`, the exact text the shell would receive) and, per pane, `prompt_marks` and `editing_line` (the text between the prompt mark and the cursor, `null` away from the prompt). The `complete_env` action opens the list; `ui_key` with `down`, `enter`, `tab` and `escape` drives it. The shell of the test must send OSC 133 marks: with `zsh`, point `ZDOTDIR` at a directory whose `.zshrc` sources `shell-integration/zsh-integration.zsh`. Use a private `XDG_RUNTIME_DIR` for the whole run so the instance, its control socket and the compositor never touch the live ones.

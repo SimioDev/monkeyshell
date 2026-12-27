@@ -65,6 +65,7 @@ export const CONFIG: CfgSection[] = [
       { k: 'focus', type: 'string', def: '"click"' },
       { k: 'ime', type: 'bool', def: 'true' },
       { k: 'paste_images', type: 'string', def: '"path"' },
+      { k: 'scrollbar', type: 'string', def: '"auto"' },
     ],
   },
   {

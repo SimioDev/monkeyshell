@@ -300,7 +300,7 @@
             {
               "t": "ul",
               "items": [
-                "<strong>Se aplica en vivo:</strong> <code>font_family</code>, <code>font_size</code> (se restablece el zoom por panel), <code>[colors]</code> con la paleta, <code>[cursor]</code>, <code>[font] ligatures</code>, <code>[keybindings]</code>, <code>[ui]</code> con el idioma, <code>[features]</code> (salvo <code>control_socket</code>), <code>[assistant]</code>, <code>[agents]</code> y, en <code>[terminal]</code>: <code>scrollback_lines</code> (paneles existentes), <code>word_chars</code>, <code>bell</code>, los interruptores de copiar y pegar, <code>confirm_close_running</code>, <code>focus</code>, <code>ime</code> y <code>paste_images</code>.",
+                "<strong>Se aplica en vivo:</strong> <code>font_family</code>, <code>font_size</code> (se restablece el zoom por panel), <code>[colors]</code> con la paleta, <code>[cursor]</code>, <code>[font] ligatures</code>, <code>[keybindings]</code>, <code>[ui]</code> con el idioma, <code>[features]</code> (salvo <code>control_socket</code>), <code>[assistant]</code>, <code>[agents]</code> y, en <code>[terminal]</code>: <code>scrollback_lines</code> (paneles existentes), <code>word_chars</code>, <code>bell</code>, los interruptores de copiar y pegar, <code>confirm_close_running</code>, <code>focus</code>, <code>ime</code>, <code>paste_images</code> y <code>scrollbar</code>.",
                 "<strong>Solo paneles nuevos:</strong> <code>shell</code>, <code>login_shell</code>, <code>command</code>, <code>working_directory</code> y <code>exit_action</code> de <code>[terminal]</code>.",
                 "<strong>Requiere reiniciar:</strong> <code>control_socket</code> y las opciones de la línea de comandos. <code>active_profile</code> solo actualiza el nombre; los valores del archivo principal mandan sobre los archivos de perfil.",
                 "<strong>Si el archivo no es válido</strong> siguen activos los últimos ajustes válidos, un aviso en la ventana da el motivo y la línea cuando se conoce, y el archivo ni se sobrescribe ni se copia a <code>.broken</code>. Corrígelo y vuelve a guardar."
@@ -761,6 +761,41 @@
             {
               "t": "p",
               "html": "Dos cosas distintas se llaman zoom. <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>X</kbd> maximiza el pane enfocado dentro de su pestaña y vuelve a restaurarlo. <kbd>Ctrl</kbd><kbd>=</kbd>, <kbd>Ctrl</kbd><kbd>-</kbd> y <kbd>Ctrl</kbd><kbd>0</kbd> cambian el tamaño de fuente solo del pane enfocado, y <kbd>Ctrl</kbd> con la rueda del ratón hace lo mismo en el pane que está bajo el puntero."
+            }
+          ]
+        },
+        {
+          "id": "scrollbar",
+          "h": "Barra de desplazamiento",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Cada panel tiene una barra fina en su borde derecho, dibujada sobre el contenido (no ocupa columnas, así que la cuadrícula no cambia de tamaño). Con <code>terminal.scrollbar = \"auto\"</code> (por defecto) aparece cuando hay historial y te desplazas o llevas el puntero al borde derecho (zona de captura de 14 px), y se desvanece tras cerca de 1,2 s; <code>\"always\"</code> la mantiene visible y <code>\"never\"</code> la oculta. No se dibuja en la pantalla alternativa (vim, less) ni sin historial, y un clic sobre ella nunca llega a un programa que pide reportes de ratón. Si empiezas una selección de texto en otro sitio, arrastrar por el borde no toca la barra."
+            },
+            {
+              "t": "dl",
+              "items": [
+                {
+                  "dt": "Arrastrar el pulgar",
+                  "dd": "Recorre todo el historial en proporción, incluso con 100.000 líneas; el punto donde lo agarraste queda bajo el puntero."
+                },
+                {
+                  "dt": "Clic en la pista",
+                  "dd": "Salta una página hacia el clic. Mantén pulsado para seguir paginando (350 ms de retardo y luego unas 16 páginas por segundo) hasta que el pulgar llegue al puntero."
+                },
+                {
+                  "dt": "Clic en una marca",
+                  "dd": "Pequeñas marcas en la pista señalan los prompts de la integración con la shell (OSC 133); un clic en una lleva a ese prompt."
+                },
+                {
+                  "dt": "Volver al final",
+                  "dd": "Doble clic en el extremo inferior de la pista o en el pulgar cuando está abajo: vuelves a la última salida."
+                },
+                {
+                  "dt": "Rueda y teclas",
+                  "dd": "La rueda y <kbd>Shift</kbd><kbd>RePág</kbd> / <kbd>AvPág</kbd> funcionan como antes y mueven el pulgar."
+                }
+              ]
             }
           ]
         },
@@ -1376,6 +1411,10 @@
       "paste_images": {
         "range": "\"path\" o \"off\"",
         "d": "Si el portapapeles tiene una imagen y no texto, Pegar la guarda en $XDG_RUNTIME_DIR/monkeyshell/images (directorio 0700, archivo 0600, hasta 20 MiB, se borra a las 24 horas) y escribe su ruta entre comillas para que un agente CLI pueda leerla. Necesita wl-paste (Wayland) o xclip. El PNG se guarda como .png; otros formatos comunes conservan su extensión. Un valor desconocido equivale a \"path\"."
+      },
+      "scrollbar": {
+        "range": "\"auto\", \"always\" o \"never\"",
+        "d": "Barra de desplazamiento del panel. \"auto\" la muestra al desplazar, al pasar por el borde derecho o al arrastrar, y la desvanece tras cerca de 1,2 s; \"always\" la mantiene siempre que haya historial; \"never\" la oculta y no captura el ratón. Nunca se dibuja en la pantalla alternativa. Un valor desconocido equivale a \"auto\". Se aplica en caliente; selector en Preferencias, Terminal."
       }
     },
     "features": {
