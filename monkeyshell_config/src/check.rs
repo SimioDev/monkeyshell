@@ -143,6 +143,7 @@ const TERMINAL: &[(&str, Kind)] = &[
     ("focus", Kind::Leaf),
     ("ime", Kind::Leaf),
     ("paste_images", Kind::Leaf),
+    ("scrollbar", Kind::Leaf),
 ];
 const CURSOR: &[(&str, Kind)] = &[
     ("shape", Kind::Leaf),

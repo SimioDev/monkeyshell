@@ -532,6 +532,13 @@ impl Block {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScrollMetrics {
+    pub history: usize,
+    pub offset: usize,
+    pub rows: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PromptDirection {
     Previous,
     Next,
@@ -1696,6 +1703,28 @@ impl Vt {
 
     pub fn blocks(&self) -> &[Block] {
         &self.blocks
+    }
+
+    pub fn prompt_lines(&self) -> Vec<i64> {
+        self.blocks.iter().map(|block| block.start_line).filter(|line| *line >= 0).collect()
+    }
+
+    pub fn scroll_metrics(&self) -> ScrollMetrics {
+        let grid = self.term.grid();
+        ScrollMetrics {
+            history: grid.history_size(),
+            offset: grid.display_offset(),
+            rows: grid.screen_lines(),
+        }
+    }
+
+    pub fn set_scroll_offset(&mut self, offset: usize) {
+        let metrics = self.scroll_metrics();
+        let target = offset.min(metrics.history);
+        let delta = target as i64 - metrics.offset as i64;
+        if delta != 0 {
+            self.scroll(Scroll::Delta(delta.clamp(i32::MIN as i64, i32::MAX as i64) as i32));
+        }
     }
 
     pub fn has_prompt_marks(&self) -> bool {

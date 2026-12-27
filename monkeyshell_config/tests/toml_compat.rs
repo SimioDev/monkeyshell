@@ -175,6 +175,7 @@ confirm_close_running = true
 focus = "click"
 ime = true
 paste_images = "path"
+scrollbar = "auto"
 "##;
 
 #[test]
@@ -256,6 +257,7 @@ fn a_fully_customised_terminal_section_round_trips() {
         focus: FocusMode::Sloppy,
         ime: false,
         paste_images: monkeyshell_config::PasteImages::Off,
+        scrollbar: monkeyshell_config::ScrollbarMode::Always,
         },
         ..Config::default()
     };
