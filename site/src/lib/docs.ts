@@ -125,6 +125,27 @@ export const CONFIG: CfgSection[] = [
     ],
   },
   {
+    id: 'completion',
+    head: '[completion]',
+    rows: [
+      { k: 'mode', type: 'string', def: '"on-demand"' },
+      { k: 'max_results', type: 'integer', def: '12' },
+    ],
+  },
+  {
+    id: 'completion_sources',
+    head: '[completion.sources]',
+    rows: [
+      { k: 'git', type: 'bool', def: 'true' },
+      { k: 'npm', type: 'bool', def: 'true' },
+      { k: 'make', type: 'bool', def: 'true' },
+      { k: 'cargo', type: 'bool', def: 'true' },
+      { k: 'ssh', type: 'bool', def: 'true' },
+      { k: 'kube', type: 'bool', def: 'true' },
+      { k: 'paths', type: 'bool', def: 'true' },
+    ],
+  },
+  {
     id: 'interface',
     head: '[ui]',
     rows: [
@@ -169,6 +190,7 @@ export const BINDABLE: KeyRow[] = [
   { id: 'show_agents', configKey: 'show_agents', combos: [[C, S, 'D']] },
   { id: 'next_attention', configKey: 'next_attention', combos: [[C, S, 'H']] },
   { id: 'toggle_fullscreen', configKey: 'toggle_fullscreen', combos: [['F11']] },
+  { id: 'complete_env', configKey: 'complete_env', combos: [[C, S, 'I']] },
   { id: 'prev_prompt', configKey: 'prev_prompt', combos: [[C, S, 'Z']] },
   { id: 'next_prompt', configKey: 'next_prompt', combos: [[C, S, 'N']] },
   { id: 'copy_last_output', configKey: 'copy_last_output', combos: [[C, S, 'L']] },

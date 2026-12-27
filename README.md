@@ -36,6 +36,7 @@ GPU-accelerated terminal emulator for Linux/GNOME/Wayland, built in Rust on top 
 - Git branch at the end of each pane title (`pane_branch`, on by default; detached HEAD shows the short hash, agent worktrees are marked). It is read with a hardened read-only `git` call in a background thread and cached for a few seconds, so drawing never waits for git. When the title is too long the branch is kept and the shell title is shortened first.
 - Live config reload (`[features] config_hot_reload`, on by default): edits to the config file are applied to the running window within about a second (fonts, colors, cursor, shortcuts, language, features, terminal behaviour, assistant and agents). An invalid file keeps the last valid settings and shows a notice with the line. `monkeyshell config check [PATH]` validates a file without opening a window. See [docs/config.md](docs/config.md) for exactly what applies live.
 - Paste an image into an agent: with an image and no text on the clipboard, `Ctrl+Shift+V` saves it under `$XDG_RUNTIME_DIR/monkeyshell/images` (private, 20 MiB at most, removed after 24 hours) and types its quoted path so Claude Code, Codex or OpenCode can read it (`[terminal] paste_images = "path" | "off"`; needs `wl-paste` or `xclip`).
+- Environment completion (`[completion] mode = "off" | "on-demand" | "auto"`, default `on-demand`, shortcut `Ctrl+Shift+I`): a list next to the cursor with git branches, tags and remotes, package scripts, make and just targets, cargo subcommands and targets, ssh hosts, kubectl contexts, folders and files, found without a shell plugin and without running anything from the repository. It sits beside your shell's own completion: while the list is closed every key reaches the shell, and accepting writes only the missing text, quoted, never Enter. It needs OSC 133 prompt marks and acts only at the prompt. See [docs/completion.md](docs/completion.md).
 
 ## Why MonkeyShell
 
@@ -185,6 +186,10 @@ toasts = true               # in-window notices (agent finished, long command, c
 language = "auto"           # auto | en | es: interface language; auto follows LC_ALL, LC_MESSAGES, LANGUAGE, LANG
 ```
 
+### Completion
+The optional `[completion]` table controls the environment completion described in [docs/completion.md](docs/completion.md); nothing is written until you change it:
+[completion]
+[completion.sources]
 ### Language
 
 The whole interface (menus, dialogs, Ask AI, Preferences, notices and desktop notifications) is available in English and Spanish. Pick it in Preferences > Global > Language / Idioma; the change applies at once and is saved as `[ui] language`. `auto` (the default) follows the system locale: the first of `LC_ALL`, `LC_MESSAGES`, `LANGUAGE` and `LANG` that is set decides, and a value starting with `es` means Spanish, anything else English. Config keys, shortcuts, logs and `--help` stay in English. See `docs/i18n.md` for the glossary and how to add a language.
@@ -259,6 +264,7 @@ Coding agents (Claude Code, Codex, Gemini CLI, Antigravity, OpenCode, Aider and 
 | Previous / next prompt (needs shell integration) | `Ctrl+Shift+Z` / `Ctrl+Shift+N` |
 | Copy / select last command output | `Ctrl+Shift+L` / `Ctrl+Shift+S` |
 | Command palette | `Ctrl+Shift+Space` |
+| Complete from the environment (`complete_env`) | `Ctrl+Shift+I` |
 | Preferences | `Ctrl+Shift+P` |
 
 All of them are rebindable in Preferences.
