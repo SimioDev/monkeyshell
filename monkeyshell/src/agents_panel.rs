@@ -39,6 +39,7 @@ impl App {
                         .then(|| pane.agent_status_since.elapsed().as_secs()),
                     kind: crate::agent_attention::blocked_kind(pane),
                     agent_id: crate::agent_attention::agent_id_of(pane),
+                    remote: pane.agent_tracker.remote().map(|remote| remote.label()),
                 });
             }
         }
@@ -597,10 +598,8 @@ fn draw_row(
     }
 
     let title_font = fonts::medium(metrics::TEXT_HEADING);
-    let agent_w = row
-        .agent_label
-        .as_deref()
-        .map(|label| text_width(ui.ctx(), label, fonts::medium(11.0)) + 14.0);
+    let chip_label = row.agent_label.as_deref().or(row.remote.as_deref());
+    let agent_w = chip_label.map(|label| text_width(ui.ctx(), label, fonts::medium(11.0)) + 14.0);
     let title_max = avail - agent_w.map_or(0.0, |w| w + 8.0);
     let title = modal::truncate_to_width(ui, &row.title, title_font.clone(), title_max.max(40.0));
     let title_w = text_width(ui.ctx(), &title, title_font.clone());
@@ -611,7 +610,7 @@ fn draw_row(
         title_font,
         color(tokens.text1),
     );
-    if let (Some(label), Some(w)) = (row.agent_label.as_deref(), agent_w) {
+    if let (Some(label), Some(w)) = (chip_label, agent_w) {
         let chip = egui::Rect::from_min_size(egui::pos2(left + title_w + 8.0, rect.top() + 15.0 - 9.0), egui::vec2(w, 18.0));
         let tint = row.agent_color.unwrap_or(tokens.text2);
         ui.painter().rect_stroke(

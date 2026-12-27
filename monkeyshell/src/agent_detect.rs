@@ -5,6 +5,8 @@ use std::time::{Duration, Instant};
 use monkeyshell_config::{AgentProfile, AgentsSettings};
 use monkeyshell_vt::{AgentStatus, HeuristicProfile, Rgb, Vt};
 
+use crate::remote_session::{RemoteKind, RemoteSession, detect_remote, ssh_line_of_group};
+
 const CMDLINE_MAX_BYTES: usize = 4096;
 const CMDLINE_MAX_ARGS: usize = 16;
 const ENDED_AFTER_MISSED_POLLS: u8 = 2;
@@ -73,7 +75,7 @@ fn stat_process_group(stat: &str) -> Option<i32> {
     after_comm.split_whitespace().nth(2)?.parse().ok()
 }
 
-fn find_group_member(proc_root: &Path, pgid: i32) -> Option<i32> {
+pub(crate) fn find_group_member(proc_root: &Path, pgid: i32) -> Option<i32> {
     let mut best: Option<i32> = None;
     for entry in fs::read_dir(proc_root).ok()?.flatten() {
         let Some(pid) = entry.file_name().to_str().and_then(|name| name.parse::<i32>().ok()) else {
@@ -132,6 +134,8 @@ pub(crate) fn match_agent<'a>(known: &'a [AgentProfile], proc: &ForegroundProc) 
 #[derive(Debug, Default)]
 pub(crate) struct AgentTracker {
     agent: Option<DetectedAgent>,
+    remote: Option<RemoteSession>,
+    last_ssh: Option<Vec<String>>,
     checked_pgid: Option<i32>,
     missed_polls: u8,
     last_poll: Option<Instant>,
@@ -140,6 +144,14 @@ pub(crate) struct AgentTracker {
 impl AgentTracker {
     pub(crate) fn agent(&self) -> Option<&DetectedAgent> {
         self.agent.as_ref()
+    }
+
+    pub(crate) fn remote(&self) -> Option<&RemoteSession> {
+        self.remote.as_ref()
+    }
+
+    pub(crate) fn last_ssh(&self) -> Option<&[String]> {
+        self.last_ssh.as_deref()
     }
 
     pub(crate) fn poll_due(&self, now: Instant) -> bool {
@@ -154,6 +166,7 @@ impl AgentTracker {
         let Some(pgid) = job_pgid else {
             if self.checked_pgid.is_none() {
                 self.agent = None;
+                self.remote = None;
                 return false;
             }
             self.missed_polls = self.missed_polls.saturating_add(1);
@@ -161,6 +174,7 @@ impl AgentTracker {
                 return false;
             }
             self.agent = None;
+            self.remote = None;
             self.checked_pgid = None;
             self.missed_polls = 0;
             return true;
@@ -171,12 +185,19 @@ impl AgentTracker {
             return false;
         }
         self.agent = None;
+        self.remote = None;
         if !settings.detect {
             return false;
         }
         let Some(proc) = read_foreground(proc_root, pgid) else {
             return false;
         };
+        self.remote = detect_remote(&proc);
+        if self.remote.as_ref().is_some_and(|remote| remote.kind == RemoteKind::Ssh)
+            && let Some(line) = ssh_line_of_group(proc_root, pgid)
+        {
+            self.last_ssh = Some(line);
+        }
         self.agent = match_agent(&settings.known, &proc).map(|profile| DetectedAgent {
             id: profile.id.clone(),
             label: profile.label.clone(),
@@ -593,5 +614,45 @@ mod tests {
         let listed = app.control_list_panes(0);
         assert!(listed["result"]["panes"][0]["agent"].is_null());
         assert!(listed["result"]["panes"][0]["agent_status_source"].is_null());
+    }
+
+    #[test]
+    fn an_ssh_foreground_job_is_tracked_as_a_remote_session_and_remembered_after_it_ends() {
+        let fake = FakeProc::new("remote");
+        fake.add(300, "ssh", &["ssh", "-p", "2222", "root@web"], 300);
+        let settings = AgentsSettings::default();
+        let mut tracker = AgentTracker::default();
+        tracker.poll(Some(300), &settings, &fake.0);
+        assert_eq!(tracker.remote().map(|remote| remote.label()), Some("ssh \u{b7} root@web".to_string()));
+        assert!(tracker.agent().is_none());
+        assert_eq!(tracker.last_ssh(), Some(&["ssh".to_string(), "-p".into(), "2222".into(), "root@web".into()][..]));
+        tracker.poll(None, &settings, &fake.0);
+        tracker.poll(None, &settings, &fake.0);
+        assert!(tracker.remote().is_none());
+        assert!(tracker.last_ssh().is_some());
+    }
+
+    #[test]
+    fn a_docker_exec_session_is_remote_but_a_local_agent_is_not() {
+        let fake = FakeProc::new("remote2");
+        fake.add(310, "docker", &["docker", "exec", "-it", "web", "bash"], 310);
+        fake.add(311, "claude", &["claude"], 311);
+        let settings = AgentsSettings::default();
+        let mut tracker = AgentTracker::default();
+        tracker.poll(Some(310), &settings, &fake.0);
+        assert_eq!(tracker.remote().map(|remote| remote.label()), Some("docker \u{b7} web".to_string()));
+        tracker.poll(Some(311), &settings, &fake.0);
+        assert!(tracker.remote().is_none());
+        assert!(tracker.agent().is_some());
+    }
+
+    #[test]
+    fn detection_off_never_reads_the_remote_session() {
+        let fake = FakeProc::new("remote3");
+        fake.add(320, "ssh", &["ssh", "h"], 320);
+        let settings = AgentsSettings { detect: false, ..AgentsSettings::default() };
+        let mut tracker = AgentTracker::default();
+        tracker.poll(Some(320), &settings, &fake.0);
+        assert!(tracker.remote().is_none());
     }
 }

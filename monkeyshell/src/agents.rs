@@ -21,6 +21,7 @@ pub(crate) struct PaneSnapshot {
     pub(crate) since_secs: Option<u64>,
     pub(crate) kind: Option<AgentKind>,
     pub(crate) agent_id: Option<String>,
+    pub(crate) remote: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,6 +39,7 @@ pub(crate) struct AgentRow {
     pub(crate) since_secs: Option<u64>,
     pub(crate) kind: Option<AgentKind>,
     pub(crate) agent_id: Option<String>,
+    pub(crate) remote: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -103,6 +105,7 @@ pub(crate) fn build_agent_rows(
                 since_secs: snapshot.since_secs,
                 kind: snapshot.kind,
                 agent_id: snapshot.agent_id.clone(),
+                remote: snapshot.remote.clone(),
             }
         })
         .collect();
@@ -142,7 +145,7 @@ pub(crate) fn group_of(status: AgentStatus) -> AgentGroup {
 }
 
 pub(crate) fn has_activity(rows: &[AgentRow]) -> bool {
-    rows.iter().any(|row| row.agent_label.is_some() || row.status != AgentStatus::Idle)
+    rows.iter().any(|row| row.agent_label.is_some() || row.remote.is_some() || row.status != AgentStatus::Idle)
 }
 
 pub(crate) fn selected_index(rows: &[AgentRow], selected: Option<PaneId>) -> Option<usize> {
@@ -228,6 +231,7 @@ mod tests {
             since_secs: None,
             kind: None,
             agent_id: None,
+            remote: None,
         }
     }
 
@@ -394,5 +398,16 @@ mod tests {
         let mut snapshot = snap(0, 1, AgentStatus::Working, None);
         snapshot.since_secs = Some(42);
         assert_eq!(rows(&[snapshot])[0].since_secs, Some(42));
+    }
+
+    #[test]
+    fn a_remote_session_counts_as_activity_and_carries_its_label_into_the_row() {
+        let mut remote = snap(0, 1, AgentStatus::Idle, None);
+        remote.remote = Some("ssh \u{b7} prod".to_string());
+        let built = rows(&[snap(0, 2, AgentStatus::Idle, None), remote]);
+        assert!(has_activity(&built));
+        assert_eq!(built.iter().find(|row| row.pane.raw() == 1).unwrap().remote.as_deref(), Some("ssh \u{b7} prod"));
+        assert_eq!(built.iter().find(|row| row.pane.raw() == 2).unwrap().remote, None);
+        assert!(!has_activity(&rows(&[snap(0, 3, AgentStatus::Idle, None)])));
     }
 }
