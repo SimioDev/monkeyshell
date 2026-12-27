@@ -144,3 +144,28 @@ fn osc_7_with_no_path_after_the_host_is_ignored() {
     vt.feed(b"\x1b]7;file://justahost\x07");
     assert_eq!(vt.cwd(), None);
 }
+
+#[test]
+fn osc7_with_a_windows_drive_letter_drops_the_leading_slash() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]7;file:///C:/Users/nestor/my%20project\x07");
+    assert_eq!(vt.cwd(), Some("C:\\Users\\nestor\\my project"));
+}
+
+#[test]
+fn osc7_with_a_drive_letter_and_a_host_is_normalized_too() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]7;file://PC/d:/src\x07");
+    assert_eq!(vt.cwd(), Some("d:\\src"));
+    vt.feed(b"\x1b]7;file:///C:\x07");
+    assert_eq!(vt.cwd(), Some("C:\\"));
+}
+
+#[test]
+fn osc7_paths_that_only_look_like_drives_stay_posix() {
+    let mut vt = new_vt();
+    vt.feed(b"\x1b]7;file:///c/tmp\x07");
+    assert_eq!(vt.cwd(), Some("/c/tmp"));
+    vt.feed(b"\x1b]7;file:///1:/x\x07");
+    assert_eq!(vt.cwd(), Some("/1:/x"));
+}

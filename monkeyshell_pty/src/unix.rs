@@ -1,4 +1,3 @@
-use std::collections::BTreeMap;
 use std::ffi::{CString, OsString};
 use std::fs::File;
 use std::io::{self, Read, Write};
@@ -13,6 +12,7 @@ use nix::pty::{ForkptyResult, Winsize, forkpty};
 use nix::sys::signal::{SigHandler, Signal, kill, signal};
 use nix::unistd::{Pid, chdir, tcgetpgrp};
 
+use crate::child_env::child_env_map;
 use crate::{SpawnSpec, find_executable, resolve_shell, shell_spec};
 
 pub type WatchFd = std::os::fd::RawFd;
@@ -235,42 +235,9 @@ fn resolve_spawn_cwd(cwd: Option<&Path>) -> Option<CString> {
     CString::new(candidate.as_os_str().as_bytes().to_vec()).ok()
 }
 
-const SCRUB_ENV_PREFIXES: [&str; 4] = ["TERMINATOR_", "KITTY_", "WEZTERM_", "ALACRITTY_"];
-const SCRUB_ENV_EXACT: [&str; 5] = [
-    "VTE_VERSION",
-    "TERM_PROGRAM",
-    "WINDOWID",
-    "COLORFGBG",
-    "MONKEYSHELL_UI_CONTROL",
-];
-
-fn should_scrub_env_key(key: &OsString) -> bool {
-    let key = key.to_string_lossy();
-    SCRUB_ENV_PREFIXES.iter().any(|prefix| key.starts_with(prefix))
-        || SCRUB_ENV_EXACT.contains(&key.as_ref())
-}
-
-fn env_keys_to_scrub_from(vars: impl IntoIterator<Item = (OsString, OsString)>) -> Vec<OsString> {
-    vars.into_iter()
-        .map(|(key, _)| key)
-        .filter(should_scrub_env_key)
-        .collect()
-}
-
 fn build_child_envp(extra: &[(OsString, OsString)]) -> Vec<CString> {
-    let scrub_keys = env_keys_to_scrub_from(std::env::vars_os());
-    let mut env: BTreeMap<OsString, OsString> = std::env::vars_os()
-        .filter(|(key, _)| !scrub_keys.contains(key))
-        .collect();
-    for (key, value) in extra {
-        if !key.is_empty() && !key.as_bytes().contains(&b'=') {
-            env.insert(key.clone(), value.clone());
-        }
-    }
-    env.insert(OsString::from("TERM"), OsString::from("xterm-256color"));
-    env.insert(OsString::from("COLORTERM"), OsString::from("truecolor"));
-    env.insert(OsString::from("MONKEYSHELL"), OsString::from("1"));
-    env.into_iter()
+    child_env_map(std::env::vars_os(), extra, false)
+        .into_iter()
         .filter_map(|(key, value)| env_pair_to_cstring(&key, &value))
         .collect()
 }
@@ -301,6 +268,7 @@ fn set_cloexec(fd: impl AsFd) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::child_env::env_keys_to_scrub_from;
     use std::os::unix::ffi::OsStringExt;
 
     #[test]
