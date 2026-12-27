@@ -3,6 +3,7 @@ use std::path::Path;
 
 const FNV_OFFSET: u64 = 0xcbf29ce484222325;
 const FNV_PRIME: u64 = 0x100000001b3;
+#[cfg(not(unix))]
 const HASH_LIMIT: u64 = 4 * 1024 * 1024;
 
 pub fn fnv1a(bytes: &[u8]) -> u64 {
