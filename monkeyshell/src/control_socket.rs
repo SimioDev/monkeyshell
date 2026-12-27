@@ -1,6 +1,8 @@
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
@@ -11,6 +13,7 @@ use monkeyshell_platform::ipc::{self, peer_is_same_user};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::mcp::McpOp;
 use crate::ui_control::UiOp;
 
 pub use crate::control_request::ControlRequest;
@@ -102,6 +105,7 @@ fn handle_connection(stream: UnixStream, requests: Sender<ControlRequest>) {
             continue;
         }
         let parsed: Result<Value, _> = serde_json::from_str(&line);
+        let is_mcp = matches!(&parsed, Ok(value) if value.get("op").and_then(Value::as_str) == Some("mcp_call"));
         let (request_id, is_ui) = match &parsed {
             Ok(value) => (
                 value.get("id").cloned(),
@@ -115,6 +119,21 @@ fn handle_connection(stream: UnixStream, requests: Sender<ControlRequest>) {
             }
             response
         };
+        if is_mcp {
+            let response = match parsed.map_err(|err| err.to_string()).and_then(|value| {
+                serde_json::from_value::<McpOp>(value).map_err(|err| err.to_string())
+            }) {
+                Ok(op) => match dispatch_mcp(&requests, op, &writer) {
+                    Some(response) => response,
+                    None => break,
+                },
+                Err(err) => json!({ "ok": false, "code": "invalid", "error": format!("invalid request: {err}") }),
+            };
+            if write_line(&mut writer, &with_id(response)).is_err() {
+                break;
+            }
+            continue;
+        }
         if is_ui {
             let response = match parsed.map_err(|err| err.to_string()).and_then(|value| {
                 serde_json::from_value::<UiOp>(value).map_err(|err| err.to_string())
@@ -151,6 +170,25 @@ fn handle_connection(stream: UnixStream, requests: Sender<ControlRequest>) {
                     break;
                 }
             }
+        }
+    }
+}
+
+fn dispatch_mcp(requests: &Sender<ControlRequest>, op: McpOp, stream: &UnixStream) -> Option<Value> {
+    let (reply, reply_rx) = mpsc::channel();
+    let cancel = Arc::new(AtomicBool::new(false));
+    requests.send(ControlRequest::Mcp { op, cancel: cancel.clone(), reply }).ok()?;
+    crate::wake::wake();
+    loop {
+        match reply_rx.recv_timeout(std::time::Duration::from_millis(200)) {
+            Ok(response) => return Some(response),
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                if ipc::peer_closed(stream) {
+                    cancel.store(true, Ordering::SeqCst);
+                    return None;
+                }
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => return None,
         }
     }
 }

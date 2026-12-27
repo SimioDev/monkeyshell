@@ -1,3 +1,5 @@
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::Sender;
 
 use serde_json::Value;
@@ -14,4 +16,5 @@ pub enum ControlRequest {
     Subscribe { pane_id: u64, ack: Sender<Value>, events: Sender<Value> },
     ActivityLog { reply: Sender<Value> },
     Ui { op: UiOp, reply: Sender<Value> },
+    Mcp { op: crate::mcp::McpOp, cancel: Arc<AtomicBool>, reply: Sender<Value> },
 }

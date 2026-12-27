@@ -364,6 +364,7 @@ impl App {
         self.assistant_dirty = true;
         self.tab_rename_dirty = true;
         self.pending_close_dirty = true;
+        self.mcp.dirty = true;
     }
 
     pub(crate) fn ui_key(
@@ -689,6 +690,7 @@ impl App {
                 "assistant": self.assistant_open,
                 "rename": self.tab_rename_open,
                 "close_confirm": close_confirm,
+                "mcp_prompt": self.mcp_prompt_state_json(),
                 "context_menu": context_menu,
             },
             "drag": {

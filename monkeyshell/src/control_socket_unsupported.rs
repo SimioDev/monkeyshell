@@ -21,6 +21,10 @@ impl ControlSocketServer {
     }
 }
 
+pub(crate) fn default_socket_path() -> PathBuf {
+    monkeyshell_platform::dirs::runtime_base_dir().join("monkeyshell").join(format!("control-{}.sock", std::process::id()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

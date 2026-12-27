@@ -180,6 +180,7 @@ pub(crate) preferences_focus_search: bool,
     pub(crate) control_socket: Option<ControlSocketServer>,
     pub(crate) control_subscriptions: Vec<ControlSubscription>,
     pub(crate) activity_log: VecDeque<ActivityLogEntry>,
+    pub(crate) mcp: crate::mcp_app::McpState,
     pub(crate) config_notice: Option<monkeyshell_config::LoadIssue>,
     pub(crate) touch_tracker: TouchTracker,
     pub(crate) touch_pressed: bool,
@@ -383,6 +384,7 @@ preferences_focus_search: false,
             }),
             control_subscriptions: Vec::new(),
             activity_log: VecDeque::new(),
+            mcp: crate::mcp_app::McpState::default(),
             config_notice: None,
         config_on_disk_invalid: false,
         image_job: None,
@@ -2617,7 +2619,14 @@ close_dont_ask_again: false,
             .duration_since(UNIX_EPOCH)
             .map(|duration| duration.as_millis())
             .unwrap_or(0);
-        self.activity_log.push_back(ActivityLogEntry { timestamp_ms, pane_id, byte_count });
+        self.activity_log.push_back(ActivityLogEntry {
+            timestamp_ms,
+            pane_id,
+            byte_count,
+            kind: "input".to_string(),
+            client: String::new(),
+            detail: String::new(),
+        });
         if self.activity_log.len() > ACTIVITY_LOG_LIMIT {
             self.activity_log.pop_front();
         }
@@ -2632,6 +2641,9 @@ close_dont_ask_again: false,
                     "timestamp_ms": entry.timestamp_ms,
                     "pane_id": entry.pane_id,
                     "byte_count": entry.byte_count,
+                    "kind": entry.kind,
+                    "client": entry.client,
+                    "detail": entry.detail,
                 })
             })
             .collect();
@@ -2681,6 +2693,7 @@ close_dont_ask_again: false,
                 let _ = reply.send(self.control_activity_log());
             }
             ControlRequest::Ui { op, reply } => self.handle_ui_request(op, reply),
+            ControlRequest::Mcp { op, cancel, reply } => self.handle_mcp_call(op, cancel, reply),
         }
     }
 
@@ -2776,7 +2789,9 @@ close_dont_ask_again: false,
         self.sync_ime();
 
         self.tick_toasts();
-        let egui_output = if self.preferences_open {
+        let egui_output = if self.mcp_prompt_open() {
+            self.update_mcp_prompt_panel()
+        } else if self.preferences_open {
             self.update_preferences_panel()
         } else if self.search_open {
             self.update_search_panel()

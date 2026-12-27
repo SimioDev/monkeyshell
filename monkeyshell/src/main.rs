@@ -17,6 +17,8 @@ mod config_reload;
 mod branch_cache;
 mod context_menu;
 mod control_request;
+mod mcp;
+mod mcp_app;
 #[cfg(unix)]
 mod control_socket;
 #[cfg(not(unix))]
@@ -117,6 +119,9 @@ struct ActivityLogEntry {
     timestamp_ms: u128,
     pane_id: u64,
     byte_count: usize,
+    kind: String,
+    client: String,
+    detail: String,
 }
 
 fn agent_status_label(status: AgentStatus) -> &'static str {
@@ -873,6 +878,12 @@ fn run() -> i32 {
     }
     if let Some(cli::Command::Config { action }) = cli.command {
         return config_cmd::run(action, &config_path_from_env());
+    }
+    if let Some(cli::Command::Mcp) = cli.command {
+        let config_path = config_path_from_env();
+        let (config, _) = Config::load_with_issue(&config_path);
+        monkeyshell_ui::i18n::set_language(monkeyshell_ui::i18n::system_language(config.ui.language));
+        return mcp::client::run(config_path);
     }
     if let Some(cli::Command::Update { check, yes }) = cli.command {
         let config_path = config_path_from_env();

@@ -268,6 +268,7 @@ impl App {
             || self.search_open
             || self.tab_rename_open
             || self.pending_close.is_some()
+            || self.mcp_prompt_open()
             || self.assistant_open
             || self.changes_open
             || self.agents_open

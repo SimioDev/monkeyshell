@@ -29,6 +29,20 @@ pub fn peer_is_same_user(stream: &std::os::unix::net::UnixStream, our_uid: u32) 
     is_same_user(peer_uid(stream), our_uid)
 }
 
+#[cfg(unix)]
+pub fn peer_closed(stream: &std::os::unix::net::UnixStream) -> bool {
+    use nix::errno::Errno;
+    use nix::sys::socket::{MsgFlags, recv};
+    use std::os::fd::AsRawFd;
+    let mut probe = [0u8; 1];
+    match recv(stream.as_raw_fd(), &mut probe, MsgFlags::MSG_PEEK | MsgFlags::MSG_DONTWAIT) {
+        Ok(0) => true,
+        Ok(_) => false,
+        Err(Errno::EAGAIN) | Err(Errno::EINTR) => false,
+        Err(_) => true,
+    }
+}
+
 pub fn unsupported() -> PlatformError {
     PlatformError::Unsupported("local ipc")
 }
@@ -42,6 +56,20 @@ mod tests {
         assert!(is_same_user(Some(1000), 1000));
         assert!(!is_same_user(Some(1001), 1000));
         assert!(!is_same_user(None, 1000));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_dropped_peer_is_reported_closed_and_a_live_or_chatty_one_is_not() {
+        use std::io::Write;
+        let (left, mut right) = std::os::unix::net::UnixStream::pair().unwrap();
+        assert!(!peer_closed(&left));
+        right.write_all(b"x").unwrap();
+        assert!(!peer_closed(&left));
+        drop(right);
+        let mut sink = [0u8; 1];
+        std::io::Read::read_exact(&mut &left, &mut sink).unwrap();
+        assert!(peer_closed(&left));
     }
 
     #[cfg(unix)]

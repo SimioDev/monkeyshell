@@ -97,6 +97,12 @@ pub enum Command {
         #[arg(value_name = "HOST", required_unless_present = "list", help = "Host name or user@host[:port]")]
         target: Option<String>,
     },
+    #[command(
+        name = "mcp",
+        about = "Run the MonkeyShell MCP server over stdio so AI agents can use the terminal",
+        after_help = "Started by an agent, not by hand: claude mcp add monkeyshell -- monkeyshell mcp. It talks to the running MonkeyShell of the pane it was launched from and asks you before running commands or reading other panes."
+    )]
+    Mcp,
     #[command(name = "update", about = "Check for a newer release and install it")]
     Update {
         #[arg(long, help = "Only report whether a newer release exists; download nothing")]

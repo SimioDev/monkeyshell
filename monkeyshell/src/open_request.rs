@@ -79,7 +79,7 @@ impl App {
         }
     }
 
-    fn request_window_attention(&mut self) {
+    pub(crate) fn request_window_attention(&mut self) {
         if let Some(window) = self.window.as_ref() {
             window.set_minimized(false);
             window.request_user_attention(Some(winit::window::UserAttentionType::Informational));

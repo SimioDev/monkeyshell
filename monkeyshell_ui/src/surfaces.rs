@@ -72,6 +72,142 @@ pub fn confirm(ctx: &egui::Context, spec: &ConfirmSpec, dont_ask: &mut bool) -> 
     outcome
 }
 
+pub enum McpPromptKind<'a> {
+    Permission { allow_remember: bool },
+    Choice { options: &'a [String], allow_text: bool },
+}
+
+pub struct McpPromptSpec<'a> {
+    pub title: &'a str,
+    pub agent: &'a str,
+    pub body: &'a str,
+    pub detail: Option<&'a str>,
+    pub kind: McpPromptKind<'a>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum McpPromptOutcome {
+    Pending,
+    AllowOnce,
+    AllowSession,
+    Deny,
+    Option(usize),
+    Text(String),
+}
+
+pub fn mcp_prompt(ctx: &egui::Context, spec: &McpPromptSpec, text: &mut String) -> McpPromptOutcome {
+    let tokens = theme::tokens(ctx);
+    let mut outcome = McpPromptOutcome::Pending;
+    let out = overlay::show(ctx, Id::unique("ms-mcp-prompt"), Kind::Confirm, |ui| {
+        ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+        ui.label(
+            RichText::new(spec.title)
+                .font(fonts::semibold(metrics::TEXT_TITLE))
+                .color(color(tokens.text1)),
+        );
+        ui.add_space(metrics::SPACE_2);
+        ui.label(RichText::new(spec.agent).font(fonts::body()).color(color(tokens.text3)));
+        ui.add_space(metrics::SPACE_2);
+        ui.label(RichText::new(spec.body).font(fonts::body()).color(color(tokens.text2)));
+        if let Some(detail) = spec.detail {
+            ui.add_space(metrics::SPACE_3);
+            Frame::new()
+                .fill(color(tokens.s3))
+                .corner_radius(CornerRadius::same(metrics::RADIUS_CHIP))
+                .inner_margin(Margin::symmetric(8, 6))
+                .show(ui, |ui| {
+                    egui::ScrollArea::vertical().max_height(180.0).auto_shrink([false, true]).show(ui, |ui| {
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(detail).font(egui::FontId::monospace(12.5)).color(color(tokens.text1)),
+                            )
+                            .wrap(),
+                        );
+                    });
+                });
+        }
+        ui.add_space(metrics::SPACE_4);
+        match &spec.kind {
+            McpPromptKind::Permission { allow_remember } => {
+                right_row(ui, metrics::BUTTON_HEIGHT_DIALOG, |ui| {
+                    ui.spacing_mut().item_spacing.x = metrics::SPACE_2;
+                    let once = widgets::button(ui, ButtonKind::Primary, tr("mcp.prompt.allow_once"));
+                    let session = allow_remember
+                        .then(|| widgets::button(ui, ButtonKind::Secondary, tr("mcp.prompt.allow_session")));
+                    let deny = widgets::button(ui, ButtonKind::Secondary, tr("mcp.prompt.deny"));
+                    if !ui.memory(|m| m.focused().is_some()) {
+                        deny.request_focus();
+                    }
+                    if once.clicked() {
+                        outcome = McpPromptOutcome::AllowOnce;
+                    }
+                    if session.is_some_and(|response| response.clicked()) {
+                        outcome = McpPromptOutcome::AllowSession;
+                    }
+                    if deny.clicked() {
+                        outcome = McpPromptOutcome::Deny;
+                    }
+                    ui.add_space(metrics::SPACE_2);
+                    widgets::keycap(ui, "Esc");
+                });
+            }
+            McpPromptKind::Choice { options, allow_text } => {
+                if !options.is_empty() {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = vec2(metrics::SPACE_2, metrics::SPACE_2);
+                        for (index, option) in options.iter().enumerate() {
+                            if widgets::button(ui, ButtonKind::Secondary, option).clicked() {
+                                outcome = McpPromptOutcome::Option(index);
+                            }
+                        }
+                    });
+                    ui.add_space(metrics::SPACE_3);
+                }
+                if *allow_text {
+                    let field = ui.add(
+                        TextEdit::singleline(text)
+                            .id(Id::unique("ms-mcp-prompt-text"))
+                            .desired_width(f32::INFINITY)
+                            .hint_text(tr("mcp.prompt.type_answer")),
+                    );
+                    if options.is_empty() && !field.has_focus() && !ui.memory(|m| m.focused().is_some()) {
+                        field.request_focus();
+                    }
+                    let submitted = field.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter));
+                    ui.add_space(metrics::SPACE_3);
+                    right_row(ui, metrics::BUTTON_HEIGHT_DIALOG, |ui| {
+                        ui.spacing_mut().item_spacing.x = metrics::SPACE_2;
+                        let send = widgets::button(ui, ButtonKind::Primary, tr("mcp.prompt.send"));
+                        let cancel = widgets::button(ui, ButtonKind::Secondary, tr("common.cancel"));
+                        if (send.clicked() || submitted) && !text.trim().is_empty() {
+                            outcome = McpPromptOutcome::Text(text.trim().to_string());
+                        }
+                        if cancel.clicked() {
+                            outcome = McpPromptOutcome::Deny;
+                        }
+                        ui.add_space(metrics::SPACE_2);
+                        widgets::keycap(ui, "Esc");
+                    });
+                } else {
+                    right_row(ui, metrics::BUTTON_HEIGHT_DIALOG, |ui| {
+                        ui.spacing_mut().item_spacing.x = metrics::SPACE_2;
+                        let cancel = widgets::button(ui, ButtonKind::Secondary, tr("common.cancel"));
+                        if cancel.clicked() {
+                            outcome = McpPromptOutcome::Deny;
+                        }
+                        ui.add_space(metrics::SPACE_2);
+                        widgets::keycap(ui, "Esc");
+                    });
+                }
+            }
+        }
+    });
+    if out.dismissed && outcome == McpPromptOutcome::Pending {
+        outcome = McpPromptOutcome::Deny;
+    }
+    outcome
+}
+
 fn right_row(ui: &mut Ui, height: f32, add: impl FnOnce(&mut Ui)) {
     ui.allocate_ui_with_layout(
         vec2(ui.available_width(), height),

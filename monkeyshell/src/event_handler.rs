@@ -78,6 +78,7 @@ impl ApplicationHandler<crate::wake::AppEvent> for App {
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         self.drain_control_requests();
+        self.tick_mcp(Instant::now());
         self.drain_single_instance();
         self.tick_config_reload(Instant::now());
         let image_pasted = self.poll_image_paste();
@@ -130,6 +131,7 @@ impl ApplicationHandler<crate::wake::AppEvent> for App {
         let search_dirty = std::mem::take(&mut self.search_dirty);
         let tab_rename_dirty = std::mem::take(&mut self.tab_rename_dirty);
         let pending_close_dirty = std::mem::take(&mut self.pending_close_dirty);
+        let mcp_dirty = std::mem::take(&mut self.mcp.dirty);
         let changes_polled = self.poll_changes();
         let changes_dirty = std::mem::take(&mut self.changes_dirty) || changes_polled;
         let branch_polled = self.branch_cache.poll(Instant::now());
@@ -154,6 +156,7 @@ impl ApplicationHandler<crate::wake::AppEvent> for App {
             || search_dirty
             || tab_rename_dirty
             || pending_close_dirty
+            || mcp_dirty
             || assistant_dirty
             || changes_dirty
             || agents_dirty
@@ -204,6 +207,23 @@ impl App {
             && (matches!(event, WindowEvent::Focused(false)) || self.palette_open || self.another_modal_is_open())
         {
             self.cancel_pointer_drags();
+        }
+        if self.mcp_prompt_open() {
+            if let Some(window) = self.window
+                && let Some(renderer) = self.renderer.as_mut()
+            {
+                renderer.egui_on_window_event(window, &event);
+            }
+            self.mcp.dirty = true;
+            match event {
+                WindowEvent::CloseRequested
+                | WindowEvent::Resized(_)
+                | WindowEvent::RedrawRequested
+                | WindowEvent::ScaleFactorChanged { .. }
+                | WindowEvent::ModifiersChanged(_)
+                | WindowEvent::Focused(_) => {}
+                _ => return,
+            }
         }
         if self.preferences_open {
             let mut consumed = false;
