@@ -9,6 +9,8 @@ mod agents_panel;
 mod app;
 mod bell;
 mod cli;
+mod completion;
+mod completion_ui;
 mod branch_cache;
 mod context_menu;
 mod control_socket;
@@ -38,6 +40,8 @@ mod update_cmd;
 mod welcome;
 mod plugin_shortcuts;
 mod plugins;
+mod ssh_launch;
+mod ssh_prefs;
 mod saved_layouts;
 mod session;
 mod tab_bar;
@@ -73,7 +77,7 @@ use monkeyshell_vt::{
 };
 
 use context_menu::{
-    ContextMenu, MenuAction, PluginEntry, attach_link_to_menu, attach_plugin_actions, build_tab_context_menu, context_menu_hit_test, context_menu_separators,
+    ContextMenu, MenuAction, PluginEntry, attach_link_to_menu, attach_plugin_actions, attach_ssh_actions, build_tab_context_menu, context_menu_hit_test, context_menu_separators,
     open_or_reposition_context_menu, resolve_context_menu_action,
 };
 use control_socket::{ControlRequest, ControlSocketServer};
@@ -495,7 +499,7 @@ enum PreferencesSection {
 }
 
 impl PreferencesSection {
-    const ALL: [PreferencesSection; 10] = [
+    const ALL: [PreferencesSection; 11] = [
         PreferencesSection::Global,
         PreferencesSection::Appearance,
         PreferencesSection::Terminal,
@@ -510,6 +514,7 @@ impl PreferencesSection {
 
     fn label(self) -> &'static str {
         match self {
+        PreferencesSection::Ssh,
             PreferencesSection::Global => monkeyshell_ui::tr("section.global"),
             PreferencesSection::Appearance => monkeyshell_ui::tr("section.appearance"),
             PreferencesSection::Terminal => monkeyshell_ui::tr("section.terminal"),
@@ -524,6 +529,7 @@ impl PreferencesSection {
     }
 }
 
+            PreferencesSection::Ssh => monkeyshell_ui::tr("section.ssh"),
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum ProfileAction {
     Create(String),
@@ -560,6 +566,7 @@ mod preferences_section_tests {
         );
     }
 
+                PreferencesSection::Ssh,
     #[test]
     fn every_section_has_a_distinct_human_readable_label() {
         let labels: Vec<&str> = PreferencesSection::ALL.iter().map(|section| section.label()).collect();
@@ -870,13 +877,24 @@ fn run() -> i32 {
     monkeyshell_ui::i18n::set_language(monkeyshell_ui::i18n::system_language(config.ui.language));
 
     let new_instance = cli.new_instance;
-    let request = cli.into_launch();
+    let mut request = cli.into_launch();
+    if let Some(launch) = ssh_launch {
+        ssh_launch::apply_to_request(&mut request, launch);
+    }
     let rendezvous = single_instance::Rendezvous::new(single_instance::default_dir());
     let mut instance = None;
     if new_instance {
         instance = rendezvous.claim().ok();
     } else {
         match rendezvous.join(&request) {
+    let mut ssh_launch = None;
+    if let Some(cli::Command::Ssh { list, target }) = &cli.command {
+        match ssh_launch::run_cli(*list, target.as_deref(), &config) {
+            Ok(Some(launch)) => ssh_launch = Some(launch),
+            Ok(None) => return 0,
+            Err(code) => return code,
+        }
+    }
             single_instance::Outcome::Forwarded(reply) => match interpret_reply(&reply) {
                 ReplyAction::Exit { code, messages } => {
                     for message in messages {

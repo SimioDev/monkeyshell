@@ -232,6 +232,14 @@ impl Pane {
     pub fn handle_exit(&mut self, code: i32, config: &Config) -> PaneExit {
         self.drain_output();
         let exit_action = self.launch.as_ref().and_then(|launch| launch.exit_action).unwrap_or(config.terminal.exit_action);
+        let exit_action = if code == 0
+            && exit_action == ExitAction::Hold
+            && self.launch.as_ref().is_some_and(crate::ssh_launch::is_ssh_launch)
+        {
+            ExitAction::Close
+        } else {
+            exit_action
+        };
         let decision = self.restart_tracker.decide(exit_action, self.spawned_at.elapsed());
         match decision {
             ExitDecision::Close => PaneExit::Close,

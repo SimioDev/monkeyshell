@@ -24,6 +24,8 @@ pub(crate) enum MenuAction {
     OpenLink,
     CopyLink,
     PluginAction(usize),
+    DuplicateSshSession,
+    ReconnectSsh,
 }
 
 impl MenuAction {
@@ -48,6 +50,8 @@ impl MenuAction {
             MenuAction::OpenLink => tr("menu.open_link"),
             MenuAction::CopyLink => tr("menu.copy_link"),
             MenuAction::PluginAction(_) => tr("menu.plugin"),
+            MenuAction::DuplicateSshSession => tr("menu.duplicate_ssh_session"),
+            MenuAction::ReconnectSsh => tr("menu.reconnect_ssh"),
         }
     }
 
@@ -68,6 +72,7 @@ impl MenuAction {
             MenuAction::RenameTab => Icon::Rename,
             MenuAction::OpenLink => Icon::ArrowUp,
             MenuAction::PluginAction(_) => Icon::Plug,
+            MenuAction::DuplicateSshSession | MenuAction::ReconnectSsh => Icon::Server,
         })
     }
 
@@ -105,6 +110,8 @@ impl MenuAction {
             | MenuAction::NewAgentWorktree
             | MenuAction::AskAssistant
             | MenuAction::PluginAction(_)
+            | MenuAction::DuplicateSshSession
+            | MenuAction::ReconnectSsh
             | MenuAction::RenameTab
             | MenuAction::DuplicateTab => 3,
             MenuAction::Preferences => 4,
@@ -385,6 +392,32 @@ pub(crate) fn attach_plugin_actions(
         menu.actions.insert(insert_at + index, MenuAction::PluginAction(index));
     }
     menu.plugin_entries = entries;
+    menu.anchor = (click_x as f32, click_y as f32);
+    menu.relayout(cell_width, cell_height, window_width, window_height);
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn attach_ssh_actions(
+    menu: &mut ContextMenu,
+    actions: Vec<MenuAction>,
+    click_x: f64,
+    click_y: f64,
+    cell_width: f32,
+    cell_height: f32,
+    window_width: f32,
+    window_height: f32,
+) {
+    if actions.is_empty() {
+        return;
+    }
+    let insert_at = menu
+        .actions
+        .iter()
+        .position(|action| *action == MenuAction::Preferences)
+        .unwrap_or(menu.actions.len());
+    for (offset, action) in actions.into_iter().enumerate() {
+        menu.actions.insert(insert_at + offset, action);
+    }
     menu.anchor = (click_x as f32, click_y as f32);
     menu.relayout(cell_width, cell_height, window_width, window_height);
 }

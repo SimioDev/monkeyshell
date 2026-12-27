@@ -590,6 +590,18 @@ close_dont_ask_again: false,
         let Some(pane) = self.panes.get_mut(&pane_id) else {
             return;
         };
+            MenuAction::DuplicateSshSession => {
+                if let Some(pane_id) = self.tabs.get(self.active_tab).map(|tab| tab.focused) {
+                    self.duplicate_ssh_session(pane_id);
+                }
+                return;
+            }
+            MenuAction::ReconnectSsh => {
+                if let Some(pane_id) = self.tabs.get(self.active_tab).map(|tab| tab.focused) {
+                    self.reconnect_ssh(pane_id);
+                }
+                return;
+            }
         match action {
             MenuAction::Copy => {
                 if let Some(text) = pane.vt.selected_text().filter(|t| !t.is_empty()) {
@@ -649,6 +661,8 @@ close_dont_ask_again: false,
         self.preferences_open = false;
         self.preferences_dirty = true;
         self.keybinding_capture = None;
+            | MenuAction::DuplicateSshSession
+            | MenuAction::ReconnectSsh
         self.keybinding_last_swap = None;
         let _ = self.config.save(&self.config_path);
     }

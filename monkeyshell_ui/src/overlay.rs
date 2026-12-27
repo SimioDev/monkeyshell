@@ -27,6 +27,7 @@ pub const TOAST_EDGE: f32 = 12.0;
 pub const TOAST_GAP: f32 = 8.0;
 pub const MAX_TOASTS: usize = 3;
 pub const MENU_GAP: f32 = 4.0;
+pub const COMPLETION_WIDTH: f32 = 400.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModalKind {
@@ -57,6 +58,7 @@ pub enum Kind {
     Ask,
     Modal(ModalKind),
     Toast { index: usize },
+    Completion { anchor: Rect },
 }
 
 impl Kind {
@@ -274,6 +276,17 @@ pub fn place(kind: Kind, window: Rect, content: Vec2) -> Rect {
                 size,
             )
         }
+        Kind::Completion { anchor } => {
+            let width = COMPLETION_WIDTH.min(w - 2.0 * EDGE);
+            let height = content.y.min(h - 2.0 * EDGE);
+            let below = anchor.max.y + MENU_GAP;
+            let y = if below + height <= window.max.y - EDGE {
+                below
+            } else {
+                (anchor.min.y - MENU_GAP - height).max(window.min.y + EDGE)
+            };
+            Rect::from_min_size(pos2(anchor.min.x, y), vec2(width, height))
+        }
         Kind::Toast { index } => {
             let width = if small {
                 w - 2.0 * TOAST_EDGE
@@ -466,7 +479,29 @@ mod tests {
             Kind::Modal(ModalKind::Preferences),
             Kind::Toast { index: 0 },
             Kind::Toast { index: 2 },
+            Kind::Completion { anchor: Rect::from_min_size(pos2(w - 8.0, h - 30.0), vec2(9.0, 18.0)) },
+            Kind::Completion { anchor: Rect::from_min_size(pos2(12.0, 40.0), vec2(9.0, 18.0)) },
         ]
+    }
+
+    #[test]
+    fn the_completion_popup_opens_below_the_cursor_and_flips_above_near_the_bottom() {
+        let win = window(1280.0, 800.0);
+        let anchor = Rect::from_min_size(pos2(100.0, 100.0), vec2(9.0, 18.0));
+        let below = place(Kind::Completion { anchor }, win, vec2(400.0, 200.0));
+        assert_eq!(below.min.x, 100.0);
+        assert!(below.min.y >= anchor.max.y);
+        let low = Rect::from_min_size(pos2(100.0, 700.0), vec2(9.0, 18.0));
+        let above = place(Kind::Completion { anchor: low }, win, vec2(400.0, 200.0));
+        assert!(above.max.y <= low.min.y);
+    }
+
+    #[test]
+    fn the_completion_popup_never_leaves_a_narrow_window() {
+        let win = window(300.0, 400.0);
+        let anchor = Rect::from_min_size(pos2(280.0, 50.0), vec2(9.0, 18.0));
+        let rect = place(Kind::Completion { anchor }, win, vec2(400.0, 200.0));
+        assert!(inside(rect, win));
     }
 
     #[test]

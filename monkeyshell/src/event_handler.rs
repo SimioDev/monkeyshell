@@ -744,6 +744,19 @@ impl App {
                                 self.touch_pressed = false;
                                 self.handle_window_event(WindowEvent::MouseInput {
                                         device_id,
+                    let ssh_actions = self.pane_ssh_menu_actions(pane_id);
+                    if let Some(menu) = self.context_menu.as_mut() {
+                        attach_ssh_actions(
+                            menu,
+                            ssh_actions,
+                            x,
+                            y,
+                            self.chrome_cell_size.0,
+                            self.chrome_cell_size.1,
+                            window_width,
+                            window_height,
+                        );
+                    }
                                         state: ElementState::Released,
                                         button: MouseButton::Left,
                                     },

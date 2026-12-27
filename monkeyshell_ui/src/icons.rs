@@ -45,9 +45,10 @@ pub enum Icon {
     Upload,
     Bell,
     Tab,
+    Server,
 }
 
-pub const ALL: [Icon; 38] = [
+pub const ALL: [Icon; 39] = [
     Icon::Plus,
     Icon::X,
     Icon::ChevronRight,
@@ -86,6 +87,7 @@ pub const ALL: [Icon; 38] = [
     Icon::Upload,
     Icon::Bell,
     Icon::Tab,
+    Icon::Server,
 ];
 
 #[derive(Debug, Clone, Copy)]
@@ -185,6 +187,11 @@ fn prims(icon: Icon) -> &'static [Prim] {
             "M8 10.5V2.75M4.75 5.75L8 2.5l3.25 3.25M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2",
         )],
         Icon::Bell => &[Path("M4 11.5V7a4 4 0 0 1 8 0v4.5l1 1H3zM6.5 14.25h3")],
+        Icon::Server => &[
+            R(2.0, 2.5, 12.0, 4.25, 1.5),
+            R(2.0, 9.25, 12.0, 4.25, 1.5),
+            Path("M4.75 4.625h.01M4.75 11.375h.01M8.5 4.625h3M8.5 11.375h3"),
+        ],
         Icon::Tab => &[Path(
             "M2 12.5v-8a1.5 1.5 0 0 1 1.5-1.5h3.25l1 1.5h4.75a1.5 1.5 0 0 1 1.5 1.5v6.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12.5z",
         )],
@@ -653,7 +660,7 @@ mod tests {
                 assert_ne!(a, b);
             }
         }
-        assert_eq!(ALL.len(), 38);
+        assert_eq!(ALL.len(), 39);
     }
 
     #[test]

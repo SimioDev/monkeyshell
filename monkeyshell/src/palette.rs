@@ -13,6 +13,8 @@ const MATCH_BASE: i32 = 2;
 pub(crate) enum PaletteCommand {
     Action(KeyAction),
     Plugin { plugin_id: String, action_id: String },
+    Ssh(crate::ssh_hosts::SshLaunch),
+    SshQuick(crate::ssh_hosts::SshLaunch),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,16 +30,18 @@ pub(crate) enum PaletteGroup {
     Tabs,
     Terminal,
     Claude,
+    Ssh,
     Plugins,
     App,
 }
 
 impl PaletteGroup {
-    pub(crate) const ORDER: [PaletteGroup; 6] = [
+    pub(crate) const ORDER: [PaletteGroup; 7] = [
         PaletteGroup::Panes,
         PaletteGroup::Tabs,
         PaletteGroup::Terminal,
         PaletteGroup::Claude,
+        PaletteGroup::Ssh,
         PaletteGroup::Plugins,
         PaletteGroup::App,
     ];
@@ -48,6 +52,7 @@ impl PaletteGroup {
             PaletteGroup::Tabs => tr("palette.group.tabs"),
             PaletteGroup::Terminal => tr("palette.group.terminal"),
             PaletteGroup::Claude => tr("palette.group.claude"),
+            PaletteGroup::Ssh => tr("palette.group.ssh"),
             PaletteGroup::Plugins => tr("palette.group.plugins"),
             PaletteGroup::App => tr("palette.group.app"),
         }
@@ -62,6 +67,7 @@ impl PaletteEntry {
     pub(crate) fn group(&self) -> PaletteGroup {
         match &self.command {
             PaletteCommand::Plugin { .. } => PaletteGroup::Plugins,
+            PaletteCommand::Ssh(_) | PaletteCommand::SshQuick(_) => PaletteGroup::Ssh,
             PaletteCommand::Action(action) => match action {
                 KeyAction::ClosePane
                 | KeyAction::SplitVertical
@@ -100,6 +106,7 @@ impl PaletteEntry {
         match &self.command {
             PaletteCommand::Plugin { .. } => Icon::Plug,
             PaletteCommand::Action(action) => match action {
+            PaletteCommand::Ssh(_) | PaletteCommand::SshQuick(_) => Icon::Server,
                 KeyAction::CopySelection | KeyAction::CopyLastOutput => Icon::Copy,
                 KeyAction::PasteClipboard => Icon::Paste,
                 KeyAction::ClosePane => Icon::X,
@@ -153,7 +160,7 @@ pub(crate) fn fuzzy_positions(query: &str, candidate: &str) -> Vec<usize> {
 
 pub(crate) fn grouped_order(entries: &[PaletteEntry], matches: &[usize], query: &str) -> Vec<usize> {
     let searching = !query.trim().is_empty();
-    let mut best: [Option<i32>; 6] = [None; 6];
+    let mut best: [Option<i32>; 7] = [None; 7];
     if searching {
         for &index in matches {
             let rank = entries[index].group().rank();
@@ -252,6 +259,7 @@ impl App {
         }));
         entries
     }
+        entries.extend(self.ssh_palette_entries());
 
     pub(crate) fn another_modal_is_open(&self) -> bool {
         self.preferences_open
@@ -300,6 +308,7 @@ impl App {
         self.palette_query = query.to_string();
         self.palette_selected = 0;
         self.clamp_palette_selection();
+        self.sync_quick_connect_entry();
     }
 
     pub(crate) fn execute_palette_entry(&mut self, index: usize) {
@@ -313,6 +322,7 @@ impl App {
             PaletteCommand::Plugin { plugin_id, action_id } => self.run_plugin_action(&plugin_id, &action_id),
         }
     }
+            PaletteCommand::Ssh(launch) | PaletteCommand::SshQuick(launch) => self.run_ssh_palette_launch(&launch),
 }
 
 #[cfg(test)]

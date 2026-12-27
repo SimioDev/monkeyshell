@@ -81,6 +81,17 @@ pub enum Command {
         #[command(subcommand)]
         action: PluginCommand,
     },
+    #[command(
+        name = "ssh",
+        about = "Open an SSH session in a new tab of the running window",
+        after_help = "HOST is a name from ~/.ssh/config, a saved host or user@host[:port]. The real ssh runs inside the tab; no password or key is read or stored."
+    )]
+    Ssh {
+        #[arg(long, help = "List the hosts from ~/.ssh/config and the saved hosts, then exit")]
+        list: bool,
+        #[arg(value_name = "HOST", required_unless_present = "list", help = "Host name or user@host[:port]")]
+        target: Option<String>,
+    },
     #[command(name = "update", about = "Check for a newer release and install it")]
     Update {
         #[arg(long, help = "Only report whether a newer release exists; download nothing")]
@@ -226,7 +237,7 @@ fn split_command_line(args: &[OsString]) -> (Vec<OsString>, Option<Vec<OsString>
         match text {
             "--" => return (args[..index].to_vec(), Some(args[index + 1..].to_vec()), false),
             "-e" | "-x" | "--execute" => return (args[..index].to_vec(), Some(args[index + 1..].to_vec()), true),
-            "agent-status" | "plugin" => break,
+            "agent-status" | "plugin" | "ssh" => break,
             option if VALUE_OPTIONS.contains(&option) => index += 2,
             _ => index += 1,
         }
@@ -584,5 +595,22 @@ mod tests {
     fn list_output_is_one_name_per_line() {
         assert_eq!(list_output(&["a".to_string(), "b".to_string()]), "a\nb");
         assert_eq!(list_output(&[]), "");
+    }
+
+    #[test]
+    fn ssh_takes_a_host_or_list() {
+        let cli = parse(&["ssh", "prod"]).unwrap();
+        assert!(matches!(cli.command, Some(Command::Ssh { list: false, target: Some(ref host) }) if host == "prod"));
+        assert!(matches!(parse(&["ssh", "--list"]).unwrap().command, Some(Command::Ssh { list: true, target: None })));
+        assert!(parse(&["ssh"]).is_err());
+        assert!(parse(&["--help"]).unwrap_err().to_string().contains("ssh"));
+    }
+
+    #[test]
+    fn ssh_does_not_swallow_the_execute_form() {
+        assert_eq!(command_of(&["-e", "ssh", "host"]), Some(os(&["ssh", "host"])));
+        let cli = parse(&["-T", "ssh", "-e", "vim"]).unwrap().into_launch();
+        assert_eq!(cli.title.as_deref(), Some("ssh"));
+        assert_eq!(cli.command, Some(os(&["vim"])));
     }
 }

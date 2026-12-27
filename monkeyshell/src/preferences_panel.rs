@@ -83,11 +83,20 @@ pub(crate) const SETTINGS: &[SettingEntry] = &[
     entry(7, "prefs.filter_shortcuts", None),
     entry(8, "prefs.import_2", Some("prefs.plugins_drop")),
     entry(8, "prefs.export_to", None),
-    entry(9, "prefs.about_repository", None),
-    entry(9, "prefs.about_license", None),
+    entry(9, "prefs.ssh_add", Some("prefs.ssh_subtitle")),
+    entry(9, "prefs.ssh_name", Some("prefs.ssh_name_desc")),
+    entry(9, "prefs.ssh_host", Some("prefs.ssh_host_desc")),
+    entry(9, "prefs.ssh_user", Some("prefs.ssh_user_desc")),
+    entry(9, "prefs.ssh_port", Some("prefs.ssh_port_desc")),
+    entry(9, "prefs.ssh_jump", Some("prefs.ssh_jump_desc")),
+    entry(9, "prefs.ssh_identity", Some("prefs.ssh_identity_desc")),
+    entry(9, "prefs.ssh_extra_args", Some("prefs.ssh_extra_args_desc")),
+    entry(9, "prefs.ssh_config_hosts", Some("prefs.ssh_scope_note")),
+    entry(10, "prefs.about_repository", None),
+    entry(10, "prefs.about_license", None),
 ];
 
-pub(crate) const PAGE_KEYS: [&str; 10] = [
+pub(crate) const PAGE_KEYS: [&str; 11] = [
     "section.global",
     "section.appearance",
     "section.terminal",
@@ -99,6 +108,7 @@ pub(crate) const PAGE_KEYS: [&str; 10] = [
     "section.plugins",
     "section.about",
 ];
+    "section.ssh",
 
 const ABOUT_ICON_RGBA: &[u8] = include_bytes!("../../assets/icons/monkeyshell-64.rgba");
 
@@ -124,6 +134,7 @@ impl PreferencesSection {
             PreferencesSection::Plugins => Icon::Plug,
             PreferencesSection::About => Icon::Info,
         }
+            PreferencesSection::Ssh => Icon::Server,
     }
 
     fn subtitle(self) -> &'static str {
@@ -139,6 +150,7 @@ impl PreferencesSection {
             PreferencesSection::Plugins => tr("prefs.plugins_subtitle"),
             PreferencesSection::About => tr("prefs.gpu_accelerated_terminal_emulator_for_linux"),
         }
+            PreferencesSection::Ssh => tr("prefs.ssh_subtitle"),
     }
 }
 
@@ -202,6 +214,7 @@ struct Draft {
     agent_open_requested: Option<PathBuf>,
     profiles: Vec<String>,
     active_profile: Option<String>,
+    ssh_hosts: Vec<monkeyshell_config::SshHost>,
     profile_new_name: String,
     profile_rename_target: Option<String>,
     profile_rename_name: String,
@@ -948,6 +961,7 @@ fn search_results_view(ui: &mut egui::Ui, d: &mut Draft, hits: &[usize], selecte
         ui.painter().text(
             rect.center() - vec2(0.0, 10.0),
             egui::Align2::CENTER_CENTER,
+        PreferencesSection::Ssh => crate::ssh_prefs::show(ui, &mut d.ssh_hosts),
             tr_args("prefs.search_none", &[("query", &shown)]),
             fonts::body_sized(metrics::TEXT_HEADING),
             color(tokens.text2),
@@ -1099,6 +1113,7 @@ impl App {
             let popup_open = egui::Popup::is_any_open(ctx);
             let mut page_delta: isize = 0;
             let mut want_search_focus = focus_search;
+            ssh_hosts: self.config.ssh.hosts.clone(),
             let search_id = prefs::search_id();
             let focused = ctx.memory(|memory| memory.focused());
             let results_mode = !d.query.trim().is_empty();
@@ -1419,6 +1434,10 @@ impl App {
 mod tests {
     use super::*;
     use monkeyshell_ui::i18n::catalog;
+        if d.ssh_hosts != self.config.ssh.hosts {
+            self.config.ssh.hosts = d.ssh_hosts;
+            let _ = self.config.save(&self.config_path);
+        }
 
     #[test]
     fn every_search_entry_points_at_real_keys_in_both_languages() {
@@ -1443,7 +1462,7 @@ mod tests {
             assert_eq!(PreferencesSection::from_index(index), *section);
             assert_eq!(tr_dyn_key(PAGE_KEYS[index]), section.label());
         }
-        assert_eq!(PreferencesSection::from_index(10), PreferencesSection::Global);
+        assert_eq!(PreferencesSection::from_index(11), PreferencesSection::Global);
     }
 
     #[test]

@@ -746,3 +746,128 @@ mod tests {
         assert!(palette_height(0, 0) >= 52.0 + 96.0);
     }
 }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CompletionRow {
+    pub label: String,
+    pub detail: String,
+    pub kind: String,
+    pub positions: Vec<usize>,
+}
+
+pub struct CompletionView<'a> {
+    pub rows: &'a [CompletionRow],
+    pub selected: usize,
+    pub anchor: Rect,
+}
+
+pub const COMPLETION_MAX_VISIBLE: usize = 10;
+
+pub fn completion_window(total: usize, selected: usize) -> std::ops::Range<usize> {
+    let visible = total.min(COMPLETION_MAX_VISIBLE);
+    let selected = selected.min(total.saturating_sub(1));
+    let start = selected.saturating_sub(visible.saturating_sub(1)).min(total - visible);
+    start..start + visible
+}
+
+pub fn completion_popup(ctx: &egui::Context, view: CompletionView) -> Rect {
+    let tokens = theme::tokens(ctx);
+    let CompletionView { rows, selected, anchor } = view;
+    let range = completion_window(rows.len(), selected);
+    let out = overlay::show_with_margin(
+        ctx,
+        Id::unique("ms-completion"),
+        Kind::Completion { anchor },
+        Some(Margin::ZERO),
+        |ui| {
+            ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+            let width = ui.available_width();
+            ui.add_space(4.0);
+            for index in range.clone() {
+                completion_row(ui, &tokens, &rows[index], index == selected, width);
+            }
+            ui.add_space(4.0);
+            let (footer, _) = ui.allocate_exact_size(vec2(width, 28.0), Sense::hover());
+            let radius = metrics::RADIUS_POPOVER.saturating_sub(1);
+            ui.painter().rect_filled(footer, CornerRadius { nw: 0, ne: 0, sw: radius, se: radius }, color(tokens.s1));
+            ui.painter().hline(footer.x_range(), footer.top(), Stroke::new(1.0, color(tokens.line)));
+            let mut child = ui.new_child(
+                egui::UiBuilder::new()
+                    .max_rect(footer.shrink2(vec2(12.0, 0.0)))
+                    .layout(Layout::left_to_right(Align::Center)),
+            );
+            child.spacing_mut().item_spacing.x = metrics::SPACE_1;
+            let caption = |text: &str| {
+                RichText::new(text.to_string()).font(fonts::body_sized(metrics::TEXT_CAPTION)).color(color(tokens.text2))
+            };
+            icon_keycap(&mut child, Icon::ArrowUp);
+            icon_keycap(&mut child, Icon::ArrowDown);
+            child.label(caption(tr("completion.hint_navigate")));
+            child.add_space(metrics::SPACE_2);
+            widgets::keycap(&mut child, "Tab");
+            child.label(caption(tr("completion.hint_accept")));
+            child.add_space(metrics::SPACE_2);
+            widgets::keycap(&mut child, "Esc");
+            child.label(caption(tr("completion.hint_close")));
+        },
+    );
+    out.rect
+}
+
+fn completion_row(ui: &mut Ui, tokens: &UiTokens, row: &CompletionRow, is_selected: bool, width: f32) {
+    let (outer, _) = ui.allocate_exact_size(vec2(width, metrics::MENU_ROW), Sense::hover());
+    let rect = outer.shrink2(vec2(6.0, 0.0));
+    if is_selected {
+        ui.painter().rect_filled(rect, CornerRadius::same(metrics::RADIUS_CONTROL), color(tokens.accent_soft));
+    }
+    ui.painter().text(
+        pos2(rect.left() + 8.0, rect.center().y),
+        egui::Align2::LEFT_CENTER,
+        &row.kind,
+        fonts::medium(metrics::TEXT_MICRO),
+        if is_selected { color(tokens.accent_text) } else { color(tokens.text3) },
+    );
+    let mut job = egui::text::LayoutJob::default();
+    for (text, hit) in highlight_segments(&row.label, &row.positions) {
+        job.append(
+            &text,
+            0.0,
+            egui::TextFormat {
+                font_id: if hit { fonts::semibold(metrics::TEXT_BODY) } else { fonts::body_sized(metrics::TEXT_BODY) },
+                color: if hit { color(tokens.accent_text) } else { color(tokens.text1) },
+                ..Default::default()
+            },
+        );
+    }
+    job.wrap.max_width = (rect.width() - 76.0 - 90.0).max(40.0);
+    job.wrap.max_rows = 1;
+    let galley = ui.fonts_mut(|f| f.layout_job(job));
+    ui.painter().galley(pos2(rect.left() + 68.0, rect.center().y - galley.size().y / 2.0), galley, color(tokens.text1));
+    if !row.detail.is_empty() {
+        let detail: String = row.detail.chars().take(28).collect();
+        ui.painter().text(
+            pos2(rect.right() - 8.0, rect.center().y),
+            egui::Align2::RIGHT_CENTER,
+            detail,
+            fonts::body_sized(metrics::TEXT_CAPTION),
+            color(tokens.text3),
+        );
+    }
+}
+
+#[cfg(test)]
+mod completion_tests {
+    use super::*;
+
+    #[test]
+    fn the_window_keeps_the_selection_visible_and_never_exceeds_the_cap() {
+        assert_eq!(completion_window(3, 0), 0..3);
+        assert_eq!(completion_window(3, 2), 0..3);
+        assert_eq!(completion_window(25, 0), 0..10);
+        assert_eq!(completion_window(25, 9), 0..10);
+        assert_eq!(completion_window(25, 10), 1..11);
+        assert_eq!(completion_window(25, 24), 15..25);
+        assert_eq!(completion_window(25, 999), 15..25);
+        assert_eq!(completion_window(0, 0), 0..0);
+    }
+}
