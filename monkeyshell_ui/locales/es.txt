@@ -171,6 +171,7 @@ session.exited_restart = El proceso terminó con código {code}, reiniciando
 session.exited_loop = El proceso terminó con código {code} demasiado rápido {count} veces seguidas, no se reiniciará. Pulsa Enter para cerrar
 session.shell_failed = monkeyshell: no se pudo iniciar el shell o comando configurado: {error}
 session.shell_fallback = monkeyshell: se usa {shell} en su lugar; revisa [terminal] en tu configuración
+session.login_shell_ignored = monkeyshell: login_shell se ignora en Windows
 prefs.config_problem = Problema de configuración: {notice}. Se guardó una copia del archivo dañado junto a él como .broken.
 prefs.history_hint = 0 = sin historial, máximo {max}
 prefs.profile_active = {name} (activo)
@@ -479,6 +480,7 @@ cli.rejected = la instancia en marcha rechazó la petición: {error}
 cli.startup_failed = no se pudo iniciar: {error}
 cli.lock_busy = otra instancia sigue arrancando, se abre una ventana independiente
 cli.invalid_command = el comando está vacío o contiene un byte NUL
+cli.cmd_cannot_quote = este comando no se puede pasar a cmd.exe de forma segura; instala PowerShell o cambia [terminal] shell
 action.toggle_fullscreen = Alternar pantalla completa
 prefs.group_input = Entrada
 prefs.pane_focus = Foco de paneles

@@ -117,6 +117,20 @@ pub(crate) fn physical_key_for(key: &Key) -> PhysicalKey {
     PhysicalKey::Code(code)
 }
 
+pub(crate) fn is_altgr_text(modifiers: ModifiersState, text: Option<&str>) -> bool {
+    modifiers.contains(ModifiersState::CONTROL | ModifiersState::ALT)
+        && !modifiers.contains(ModifiersState::SUPER)
+        && text.is_some_and(|text| !text.is_empty() && text.chars().all(|c| !c.is_control()))
+}
+
+pub(crate) fn without_altgr(modifiers: ModifiersState) -> ModifiersState {
+    modifiers - (ModifiersState::CONTROL | ModifiersState::ALT)
+}
+
+pub(crate) fn effective_modifiers(modifiers: ModifiersState, text: Option<&str>, windows: bool) -> ModifiersState {
+    if windows && is_altgr_text(modifiers, text) { without_altgr(modifiers) } else { modifiers }
+}
+
 pub(crate) fn parse_modifiers<S: AsRef<str>>(names: &[S]) -> ModifiersState {
     let mut state = ModifiersState::empty();
     for name in names {
@@ -234,5 +248,40 @@ mod tests {
     #[test]
     fn multi_character_unknown_names_are_rejected() {
         assert!(synthetic_key_input("bogus", None, ModifiersState::empty(), ElementState::Pressed).is_none());
+    }
+
+    const ALTGR: ModifiersState = ModifiersState::CONTROL.union(ModifiersState::ALT);
+
+    #[test]
+    fn altgr_characters_of_spanish_german_and_french_layouts_are_text() {
+        for text in ["@", "\\", "{", "}", "[", "]", "|", "~", "\u{20ac}", "#", "\u{b5}", "\u{df}"] {
+            assert!(is_altgr_text(ALTGR, Some(text)), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_real_ctrl_alt_shortcut_is_not_altgr_text() {
+        assert!(!is_altgr_text(ALTGR, Some("\u{1}")));
+        assert!(!is_altgr_text(ALTGR, Some("\u{1b}")));
+        assert!(!is_altgr_text(ALTGR, None));
+        assert!(!is_altgr_text(ALTGR, Some("")));
+    }
+
+    #[test]
+    fn altgr_needs_both_control_and_alt_and_no_super() {
+        assert!(!is_altgr_text(ModifiersState::CONTROL, Some("@")));
+        assert!(!is_altgr_text(ModifiersState::ALT, Some("@")));
+        assert!(!is_altgr_text(ModifiersState::empty(), Some("@")));
+        assert!(!is_altgr_text(ALTGR | ModifiersState::SUPER, Some("@")));
+        assert!(is_altgr_text(ALTGR | ModifiersState::SHIFT, Some("\\")));
+    }
+
+    #[test]
+    fn effective_modifiers_drop_control_and_alt_only_on_windows() {
+        let shifted = ALTGR | ModifiersState::SHIFT;
+        assert_eq!(effective_modifiers(shifted, Some("@"), true), ModifiersState::SHIFT);
+        assert_eq!(effective_modifiers(shifted, Some("@"), false), shifted);
+        assert_eq!(effective_modifiers(ALTGR, Some("\u{1}"), true), ALTGR);
+        assert_eq!(effective_modifiers(ModifiersState::CONTROL, Some("c"), true), ModifiersState::CONTROL);
     }
 }

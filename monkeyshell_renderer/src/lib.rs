@@ -9,6 +9,7 @@ mod draw_context_menu;
 mod draw_pane_titles;
 mod draw_panels;
 mod draw_tab_bar;
+mod font_chain;
 mod pipeline;
 
 pub use capture::CapturedFrame;
@@ -1472,7 +1473,7 @@ impl<'window> Renderer<'window> {
         if font_family == GENERIC_MONOSPACE_FAMILY {
             glyphon::Family::Monospace
         } else {
-            glyphon::Family::Name(font_family)
+            glyphon::Family::Name(font_chain::resolve(font_family))
         }
     }
 

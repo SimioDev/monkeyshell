@@ -171,6 +171,7 @@ session.exited_restart = Process exited with code {code}, restarting
 session.exited_loop = Process exited with code {code} too quickly {count} times in a row, not restarting. Press Enter to close
 session.shell_failed = monkeyshell: could not start the configured shell or command: {error}
 session.shell_fallback = monkeyshell: using {shell} instead; check [terminal] in your config
+session.login_shell_ignored = monkeyshell: login_shell is ignored on Windows
 prefs.config_problem = Config problem: {notice}. A copy of the broken file was kept next to it as .broken.
 prefs.history_hint = 0 = no history, maximum {max}
 prefs.profile_active = {name} (active)
@@ -479,6 +480,7 @@ cli.rejected = the running instance rejected the request: {error}
 cli.startup_failed = could not start: {error}
 cli.lock_busy = another instance is still starting, opening an independent window
 cli.invalid_command = the command is empty or contains a NUL byte
+cli.cmd_cannot_quote = this command cannot be passed to cmd.exe safely; install PowerShell or change [terminal] shell
 action.toggle_fullscreen = Toggle fullscreen
 prefs.group_input = Input
 prefs.pane_focus = Pane focus
