@@ -61,5 +61,6 @@ jobs:
           & $exe plugin list
           if ($LASTEXITCODE -ne 0) { throw "plugin list failed" }
       - name: ConPTY integration tests (Windows)
+        timeout-minutes: 15
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         run: cargo test -p monkeyshell_pty --test windows_conpty --locked -- --test-threads=1 --nocapture
