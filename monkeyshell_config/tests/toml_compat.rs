@@ -537,3 +537,24 @@ fn the_completion_table_is_absent_from_saved_output_by_default_and_stable_when_s
     assert_eq!(Config::load_or_default(&path), config);
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }
+
+const MCP_FILE: &str = "[mcp]\nenabled = false\nallow_remember = false\n";
+
+#[test]
+fn the_mcp_table_is_absent_from_saved_output_by_default_and_stable_when_set() {
+    let path = tmp_path("mcp_table");
+    std::fs::write(&path, USER_FILE).unwrap();
+    let default_mcp = Config::load_or_default(&path);
+    assert_eq!(default_mcp.mcp, monkeyshell_config::McpSettings::default());
+    default_mcp.save(&path).unwrap();
+    assert!(!std::fs::read_to_string(&path).unwrap().contains("[mcp"));
+
+    std::fs::write(&path, format!("{USER_FILE}\n{MCP_FILE}")).unwrap();
+    let config = Config::load_or_default(&path);
+    assert!(!config.mcp.enabled && !config.mcp.allow_remember);
+    config.save(&path).unwrap();
+    let written = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(written, format!("{GOLDEN_SAVED}\n{MCP_FILE}"));
+    assert_eq!(Config::load_or_default(&path), config);
+    std::fs::remove_dir_all(path.parent().unwrap()).ok();
+}

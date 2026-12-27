@@ -157,6 +157,7 @@ const UI: &[(&str, Kind)] = &[
     ("toasts", Kind::Leaf),
     ("language", Kind::Leaf),
 ];
+const MCP: &[(&str, Kind)] = &[("enabled", Kind::Leaf), ("allow_remember", Kind::Leaf)];
 const ROOT: &[(&str, Kind)] = &[
     ("font_family", Kind::Leaf),
     ("font_size", Kind::Leaf),
@@ -172,6 +173,7 @@ const ROOT: &[(&str, Kind)] = &[
     ("cursor", Kind::Table(CURSOR)),
     ("ui", Kind::Table(UI)),
     ("completion", Kind::Open),
+    ("mcp", Kind::Table(MCP)),
 ];
 
 const FATAL_COLORS: &[&str] = &[
