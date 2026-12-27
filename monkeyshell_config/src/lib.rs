@@ -25,6 +25,9 @@ pub use completion::{
     MIN_COMPLETION_RESULTS, clamp_completion_results,
 };
 use completion::RawCompletion;
+mod session;
+pub use session::{RestoreMode, SessionSettings};
+use session::RawSession;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LoadIssue {
@@ -648,6 +651,7 @@ pub struct Config {
     pub ui: UiSettings,
     pub ssh: SshSettings,
     pub completion: CompletionSettings,
+    pub session: SessionSettings,
 }
 
 impl Default for Config {
@@ -667,6 +671,7 @@ impl Default for Config {
             ui: UiSettings::default(),
             ssh: SshSettings::default(),
             completion: CompletionSettings::default(),
+            session: SessionSettings::default(),
         }
     }
 }
@@ -706,6 +711,8 @@ struct RawConfig {
     ssh: Option<ssh::RawSsh>,
     #[serde(default, deserialize_with = "terminal::lenient", skip_serializing_if = "Option::is_none")]
     completion: Option<RawCompletion>,
+    #[serde(default, deserialize_with = "terminal::lenient", skip_serializing_if = "Option::is_none")]
+    session: Option<RawSession>,
 }
 
 fn default_font_family() -> String {
@@ -852,6 +859,7 @@ impl TryFrom<RawConfig> for Config {
             ui: UiSettings::resolve(raw.ui),
             ssh: SshSettings::resolve(raw.ssh),
             completion: CompletionSettings::resolve(raw.completion),
+            session: SessionSettings::resolve(raw.session),
         })
     }
 }
@@ -931,6 +939,7 @@ impl Config {
             ui: self.ui.raw_form(),
             ssh: self.ssh.to_raw(),
             completion: self.completion.raw_form(),
+            session: self.session.raw_form(),
         }
     }
 

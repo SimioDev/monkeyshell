@@ -97,6 +97,11 @@ pub enum Command {
         #[arg(value_name = "HOST", required_unless_present = "list", help = "Host name or user@host[:port]")]
         target: Option<String>,
     },
+    #[command(name = "session", about = "Show or remove the saved session without opening a window")]
+    Session {
+        #[command(subcommand)]
+        action: SessionCommand,
+    },
     #[command(name = "update", about = "Check for a newer release and install it")]
     Update {
         #[arg(long, help = "Only report whether a newer release exists; download nothing")]
@@ -104,6 +109,17 @@ pub enum Command {
         #[arg(short = 'y', long, help = "Install without asking")]
         yes: bool,
     },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum SessionCommand {
+    #[command(about = "Print the saved session: its tabs, panes and folders")]
+    Show {
+        #[arg(long, help = "Print the saved file as it is")]
+        json: bool,
+    },
+    #[command(about = "Remove the saved session")]
+    Clear,
 }
 
 #[derive(Debug, Subcommand)]
@@ -218,6 +234,19 @@ fn needs_shell(token: &OsString) -> bool {
     text.chars().any(|c| c.is_whitespace() || SHELL_METACHARACTERS.contains(&c))
 }
 
+impl LaunchRequest {
+    pub fn is_plain(&self) -> bool {
+        self.cwd.is_none()
+            && self.command.is_none()
+            && self.shell_command.is_none()
+            && self.title.is_none()
+            && self.layout.is_none()
+            && self.profile.is_none()
+            && !self.hold
+            && !self.new_tab
+    }
+}
+
 impl Cli {
     pub fn into_launch(self) -> LaunchRequest {
         let command = self.command_line.or(self.execute);
@@ -251,7 +280,7 @@ fn split_command_line(args: &[OsString]) -> (Vec<OsString>, Option<Vec<OsString>
         match text {
             "--" => return (args[..index].to_vec(), Some(args[index + 1..].to_vec()), false),
             "-e" | "-x" | "--execute" => return (args[..index].to_vec(), Some(args[index + 1..].to_vec()), true),
-            "agent-status" | "plugin" | "config" | "ssh" => break,
+            "agent-status" | "plugin" | "config" | "ssh" | "session" => break,
             option if VALUE_OPTIONS.contains(&option) => index += 2,
             _ => index += 1,
         }
@@ -322,6 +351,36 @@ mod tests {
 
     fn os(items: &[&str]) -> Vec<OsString> {
         items.iter().map(OsString::from).collect()
+    }
+
+    #[test]
+    fn session_subcommands_parse_and_are_not_taken_for_a_command_to_run() {
+        let cli = parse(&["session", "show", "--json"]).unwrap();
+        assert!(matches!(cli.command, Some(Command::Session { action: SessionCommand::Show { json: true } })));
+        let cli = parse(&["session", "clear"]).unwrap();
+        assert!(matches!(cli.command, Some(Command::Session { action: SessionCommand::Clear })));
+        assert!(parse(&["session"]).is_err());
+        assert!(parse(&["session", "bogus"]).is_err());
+        assert_eq!(command_of(&["-T", "session"]), None);
+    }
+
+    #[test]
+    fn only_a_launch_without_content_arguments_is_plain() {
+        assert!(parse(&[]).unwrap().into_launch().is_plain());
+        assert!(parse(&["-m", "--geometry", "100x30"]).unwrap().into_launch().is_plain());
+        assert!(parse(&["--new-instance"]).unwrap().into_launch().is_plain());
+        for args in [
+            &["-e", "htop"][..],
+            &["-c", "ls"],
+            &["--working-directory", "/tmp"],
+            &["-l", "dev"],
+            &["-T", "x"],
+            &["-p", "work"],
+            &["--hold"],
+            &["--new-tab"],
+        ] {
+            assert!(!parse(args).unwrap().into_launch().is_plain(), "{args:?}");
+        }
     }
 
     fn command_of(args: &[&str]) -> Option<Vec<OsString>> {

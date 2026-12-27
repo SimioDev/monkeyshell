@@ -27,7 +27,13 @@ pub(crate) fn pane_automatic_title(pane: &Pane) -> String {
 }
 
 pub(crate) fn pane_title_text(pane: &Pane) -> String {
-    let base = pane.custom_title.clone().unwrap_or_else(|| pane_automatic_title(pane));
+    let base = match (pane.custom_title.as_ref(), pane.restore_hint.as_deref()) {
+        (Some(custom), _) => custom.clone(),
+        (None, Some(hint)) if pane.vt.blocks().is_empty() => {
+            monkeyshell_ui::tr_args("session.hint_title", &[("title", &pane_automatic_title(pane)), ("command", hint)])
+        }
+        (None, _) => pane_automatic_title(pane),
+    };
     if pane.broadcast_group_member {
         format!("● {base}")
     } else {
@@ -317,6 +323,23 @@ mod tests {
         app.close_pane(second);
         app.relayout_active_tab(W, H);
         assert_eq!(app.panes[&first].rows, single_rows, "back to one pane must give the strip back");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_restored_pane_shows_the_last_command_as_a_hint_until_it_receives_input() {
+        let mut app = crate::test_support::test_app("restore-hint");
+        let pane_id = app.tabs[app.active_tab].focused;
+        let pane = app.panes.get_mut(&pane_id).unwrap();
+        pane.restore_hint = Some("cargo test".to_string());
+        let shown = pane_title_text(pane);
+        assert!(shown.contains("cargo test"), "{shown}");
+        pane.custom_title = Some("mine".to_string());
+        assert_eq!(pane_title_text(pane), "mine");
+        pane.custom_title = None;
+        pane.queue_write(b"x");
+        assert_eq!(pane.restore_hint, None);
+        assert!(!pane_title_text(pane).contains("cargo test"));
     }
 
     #[test]

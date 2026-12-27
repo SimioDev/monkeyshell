@@ -698,6 +698,21 @@ impl App {
             },
             "broadcast": broadcast,
             "completion": self.completion_state_json(),
+            "toasts": self.toasts.queue.toasts().iter().enumerate().map(|(index, toast)| json!({
+                "title": toast.title,
+                "body": toast.body,
+                "actions": toast.actions.iter().map(|(label, tag)| json!({ "label": label, "tag": tag })).collect::<Vec<_>>(),
+                "rect": self.toasts.rects.get(index),
+            })).collect::<Vec<_>>(),
+            "session": {
+                "restore": self.config.session.restore.as_str(),
+                "owner": self.session_owner,
+                "pending_restore": self.pending_restore.as_ref().map(|session| {
+                    let (tabs, panes) = session.counts();
+                    json!({ "tabs": tabs, "panes": panes })
+                }),
+                "path": self.session_path.as_ref().map(|path| path.display().to_string()),
+            },
             "mouse_pos": [self.mouse_pos.0, self.mouse_pos.1],
             "quit_requested": self.quit_requested,
             "process": {

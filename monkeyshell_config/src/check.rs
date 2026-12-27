@@ -157,6 +157,7 @@ const UI: &[(&str, Kind)] = &[
     ("toasts", Kind::Leaf),
     ("language", Kind::Leaf),
 ];
+const SESSION: &[(&str, Kind)] = &[("restore", Kind::Leaf)];
 const ROOT: &[(&str, Kind)] = &[
     ("font_family", Kind::Leaf),
     ("font_size", Kind::Leaf),
@@ -172,6 +173,7 @@ const ROOT: &[(&str, Kind)] = &[
     ("cursor", Kind::Table(CURSOR)),
     ("ui", Kind::Table(UI)),
     ("completion", Kind::Open),
+    ("session", Kind::Table(SESSION)),
 ];
 
 const FATAL_COLORS: &[&str] = &[
@@ -407,6 +409,14 @@ mod tests {
     fn known_nested_sections_and_the_legacy_claude_table_are_accepted() {
         let text = "[claude]\nmodel = \"x\"\n[assistant.codex]\nbinary = \"codex\"\n[assistant.custom]\ncommand = [\"a\"]\n[[agents.known]]\nid = \"z\"\n[features]\nconfig_hot_reload = false\n[terminal]\npaste_images = \"off\"\n";
         assert_eq!(problems(text), Vec::new());
+    }
+
+    #[test]
+    fn the_session_table_is_known_and_its_typos_are_flagged() {
+        assert_eq!(problems("[session]\nrestore = \"ask\"\n"), Vec::new());
+        let found = problems("[session]\nrestor = \"ask\"\n");
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].2.as_deref(), Some("session.restor"));
     }
 
     #[test]

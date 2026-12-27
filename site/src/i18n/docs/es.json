@@ -221,6 +221,20 @@
           ]
         },
         {
+          "id": "session",
+          "h": "[session]",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Restaura la disposición de tu última sesión al arrancar MonkeyShell: pestañas y sus nombres, el árbol de divisiones con sus proporciones, la carpeta de cada panel, el panel con foco, la pestaña activa, el panel ampliado y el grupo de difusión. Solo vuelve la disposición: cada panel arranca un shell nuevo, y el contenido de la pantalla, las variables de entorno y el portapapeles nunca se guardan. El último comando de un panel se muestra como pista en su título y nunca se ejecuta. Solo la primera instancia guarda y restaura, y un arranque con argumentos como -e, --working-directory, -l o ssh nunca restaura. Mira docs/session.md en el repositorio y usa <code>monkeyshell session show</code> o <code>monkeyshell session clear</code> desde una shell."
+            },
+            {
+              "t": "cfg",
+              "section": "session"
+            }
+          ]
+        },
+        {
           "id": "interface",
           "h": "[ui]",
           "blocks": [
@@ -1446,6 +1460,12 @@
       "notes": {
         "range": "Un texto de hasta 256 caracteres",
         "d": "Se muestra bajo el nombre en Preferencias."
+      }
+    },
+    "session": {
+      "restore": {
+        "range": "off, ask o on",
+        "d": "Off (el valor por defecto) no guarda ni restaura nada. ask muestra Restaurar la sesión anterior con los botones Restaurar y Empezar limpio y no guarda nada mientras la pregunta está abierta; necesita [ui] toasts. on restaura sin preguntar. El archivo es $XDG_STATE_HOME/monkeyshell/session.json, privado, se escribe al cerrar la última ventana y cada 10 segundos si la disposición cambió. Un valor desconocido equivale a off."
       }
     }
   },

@@ -85,9 +85,11 @@ impl ApplicationHandler<crate::wake::AppEvent> for App {
         self.flush_dropped_files();
         self.expire_ui_waiters(Instant::now());
         if self.quit_requested {
+            self.save_session_on_exit();
             event_loop.exit();
             return;
         }
+        self.tick_session_save(Instant::now());
         // Pump the PTY even when no window event arrived this tick, so
         // shell output shows up continuously rather than only on input.
         let pty_dirty = self.pump_pty();

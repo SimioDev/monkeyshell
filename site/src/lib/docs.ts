@@ -160,6 +160,11 @@ export const CONFIG: CfgSection[] = [
     ],
   },
   {
+    id: 'session',
+    head: '[session]',
+    rows: [{ k: 'restore', type: 'string', def: '"off"' }],
+  },
+  {
     id: 'interface',
     head: '[ui]',
     rows: [
