@@ -23,7 +23,8 @@
     "performance": "Performance",
     "faq": "FAQ",
     "install": "Install",
-    "github": "GitHub"
+    "github": "GitHub",
+    "platforms": "Platforms"
   },
   "common": {
     "illustration": "Illustration"
@@ -33,7 +34,7 @@
     "lede": "MonkeyShell is a GPU terminal for Linux that shows what each coding agent is doing, opens your SSH hosts from the palette and completes git, npm and make. Split panes, plugins, no account, no cloud, one process.",
     "build": "Builds in release mode, a few minutes.",
     "binary": "Prefer a binary?",
-    "download": "Download v0.8.0",
+    "download": "Download {v}",
     "source": "View source",
     "copyLabel": "Copy install commands",
     "meta": [
@@ -287,39 +288,229 @@
   },
   "install": {
     "eyebrow": "Install",
-    "h2": "Two ways in. Both end at <code>./install.sh</code>.",
-    "method": "Install method",
-    "tabRelease": "Release",
-    "tabSource": "From source",
-    "release": "No Rust needed. Download <code>monkeyshell-&lt;version&gt;-x86_64-linux.tar.gz</code> and its <code>.sha256</code> file from the <a href=\"{repo}/releases\">releases page</a>, check the archive against that checksum, then unpack and run the installer.",
-    "source": "Clones the repository and builds in release mode, which takes several minutes. Needs Rust stable.",
-    "copyRelease": "Copy release install commands",
-    "copySource": "Copy source install commands",
-    "after": "The script installs the binary to <code>~/.local/bin</code>, plus the icons and a desktop entry. Run it again to update.",
-    "packages": "Debian and Ubuntu: releases from v0.7.0 on also carry a <code>.deb</code> on the releases page; install it with <code>sudo apt install ./monkeyshell_&lt;version&gt;_amd64.deb</code>. Arch Linux: <code>monkeyshell-bin</code> on the AUR, coming soon.",
+    "h2": "Pick your system. Linux is ready today.",
+    "lede": "Linux is stable and ready to download. Windows and macOS are experimental and in progress: nothing is published for them yet.",
+    "tabsLabel": "Operating system",
+    "tabs": {
+      "linux": "Linux",
+      "windows": "Windows",
+      "macos": "macOS"
+    },
+    "detect": {
+      "line": "Detected: {os}. Not right? Choose your system below.",
+      "os": {
+        "linux": "Linux",
+        "windows": "Windows",
+        "macos": "macOS",
+        "chromeos": "ChromeOS"
+      },
+      "arch": {
+        "x64": "x86_64",
+        "arm64": "ARM64"
+      },
+      "mobile": "This looks like a phone or tablet. MonkeyShell is a desktop terminal, so there is nothing to install on this device. Copy the link to open this page on your computer.",
+      "copyLink": "Copy link",
+      "linkCopied": "Link copied",
+      "chromeos": "This looks like ChromeOS. MonkeyShell could only run inside its Linux environment, and nobody has tried that, so treat the Linux instructions as untested here.",
+      "linuxArm": "Your CPU looks like ARM64. The Linux download is x86_64 only and there is no ARM64 build yet, so it will not run on this machine.",
+      "windowsArm": "Your PC looks like Windows on ARM64. The first experimental Windows builds will target x64 only."
+    },
+    "soon": "Coming soon",
     "reqTitle": "Requirements",
-    "req": [
+    "linux": {
+      "status": "Stable",
+      "title": "Linux, x86_64",
+      "lede": "Release tarball and .deb, built by GitHub Actions. The tarball needs no Rust and no sudo.",
+      "files": "Downloads for {v}",
+      "tar": "Download .tar.gz",
+      "deb": "Download .deb",
+      "sum": "SHA-256 of the tarball",
+      "debSum": "SHA-256 of the .deb",
+      "verify": "Check each file against its <code>.sha256</code> before you install it.",
+      "cmdTar": "Tarball, no sudo",
+      "cmdDeb": "Debian and Ubuntu",
+      "cmdUpdate": "Update later",
+      "cmdSrc": "From source (Rust stable, several minutes)",
+      "copyTar": "Copy tarball install commands",
+      "copyDeb": "Copy .deb install command",
+      "copyUpdate": "Copy update command",
+      "copySrc": "Copy source install commands",
+      "after": "The tarball installer puts the binary in <code>~/.local/bin</code>, plus the icons and a desktop entry. A copy installed from the <code>.deb</code> is never overwritten by <code>monkeyshell update</code>: install the newer <code>.deb</code> instead.",
+      "aur": "Arch Linux: <code>monkeyshell-bin</code> on the AUR, coming soon.",
+      "req": [
+        {
+          "b": "Session",
+          "s": "Wayland, with GNOME as the tested target. X11 is supported too, with less testing."
+        },
+        {
+          "b": "GPU",
+          "s": "A Vulkan-capable driver."
+        },
+        {
+          "b": "libc",
+          "s": "glibc only. The release is built on Ubuntu 24.04, so older distributions may lack the glibc it needs; the <code>.deb</code> states the exact minimum."
+        },
+        {
+          "b": "Font",
+          "s": "A Nerd Font. <code>JetBrainsMono Nerd Font Mono</code> is the default; change <code>font_family</code> in the config."
+        },
+        {
+          "b": "Rust",
+          "s": "Only to build from source (stable toolchain)."
+        },
+        {
+          "b": "License",
+          "s": "MIT or Apache-2.0, at your option."
+        }
+      ]
+    },
+    "windows": {
+      "status": "Experimental, in progress",
+      "title": "Windows 10 1809+ and 11, x64",
+      "lede": "There is no download yet. The code compiles for Windows in CI, but starting a shell is not finished, so today there is no usable terminal.",
+      "packagesTitle": "Planned downloads",
+      "packages": [
+        "Portable zip",
+        "Scoop bucket",
+        "winget"
+      ],
+      "expectTitle": "What to expect",
+      "expect": [
+        "Builds will be unsigned, because the project spends no money on signing. SmartScreen may warn you when you download the zip from a browser.",
+        "A working terminal comes first: a pseudoterminal on ConPTY, fonts and keyboard. Until then there is nothing to run."
+      ],
+      "follow": "Follow the progress",
+      "test": "I want to test it",
+      "testNote": "Opens a GitHub form for testers: system, CPU, GPU and what you tried.",
+      "req": [
+        {
+          "b": "System",
+          "s": "Windows 10 1809 or later, or Windows 11."
+        },
+        {
+          "b": "CPU",
+          "s": "x64. ARM64 is not covered yet."
+        },
+        {
+          "b": "Shell",
+          "s": "<code>pwsh</code>, <code>powershell</code> or <code>cmd</code>, the first targets of the test checklist."
+        },
+        {
+          "b": "Signing",
+          "s": "None: unsigned builds."
+        }
+      ]
+    },
+    "macos": {
+      "status": "Experimental, in progress",
+      "title": "macOS 14+, Apple Silicon and Intel",
+      "lede": "There is no download yet. The code compiles for Apple Silicon and Intel in CI, but the pseudoterminal has never run on a Mac, so today there is no usable terminal.",
+      "packagesTitle": "Planned downloads",
+      "packages": [
+        ".dmg",
+        "Homebrew tap"
+      ],
+      "expectTitle": "What to expect",
+      "expect": [
+        "Builds will be unsigned and not notarized. Gatekeeper will block a <code>.dmg</code> downloaded in a browser: right click the app and choose Open, or run <code>xattr -d com.apple.quarantine</code> on it.",
+        "A working terminal comes first: the pseudoterminal on forkpty, fonts, and Cmd and Option shortcuts. Until then there is nothing to run."
+      ],
+      "follow": "Follow the progress",
+      "test": "I want to test it",
+      "testNote": "Opens a GitHub form for testers: system, CPU, GPU and what you tried.",
+      "req": [
+        {
+          "b": "System",
+          "s": "macOS 14 or later."
+        },
+        {
+          "b": "CPU",
+          "s": "Apple Silicon or Intel."
+        },
+        {
+          "b": "Shell",
+          "s": "<code>zsh</code>, the first target of the test checklist."
+        },
+        {
+          "b": "Signing",
+          "s": "None: unsigned and not notarized."
+        }
+      ]
+    }
+  },
+  "platforms": {
+    "eyebrow": "Platforms",
+    "h2": "Where it runs, and how far along each system is",
+    "lede": "One row per system and CPU. Only Linux x86_64 has a published download today.",
+    "tableLabel": "Supported platforms",
+    "cols": {
+      "platform": "System",
+      "status": "Status",
+      "install": "How to install",
+      "min": "Minimum",
+      "today": "What works today"
+    },
+    "status": {
+      "stable": "Stable",
+      "experimental": "Experimental, in progress",
+      "planned": "Planned"
+    },
+    "legendTitle": "What the statuses mean",
+    "legend": [
       {
-        "b": "Session",
-        "s": "Linux with Wayland. GNOME is the tested target."
+        "k": "Stable",
+        "v": "Published, used every day by its author and covered by monkeyshell update."
       },
       {
-        "b": "GPU",
-        "s": "A Vulkan-capable driver."
+        "k": "Experimental, in progress",
+        "v": "It builds, and its pure logic tests run in CI on real GitHub runners. Nobody has tested it by hand and nothing is published. Builds will always be unsigned and unnotarized: the project spends no money on signing, accounts or services."
       },
       {
-        "b": "Font",
-        "s": "A Nerd Font. <code>JetBrainsMono Nerd Font Mono</code> is the default; change <code>font_family</code> in the config."
-      },
-      {
-        "b": "Rust",
-        "s": "Only for building from source (stable toolchain)."
-      },
-      {
-        "b": "License",
-        "s": "MIT or Apache-2.0, at your option."
+        "k": "Planned",
+        "v": "No build exists yet and nothing has been tested."
       }
-    ]
+    ],
+    "ldNote": "Search engines get the same story: the structured data of this page lists Linux only, and Windows and macOS will be added there once a binary is published.",
+    "progress": "Platform status on GitHub",
+    "tester": "Become a tester",
+    "rows": {
+      "linux-x64": {
+        "name": "Linux x86_64",
+        "install": "Tarball with <code>install.sh</code>, <code>.deb</code>, or from source. Update with <code>monkeyshell update</code>.",
+        "min": "Wayland (GNOME tested), a Vulkan GPU and a glibc as recent as Ubuntu 24.04's.",
+        "today": "Everything."
+      },
+      "linux-arm64": {
+        "name": "Linux aarch64",
+        "install": "None yet: the release job builds x86_64 only.",
+        "min": "Not defined.",
+        "today": "Nothing is published, and building from source on ARM64 has not been tried."
+      },
+      "windows-x64": {
+        "name": "Windows x64",
+        "install": "Nothing published. Planned: portable zip, Scoop and winget.",
+        "min": "Windows 10 1809 or later, or Windows 11.",
+        "today": "The code compiles and its logic tests run in CI. No shell starts yet, so there is no usable terminal."
+      },
+      "windows-arm64": {
+        "name": "Windows ARM64",
+        "install": "None. Not part of the first Windows builds.",
+        "min": "Not defined.",
+        "today": "Nothing: CI does not even compile it."
+      },
+      "macos-arm64": {
+        "name": "macOS Apple Silicon",
+        "install": "Nothing published. Planned: <code>.dmg</code> and a Homebrew tap.",
+        "min": "macOS 14 or later.",
+        "today": "The code compiles and its logic tests run in CI. The pseudoterminal is written but has never run, so there is no usable terminal."
+      },
+      "macos-x64": {
+        "name": "macOS Intel",
+        "install": "Nothing published. Planned: <code>.dmg</code> and a Homebrew tap.",
+        "min": "macOS 14 or later.",
+        "today": "The code type checks in CI, but its tests do not run there. Same gap as Apple Silicon: no usable terminal."
+      }
+    }
   },
   "road": {
     "eyebrow": "Roadmap",
@@ -445,9 +636,11 @@
     "p": "A terminal for Linux, written in Rust and used every day by its author, Nestor F. Cabrera (<a href=\"https://github.com/SimioDev\">SimioDev</a>).",
     "links": [
       "Repository",
+      "Documentation",
       "Releases",
       "Changelog",
       "Plugin docs",
+      "Platforms",
       "Security policy",
       "Contributing",
       "MIT license",

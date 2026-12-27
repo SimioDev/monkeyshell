@@ -58,6 +58,7 @@ pub(crate) const SETTINGS: &[SettingEntry] = &[
     entry(2, "prefs.ime", Some("prefs.ime_desc")),
     entry(2, "prefs.paste_images", Some("prefs.paste_images_desc")),
     entry(2, "prefs.completion_mode", Some("prefs.completion_mode_desc")),
+    entry(2, "prefs.session_restore", Some("prefs.session_restore_desc")),
     entry(2, "prefs.completion_max", Some("prefs.completion_max_desc")),
     entry(2, "prefs.completion_git", Some("prefs.completion_git_desc")),
     entry(2, "prefs.completion_npm", Some("prefs.completion_npm_desc")),
@@ -185,6 +186,7 @@ struct Draft {
     terminal: monkeyshell_config::TerminalSettings,
     completion: monkeyshell_config::CompletionSettings,
     mcp: monkeyshell_config::McpSettings,
+    session: monkeyshell_config::SessionSettings,
     appearance: monkeyshell_config::Appearance,
     palette_preset_selected: usize,
     assistant_model_text: String,
@@ -416,6 +418,22 @@ fn page_terminal(ui: &mut egui::Ui, d: &mut Draft) {
         prefs::switch_row(ui, tr("prefs.completion_ssh"), Some(tr("prefs.completion_ssh_desc")), &mut c.sources.ssh);
         prefs::switch_row(ui, tr("prefs.completion_kube"), Some(tr("prefs.completion_kube_desc")), &mut c.sources.kube);
         prefs::switch_row(ui, tr("prefs.completion_paths"), Some(tr("prefs.completion_paths_desc")), &mut c.sources.paths);
+    });
+    let session = &mut d.session;
+    prefs::group(ui, Some(tr("prefs.group_session")), |ui| {
+        let modes: Vec<(monkeyshell_config::RestoreMode, String)> = monkeyshell_config::RestoreMode::ALL
+            .iter()
+            .map(|mode| (*mode, crate::labels::restore_mode_text(*mode).to_string()))
+            .collect();
+        prefs::select_row(
+            ui,
+            tr("prefs.session_restore"),
+            Some(tr("prefs.session_restore_desc")),
+            "session_restore",
+            &mut session.restore,
+            &modes,
+            170.0,
+        );
     });
 }
 
@@ -1122,6 +1140,7 @@ impl App {
             terminal: self.config.terminal.clone(),
             completion: self.config.completion,
             mcp: self.config.mcp,
+            session: self.config.session,
             appearance: self.config.appearance,
             palette_preset_selected: self.palette_preset_selected,
             assistant_model_text: self.config.assistant.model.clone().unwrap_or_default(),
@@ -1454,6 +1473,9 @@ impl App {
         if d.completion != self.config.completion {
             self.config.completion = d.completion;
             self.close_completion();
+        }
+        if d.session != self.config.session {
+            self.config.session = d.session;
         }
         if d.terminal != self.config.terminal {
             self.config.terminal = d.terminal.sanitized();

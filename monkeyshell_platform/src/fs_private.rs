@@ -101,10 +101,67 @@ pub fn file_id(_meta: &std::fs::Metadata) -> u64 {
     0
 }
 
+pub fn write_atomic_private(path: &Path, data: &[u8]) -> io::Result<()> {
+    use std::io::Write;
+    let parent = path.parent().filter(|parent| !parent.as_os_str().is_empty());
+    if let Some(parent) = parent {
+        std::fs::create_dir_all(parent)?;
+    }
+    let file_name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "file".to_string());
+    let tmp_name = format!(".{file_name}.tmp-{}", std::process::id());
+    let tmp_path = match parent {
+        Some(parent) => parent.join(tmp_name),
+        None => Path::new(&tmp_name).to_path_buf(),
+    };
+    let _ = std::fs::remove_file(&tmp_path);
+    let mut options = OpenOptions::new();
+    let written = with_mode(options.write(true).create_new(true), 0o600)
+        .open(&tmp_path)
+        .and_then(|mut file| {
+            file.write_all(data)?;
+            file.sync_all()
+        });
+    if let Err(err) = written {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(err);
+    }
+    std::fs::rename(&tmp_path, path).inspect_err(|_| {
+        let _ = std::fs::remove_file(&tmp_path);
+    })
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn write_atomic_private_replaces_the_file_with_mode_600_and_leaves_no_temp_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("nested").join("state.json");
+        write_atomic_private(&path, b"one").unwrap();
+        write_atomic_private(&path, b"two").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"two");
+        assert_eq!(mode_of(&path).unwrap() & 0o777, 0o600);
+        let names: Vec<_> = std::fs::read_dir(path.parent().unwrap())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names, vec!["state.json".to_string()]);
+    }
+
+    #[test]
+    fn write_atomic_private_fails_cleanly_when_the_target_is_a_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("taken");
+        std::fs::create_dir(&target).unwrap();
+        assert!(write_atomic_private(&target, b"x").is_err());
+        let leftovers = std::fs::read_dir(dir.path()).unwrap().count();
+        assert_eq!(leftovers, 1);
+    }
 
     #[test]
     fn with_mode_creates_files_with_the_requested_permissions() {

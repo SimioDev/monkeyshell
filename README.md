@@ -38,6 +38,7 @@ GPU-accelerated terminal emulator for Linux/GNOME/Wayland, built in Rust on top 
 - Paste an image into an agent: with an image and no text on the clipboard, `Ctrl+Shift+V` saves it under `$XDG_RUNTIME_DIR/monkeyshell/images` (private, 20 MiB at most, removed after 24 hours) and types its quoted path so Claude Code, Codex or OpenCode can read it (`[terminal] paste_images = "path" | "off"`; needs `wl-paste` or `xclip`).
 - Environment completion (`[completion] mode = "off" | "on-demand" | "auto"`, default `on-demand`, shortcut `Ctrl+Shift+I`): a list next to the cursor with git branches, tags and remotes, package scripts, make and just targets, cargo subcommands and targets, ssh hosts, kubectl contexts, folders and files, found without a shell plugin and without running anything from the repository. It sits beside your shell's own completion: while the list is closed every key reaches the shell, and accepting writes only the missing text, quoted, never Enter. It needs OSC 133 prompt marks and acts only at the prompt. See [docs/completion.md](docs/completion.md).
 - MCP server for AI agents (`monkeyshell mcp`, [docs/mcp.md](docs/mcp.md)): an agent started in a pane (Claude Code, Codex, OpenCode) can list and read its own pane, open a command in a new tab, leave you a notice or ask you a question. Running a command or reading another pane always opens a dialog with the full command and Allow once / Allow for this session / Deny (Esc denies); grants live in memory and end when the pane closes. `[mcp] enabled` and `allow_remember`, switches in Preferences, Features. It is a control over agents that obey injected instructions, not a boundary against malicious local code: any process of your user can still open the control socket.
+- Session restore (`[session] restore = "off" | "ask" | "on"`, default `off`): reopens tabs, splits and the folder of each pane at startup, without keeping processes or saving screen contents, environment or clipboard. See [docs/session.md](docs/session.md).
 
 ## Why MonkeyShell
 
@@ -129,6 +130,10 @@ Exit codes: 0 success, 1 the window could not start, 2 usage error or unknown pr
 
 `./install.sh --set-default` runs `gsettings set org.gnome.desktop.default-applications.terminal exec <path>` and `exec-arg -e`, which is what `Ctrl+Alt+T` on Ubuntu and applications that read that key use. It needs no `sudo` and is never done unless you pass the option. `x-terminal-emulator` (Debian and Ubuntu alternatives) does need `sudo`, so the installer only prints the two `sudo update-alternatives` commands for you to run. Applications that use `xdg-terminal-exec` read `~/.config/xdg-terminals.list`, which the installer does not touch.
 
+### Saved session
+
+`monkeyshell session show [--json]` prints the tabs, panes and folders of the saved session and `monkeyshell session clear` removes it, without opening a window. See [docs/session.md](docs/session.md).
+
 ### Checking the config
 
 `monkeyshell config check [PATH]` validates the active config file, or `PATH`, without opening a window or touching a running instance. Each problem is printed as `file:line: error|warning: message` in the interface language; unknown keys are warnings. Exit codes: 0 clean, 1 warnings only, 2 errors.
@@ -206,6 +211,15 @@ max_results = 12            # 8 to 50
 
 [completion.sources]
 git = true                  # also npm, make, cargo, ssh, kube and paths, each true or false
+```
+
+### Session
+
+`[session] restore = "off" | "ask" | "on"` (default `off`, also in Preferences, Terminal, Session) reopens your tabs, splits and the folder of each pane at startup. Only the arrangement returns: every pane starts a new shell, and screen contents, environment variables and the clipboard are never saved. Only the first instance restores and saves, and a launch with arguments (`-e`, `--working-directory`, `-l`, `ssh`...) never restores. `monkeyshell session show` prints what is saved and `monkeyshell session clear` deletes it. Details, limits and the file format: [docs/session.md](docs/session.md).
+
+```toml
+[session]
+restore = "ask"             # off | ask | on
 ```
 
 ### Language

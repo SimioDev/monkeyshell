@@ -23,7 +23,8 @@
     "performance": "Rendimiento",
     "faq": "Preguntas",
     "install": "Instalar",
-    "github": "GitHub"
+    "github": "GitHub",
+    "platforms": "Plataformas"
   },
   "common": {
     "illustration": "Ilustración"
@@ -33,7 +34,7 @@
     "lede": "MonkeyShell es una terminal con GPU para Linux que muestra qué hace cada agente de código, abre tus hosts SSH desde la paleta y completa git, npm y make. Paneles divididos, plugins, sin cuenta ni nube, un solo proceso.",
     "build": "Compila en modo release, unos minutos.",
     "binary": "¿Prefieres un binario?",
-    "download": "Descargar v0.8.0",
+    "download": "Descargar {v}",
     "source": "Ver el código",
     "copyLabel": "Copiar los comandos de instalación",
     "meta": [
@@ -287,39 +288,229 @@
   },
   "install": {
     "eyebrow": "Instalar",
-    "h2": "Dos caminos. Los dos acaban en <code>./install.sh</code>.",
-    "method": "Método de instalación",
-    "tabRelease": "Release",
-    "tabSource": "Desde el código",
-    "release": "No hace falta Rust. Descarga <code>monkeyshell-&lt;versión&gt;-x86_64-linux.tar.gz</code> y su archivo <code>.sha256</code> desde la <a href=\"{repo}/releases\">página de releases</a>, comprueba el archivo contra esa suma, y luego descomprime y ejecuta el instalador.",
-    "source": "Clona el repositorio y compila en modo release, lo que tarda varios minutos. Requiere Rust estable.",
-    "copyRelease": "Copiar los comandos de instalación de la release",
-    "copySource": "Copiar los comandos de instalación desde el código",
-    "after": "El script instala el binario en <code>~/.local/bin</code>, además de los iconos y una entrada de escritorio. Vuelve a ejecutarlo para actualizar.",
-    "packages": "Debian y Ubuntu: las releases desde la v0.7.0 incluyen también un <code>.deb</code> en la página de releases; se instala con <code>sudo apt install ./monkeyshell_&lt;versión&gt;_amd64.deb</code>. Arch Linux: <code>monkeyshell-bin</code> en el AUR, próximamente.",
+    "h2": "Elige tu sistema. Linux está listo hoy.",
+    "lede": "Linux es estable y ya se puede descargar. Windows y macOS son experimentales y están en curso: todavía no hay nada publicado para ellos.",
+    "tabsLabel": "Sistema operativo",
+    "tabs": {
+      "linux": "Linux",
+      "windows": "Windows",
+      "macos": "macOS"
+    },
+    "detect": {
+      "line": "Detectado: {os}. ¿No es el tuyo? Elige tu sistema abajo.",
+      "os": {
+        "linux": "Linux",
+        "windows": "Windows",
+        "macos": "macOS",
+        "chromeos": "ChromeOS"
+      },
+      "arch": {
+        "x64": "x86_64",
+        "arm64": "ARM64"
+      },
+      "mobile": "Parece un móvil o una tableta. MonkeyShell es un terminal de escritorio, así que aquí no hay nada que instalar. Copia el enlace para abrir esta página en tu ordenador.",
+      "copyLink": "Copiar enlace",
+      "linkCopied": "Enlace copiado",
+      "chromeos": "Parece ChromeOS. MonkeyShell solo podría funcionar dentro de su entorno Linux y nadie lo ha probado, así que las instrucciones de Linux no están verificadas aquí.",
+      "linuxArm": "Tu CPU parece ARM64. La descarga de Linux es solo x86_64 y todavía no hay una compilación para ARM64, así que no funcionará en este equipo.",
+      "windowsArm": "Tu PC parece Windows en ARM64. Las primeras compilaciones experimentales de Windows serán solo para x64."
+    },
+    "soon": "Próximamente",
     "reqTitle": "Requisitos",
-    "req": [
+    "linux": {
+      "status": "Estable",
+      "title": "Linux, x86_64",
+      "lede": "Tarball y .deb de cada release, compilados con GitHub Actions. El tarball no necesita Rust ni sudo.",
+      "files": "Descargas de {v}",
+      "tar": "Descargar .tar.gz",
+      "deb": "Descargar .deb",
+      "sum": "SHA-256 del tarball",
+      "debSum": "SHA-256 del .deb",
+      "verify": "Comprueba cada archivo con su <code>.sha256</code> antes de instalarlo.",
+      "cmdTar": "Tarball, sin sudo",
+      "cmdDeb": "Debian y Ubuntu",
+      "cmdUpdate": "Actualizar después",
+      "cmdSrc": "Desde el código (Rust estable, varios minutos)",
+      "copyTar": "Copiar los comandos de instalación del tarball",
+      "copyDeb": "Copiar el comando de instalación del .deb",
+      "copyUpdate": "Copiar el comando de actualización",
+      "copySrc": "Copiar los comandos de instalación desde el código",
+      "after": "El instalador del tarball deja el binario en <code>~/.local/bin</code>, además de los iconos y una entrada de escritorio. <code>monkeyshell update</code> nunca sobrescribe una copia instalada desde el <code>.deb</code>: instala el <code>.deb</code> nuevo.",
+      "aur": "Arch Linux: <code>monkeyshell-bin</code> en el AUR, próximamente.",
+      "req": [
+        {
+          "b": "Sesión",
+          "s": "Wayland, con GNOME como entorno probado. X11 también está soportado, con menos pruebas."
+        },
+        {
+          "b": "GPU",
+          "s": "Un driver compatible con Vulkan."
+        },
+        {
+          "b": "libc",
+          "s": "Solo glibc. La release se compila en Ubuntu 24.04, así que las distribuciones más antiguas pueden no tener la glibc que necesita; el <code>.deb</code> indica el mínimo exacto."
+        },
+        {
+          "b": "Fuente",
+          "s": "Una Nerd Font. <code>JetBrainsMono Nerd Font Mono</code> es la que viene por defecto; cambia <code>font_family</code> en la configuración."
+        },
+        {
+          "b": "Rust",
+          "s": "Solo para compilar desde el código (toolchain estable)."
+        },
+        {
+          "b": "Licencia",
+          "s": "MIT o Apache-2.0, a tu elección."
+        }
+      ]
+    },
+    "windows": {
+      "status": "Experimental, en curso",
+      "title": "Windows 10 1809+ y 11, x64",
+      "lede": "Todavía no hay descarga. El código compila para Windows en CI, pero arrancar una shell aún no está terminado, así que hoy no hay un terminal utilizable.",
+      "packagesTitle": "Descargas previstas",
+      "packages": [
+        "Zip portátil",
+        "Bucket de Scoop",
+        "winget"
+      ],
+      "expectTitle": "Qué esperar",
+      "expect": [
+        "Las compilaciones irán sin firmar, porque el proyecto no gasta dinero en firma. SmartScreen puede avisarte al descargar el zip desde un navegador.",
+        "Primero va un terminal que funcione: pseudoterminal sobre ConPTY, fuentes y teclado. Hasta entonces no hay nada que ejecutar."
+      ],
+      "follow": "Seguir el progreso",
+      "test": "Quiero probarlo",
+      "testNote": "Abre un formulario de GitHub para probadores: sistema, CPU, GPU y qué probaste.",
+      "req": [
+        {
+          "b": "Sistema",
+          "s": "Windows 10 1809 o posterior, o Windows 11."
+        },
+        {
+          "b": "CPU",
+          "s": "x64. ARM64 todavía no está cubierto."
+        },
+        {
+          "b": "Shell",
+          "s": "<code>pwsh</code>, <code>powershell</code> o <code>cmd</code>, los primeros objetivos de la lista de pruebas."
+        },
+        {
+          "b": "Firma",
+          "s": "Ninguna: compilaciones sin firmar."
+        }
+      ]
+    },
+    "macos": {
+      "status": "Experimental, en curso",
+      "title": "macOS 14+, Apple Silicon e Intel",
+      "lede": "Todavía no hay descarga. El código compila para Apple Silicon e Intel en CI, pero el pseudoterminal nunca se ha ejecutado en un Mac, así que hoy no hay un terminal utilizable.",
+      "packagesTitle": "Descargas previstas",
+      "packages": [
+        ".dmg",
+        "Tap de Homebrew"
+      ],
+      "expectTitle": "Qué esperar",
+      "expect": [
+        "Las compilaciones irán sin firmar y sin notarizar. Gatekeeper bloqueará un <code>.dmg</code> descargado desde el navegador: haz clic derecho sobre la app y elige Abrir, o ejecuta <code>xattr -d com.apple.quarantine</code> sobre ella.",
+        "Primero va un terminal que funcione: el pseudoterminal sobre forkpty, fuentes y atajos con Cmd y Option. Hasta entonces no hay nada que ejecutar."
+      ],
+      "follow": "Seguir el progreso",
+      "test": "Quiero probarlo",
+      "testNote": "Abre un formulario de GitHub para probadores: sistema, CPU, GPU y qué probaste.",
+      "req": [
+        {
+          "b": "Sistema",
+          "s": "macOS 14 o posterior."
+        },
+        {
+          "b": "CPU",
+          "s": "Apple Silicon o Intel."
+        },
+        {
+          "b": "Shell",
+          "s": "<code>zsh</code>, el primer objetivo de la lista de pruebas."
+        },
+        {
+          "b": "Firma",
+          "s": "Ninguna: sin firmar y sin notarizar."
+        }
+      ]
+    }
+  },
+  "platforms": {
+    "eyebrow": "Plataformas",
+    "h2": "Dónde funciona y cuánto avance tiene cada sistema",
+    "lede": "Una fila por sistema y CPU. Hoy solo Linux x86_64 tiene una descarga publicada.",
+    "tableLabel": "Plataformas compatibles",
+    "cols": {
+      "platform": "Sistema",
+      "status": "Estado",
+      "install": "Cómo instalar",
+      "min": "Mínimo",
+      "today": "Qué funciona hoy"
+    },
+    "status": {
+      "stable": "Estable",
+      "experimental": "Experimental, en curso",
+      "planned": "Previsto"
+    },
+    "legendTitle": "Qué significa cada estado",
+    "legend": [
       {
-        "b": "Sesión",
-        "s": "Linux con Wayland. GNOME es el entorno probado."
+        "k": "Estable",
+        "v": "Publicado, lo usa su autor todos los días y lo cubre monkeyshell update."
       },
       {
-        "b": "GPU",
-        "s": "Un driver compatible con Vulkan."
+        "k": "Experimental, en curso",
+        "v": "Compila, y sus pruebas de lógica pura corren en CI sobre runners reales de GitHub. Nadie lo ha probado a mano y no hay nada publicado. Las compilaciones irán siempre sin firmar ni notarizar: el proyecto no gasta dinero en firma, cuentas ni servicios."
       },
       {
-        "b": "Fuente",
-        "s": "Una Nerd Font. <code>JetBrainsMono Nerd Font Mono</code> es la que viene por defecto; cambia <code>font_family</code> en la configuración."
-      },
-      {
-        "b": "Rust",
-        "s": "Solo para compilar desde el código (toolchain estable)."
-      },
-      {
-        "b": "Licencia",
-        "s": "MIT o Apache-2.0, a tu elección."
+        "k": "Previsto",
+        "v": "Todavía no existe ninguna compilación y no se ha probado nada."
       }
-    ]
+    ],
+    "ldNote": "A los buscadores se les cuenta lo mismo: los datos estructurados de esta página mencionan solo Linux, y Windows y macOS se añadirán ahí cuando haya un binario publicado.",
+    "progress": "Estado de las plataformas en GitHub",
+    "tester": "Ser probador",
+    "rows": {
+      "linux-x64": {
+        "name": "Linux x86_64",
+        "install": "Tarball con <code>install.sh</code>, <code>.deb</code> o desde el código. Se actualiza con <code>monkeyshell update</code>.",
+        "min": "Wayland (GNOME probado), una GPU con Vulkan y una glibc tan reciente como la de Ubuntu 24.04.",
+        "today": "Todo."
+      },
+      "linux-arm64": {
+        "name": "Linux aarch64",
+        "install": "Ninguna por ahora: el trabajo de release compila solo x86_64.",
+        "min": "Sin definir.",
+        "today": "No hay nada publicado y compilar desde el código en ARM64 no se ha probado."
+      },
+      "windows-x64": {
+        "name": "Windows x64",
+        "install": "Nada publicado. Previstos: zip portátil, Scoop y winget.",
+        "min": "Windows 10 1809 o posterior, o Windows 11.",
+        "today": "El código compila y sus pruebas de lógica corren en CI. Todavía no arranca ninguna shell, así que no hay un terminal utilizable."
+      },
+      "windows-arm64": {
+        "name": "Windows ARM64",
+        "install": "Ninguna. No forma parte de las primeras compilaciones de Windows.",
+        "min": "Sin definir.",
+        "today": "Nada: ni siquiera se compila en CI."
+      },
+      "macos-arm64": {
+        "name": "macOS Apple Silicon",
+        "install": "Nada publicado. Previstos: <code>.dmg</code> y un tap de Homebrew.",
+        "min": "macOS 14 o posterior.",
+        "today": "El código compila y sus pruebas de lógica corren en CI. El pseudoterminal está escrito pero nunca se ha ejecutado, así que no hay un terminal utilizable."
+      },
+      "macos-x64": {
+        "name": "macOS Intel",
+        "install": "Nada publicado. Previstos: <code>.dmg</code> y un tap de Homebrew.",
+        "min": "macOS 14 o posterior.",
+        "today": "El código pasa la comprobación de tipos en CI, pero sus pruebas no se ejecutan allí. Mismo vacío que en Apple Silicon: no hay un terminal utilizable."
+      }
+    }
   },
   "road": {
     "eyebrow": "Hoja de ruta",
@@ -445,9 +636,11 @@
     "p": "Un terminal para Linux escrito en Rust, que su autor, Nestor F. Cabrera (<a href=\"https://github.com/SimioDev\">SimioDev</a>), usa todos los días.",
     "links": [
       "Repositorio",
+      "Documentación",
       "Releases",
       "Changelog",
       "Guía de plugins",
+      "Plataformas",
       "Política de seguridad",
       "Cómo contribuir",
       "Licencia MIT",

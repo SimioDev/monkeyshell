@@ -37,6 +37,10 @@ pub fn command_name_of(pid: i32) -> Option<String> {
     Some(name.trim().to_string())
 }
 
+pub fn cwd_of(pid: i32) -> Option<std::path::PathBuf> {
+    std::fs::read_link(proc_root().join(pid.to_string()).join("cwd")).ok()
+}
+
 pub fn is_alive(pid: i32) -> bool {
     match std::fs::read_to_string(proc_root().join(pid.to_string()).join("stat")) {
         Ok(stat) => stat.rsplit(')').next().and_then(|rest| rest.trim().chars().next()).is_some_and(|state| state != 'Z'),
@@ -88,6 +92,13 @@ mod tests {
     }
 
     #[test]
+    fn our_own_working_directory_is_readable_and_a_missing_process_has_none() {
+        let ours = cwd_of(std::process::id() as i32).expect("cwd");
+        assert_eq!(ours.canonicalize().unwrap(), std::env::current_dir().unwrap().canonicalize().unwrap());
+        assert!(cwd_of(i32::MAX).is_none());
+    }
+
+    #[test]
     fn a_missing_process_is_not_alive_and_has_no_name() {
         assert!(!is_alive(i32::MAX));
         assert!(command_name_of(i32::MAX).is_none());
@@ -111,6 +122,7 @@ mod tests {
         assert!(self_open_fd_count().is_none());
         assert!(command_line_of(1).is_none());
         assert!(!is_alive(1));
+        assert!(cwd_of(1).is_none());
     }
 }
 

@@ -6,8 +6,9 @@
   "scripts": {
     "dev": "astro dev",
     "check:i18n": "node scripts/check-i18n.mjs",
-    "build": "node scripts/check-i18n.mjs && astro build",
-    "preview": "astro preview"
+    "build": "node scripts/check-i18n.mjs && node scripts/test-detect-os.mjs && astro build",
+    "preview": "astro preview",
+    "test:detect": "node scripts/test-detect-os.mjs"
   },
   "dependencies": {
     "@astrojs/react": "7.1.9",

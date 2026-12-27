@@ -1690,6 +1690,7 @@ dependencies = [
  "monkeyshell_vt",
  "serde",
  "serde_json",
+ "tempfile",
  "toml",
  "unicode-width",
  "winit",

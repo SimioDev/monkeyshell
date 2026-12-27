@@ -58,6 +58,9 @@ mod plugin_shortcuts;
 mod plugins;
 mod saved_layouts;
 mod session;
+mod session_cmd;
+mod session_restore;
+mod session_state;
 mod tab_bar;
 mod ui_panels;
 mod terminal_behavior;
@@ -885,6 +888,12 @@ fn run() -> i32 {
         monkeyshell_ui::i18n::set_language(monkeyshell_ui::i18n::system_language(config.ui.language));
         return mcp::client::run(config_path);
     }
+    if let Some(cli::Command::Session { action }) = cli.command {
+        let config_path = config_path_from_env();
+        let (config, _) = Config::load_with_issue(&config_path);
+        monkeyshell_ui::i18n::set_language(monkeyshell_ui::i18n::system_language(config.ui.language));
+        return session_cmd::run(action, session_state::session_path().as_deref());
+    }
     if let Some(cli::Command::Update { check, yes }) = cli.command {
         let config_path = config_path_from_env();
         let (config, _) = Config::load_with_issue(&config_path);
@@ -987,7 +996,9 @@ fn run() -> i32 {
     for warning in warnings {
         eprintln!("monkeyshell: {warning}");
     }
+    let primary = instance.is_some();
     app.single_instance = instance;
+    app.begin_session_restore(&request, primary);
     clipboard_image::spawn_cleanup(app.image_store.clone());
     wake::install(event_loop.create_proxy());
     app.start_pty_watch();

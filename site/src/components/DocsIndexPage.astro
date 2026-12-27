@@ -10,6 +10,7 @@ const home = localePath(lang, base);
 ---
 <Docs lang={lang} slug="index" title={d.t('index.h1')} metaTitle={d.t('index.title')} description={d.t('index.description')} lede={d.t('index.lede')} eyebrow={d.t('index.eyebrow')}>
   <p class="fine">{d.t('index.versionLine')}</p>
+  <p class="fine" set:html={d.t('index.platformsLine', { href: `${home}#platforms` })} />
   <div class="dcards">
     {GUIDES.map((g, i) => (
       <a class="dcard" href={`${home}docs/${g}/`}>

@@ -1,0 +1,46 @@
+name: Tester for Windows or macOS
+description: Offer to try the experimental Windows or macOS builds when they exist
+labels: [testing]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Windows and macOS are experimental and not published yet. This form puts you on the list of people who can try the first builds and report back. See docs/platforms.md for the current state.
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and version
+      placeholder: "Windows 11 23H2, or macOS 14.5"
+    validations:
+      required: true
+  - type: dropdown
+    id: arch
+    attributes:
+      label: CPU architecture
+      options:
+        - x86_64 (Intel or AMD)
+        - ARM64 (Apple Silicon or Windows on ARM)
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU and driver
+      placeholder: "NVIDIA RTX 3060, driver 560, or Apple M2"
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you tried
+      description: Build from source, a published build, the checklist in docs/platforms.md.
+    validations:
+      required: true
+  - type: textarea
+    id: results
+    attributes:
+      label: Results
+      description: What worked, what did not, and the full output of any failure.
+    validations:
+      required: true
