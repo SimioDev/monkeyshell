@@ -1708,6 +1708,7 @@ name = "monkeyshell_pty"
 version = "0.8.0"
 dependencies = [
  "libc",
+ "monkeyshell_platform",
  "nix",
 ]
 

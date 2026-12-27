@@ -1,3 +1,4 @@
+#![cfg(target_os = "linux")]
 mod common;
 
 use common::{foreground_command_name, sh_pty, wait_until};

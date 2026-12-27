@@ -1,3 +1,4 @@
+#![cfg(unix)]
 mod common;
 
 use common::{sh_pty, wait_until};
