@@ -626,6 +626,8 @@ impl App {
                     "alt_screen": pane.vt.alt_screen_active(),
                     "mouse_reporting": pane.vt.mouse_reporting_active(),
                     "has_selection": pane.vt.has_selection(),
+                    "prompt_marks": pane.vt.has_prompt_marks(),
+                    "editing_line": pane.vt.editing_line(),
                 }));
             }
             tabs_json.push(json!({
@@ -704,6 +706,7 @@ impl App {
                 "tab_drag": self.dragging_tab,
             },
             "broadcast": broadcast,
+            "completion": self.completion_state_json(),
             "mouse_pos": [self.mouse_pos.0, self.mouse_pos.1],
             "quit_requested": self.quit_requested,
             "process": {

@@ -132,6 +132,7 @@ impl ApplicationHandler<crate::wake::AppEvent> for App {
         let branch_polled = self.branch_cache.poll(Instant::now());
         let agents_ticked = self.tick_agents(Instant::now());
         let agents_dirty = std::mem::take(&mut self.agents_dirty) || agents_ticked;
+        let completion_dirty = self.completion_tick(Instant::now());
         let assistant_polled = self.poll_assistant();
         let assistant_dirty = std::mem::take(&mut self.assistant_dirty) || assistant_polled;
         let layout_dirty = std::mem::take(&mut self.layout_dirty);
@@ -156,6 +157,9 @@ impl ApplicationHandler<crate::wake::AppEvent> for App {
             || branch_polled
             || layout_dirty
             || toasts_active
+            || image_pasted
+            || completion_dirty
+            || self.completion_popup_open()
             || bell_flash_pending;
         if active_now
             && let Some(window) = self.window.as_ref()
@@ -183,6 +187,16 @@ impl ApplicationHandler<crate::wake::AppEvent> for App {
 
 impl App {
     pub(crate) fn handle_window_event(&mut self, event: WindowEvent) {
+        if self.completion_popup_open()
+            && matches!(
+                event,
+                WindowEvent::MouseInput { state: ElementState::Pressed, .. }
+                    | WindowEvent::Resized(_)
+                    | WindowEvent::Focused(false)
+            )
+        {
+            self.close_completion();
+        }
         if (self.divider_drag.is_some() || self.title_drag.is_some())
             && (matches!(event, WindowEvent::Focused(false)) || self.palette_open || self.another_modal_is_open())
         {
@@ -836,6 +850,9 @@ impl App {
                 let Some(pane_id) = self.tabs.get(self.active_tab).map(|tab| tab.focused) else {
                     return;
                 };
+                if self.completion_handle_key(pane_id, &event) {
+                    return;
+                }
                 if let Some(combo) = key_combo_from_event(self.modifiers, &event.logical_key)
                     && let Some(action) = self.config.keybindings.action_for(&combo)
                 {
@@ -942,6 +959,7 @@ impl App {
                     } else {
                         pane.queue_write(&bytes);
                     }
+                    self.completion_after_key(pane_id, &event);
                 }
     }
 }

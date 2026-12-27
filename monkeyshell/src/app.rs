@@ -158,6 +158,7 @@ pub(crate) preferences_focus_search: bool,
     pub(crate) search_dirty: bool,
     pub(crate) search_query: String,
     pub(crate) search_request_focus: bool,
+    pub(crate) completion: crate::completion_ui::CompletionState,
     pub(crate) palette_open: bool,
     pub(crate) palette_dirty: bool,
     pub(crate) palette_query: String,
@@ -357,6 +358,7 @@ preferences_focus_search: false,
             search_dirty: false,
             search_query: String::new(),
             search_request_focus: false,
+            completion: crate::completion_ui::CompletionState::default(),
             palette_open: false,
             palette_dirty: false,
             palette_query: String::new(),
@@ -1738,6 +1740,7 @@ close_dont_ask_again: false,
             KeyAction::SplitHorizontal => self.split_focused(layout::Orientation::Horizontal),
             KeyAction::ToggleZoom => self.toggle_zoom_focused(),
             KeyAction::NewTab => self.new_tab(),
+            KeyAction::CompleteEnv => self.complete_env_action(pane_id),
             KeyAction::ToggleBroadcast => self.cycle_broadcast_mode(),
             KeyAction::ToggleBroadcastGroupMember => self.toggle_broadcast_group_member(pane_id),
             KeyAction::OpenSearch => self.open_search(),
@@ -2341,6 +2344,7 @@ close_dont_ask_again: false,
             && self.context_menu.is_none()
             && self.assistant_run.is_none()
             && self.ui_waiters.is_empty()
+            && !self.completion_active()
             && self.branch_cache.idle()
             && self.toasts.queue.is_empty()
             && self.divider_drag.is_none()

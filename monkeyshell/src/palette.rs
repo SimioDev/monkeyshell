@@ -92,6 +92,7 @@ impl PaletteEntry {
                 | KeyAction::PrevPrompt
                 | KeyAction::NextPrompt
                 | KeyAction::CopyLastOutput
+                | KeyAction::CompleteEnv
                 | KeyAction::SelectLastOutput => PaletteGroup::Terminal,
                 KeyAction::AskAssistant | KeyAction::ShowChanges | KeyAction::ShowAgents | KeyAction::NextAttention => {
                     PaletteGroup::Claude
@@ -128,6 +129,7 @@ impl PaletteEntry {
                 KeyAction::NextPrompt => Icon::ArrowDown,
                 KeyAction::ShowAgents | KeyAction::NextAttention => Icon::Pulse,
                 KeyAction::ToggleFullscreen => Icon::Zoom,
+                KeyAction::CompleteEnv => Icon::Keyboard,
             },
         }
     }

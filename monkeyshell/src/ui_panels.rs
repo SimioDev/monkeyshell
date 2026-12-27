@@ -225,17 +225,26 @@ impl App {
     }
 
     pub(crate) fn update_toast_panel(&mut self) -> Option<egui::FullOutput> {
-        if !self.toasts_active() {
+        let completion_open = self.completion_popup_open();
+        if !self.toasts_active() && !completion_open {
             return None;
         }
         let shown = self.visible_toasts();
         let window = self.window?;
+        let ppp = self.renderer.as_mut()?.egui_context().pixels_per_point();
+        let completion = if completion_open { self.completion_view(ppp) } else { None };
         let renderer = self.renderer.as_mut()?;
         let raw_input = renderer.egui_take_input(window);
         let ctx = renderer.egui_context();
         let ppp = ctx.pixels_per_point();
         let mut toast_output = ToastOutput::default();
         let full_output = ctx.run_pass(raw_input, |ctx| {
+            if let Some((rows, selected, anchor)) = completion.as_ref() {
+                surfaces::completion_popup(
+                    ctx,
+                    surfaces::CompletionView { rows, selected: *selected, anchor: *anchor },
+                );
+            }
             toast_output = monkeyshell_ui::toast::show(ctx, &shown);
         });
         renderer.egui_handle_platform_output(window, full_output.platform_output.clone());
