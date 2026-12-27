@@ -24,7 +24,7 @@ Yes = supported with a documented mechanism. Partial = works with the limits des
 | Amp | Yes (`amp`) | No documented mechanism | Partial: activity only | Not installed. |
 | Cursor CLI | Yes (`cursor-agent`) | No: it does not emit 7501 (an open request on its forum) | Partial: activity only | Not installed. |
 
-Detection looks at the process name and command line of each pane's foreground job (`[agents]` in the config, merged by `id` with the built-in profiles). A wrapper such as `node`, `npx`, `uv run` or `bash -c` is looked through one level. Agents run inside `ssh`, `docker` or deeper wrapper chains are not detected; a 7501 report that travels back through ssh still works.
+Detection looks at the process name and command line of each pane's foreground job (`[agents]` in the config, merged by `id` with the built-in profiles). A wrapper such as `node`, `npx`, `uv run` or `bash -c` is looked through one level. Agents run inside `ssh`, `docker` or deeper wrapper chains are not detected as agents, but the pane is shown as a remote session (see Remote agents below) and a 7501 report that travels back through ssh still works.
 
 ## The `monkeyshell agent-status` command
 
@@ -182,6 +182,76 @@ The `"1"` and `"3"` above only show the shape of the setting; they are not a rec
 - `confirm_keys` (default `true`) makes every press ask "Send 'y' to Claude Code in ~/project?" first, in the row or in a toast. The confirmation has a "Don't ask again" button that writes `confirm_keys = false` for that profile. With it off, Approve sends immediately.
 - In the agents view `A` approves and `D` denies the selected row, `Enter` confirms and `Esc` cancels a pending question.
 - A profile is found through the detected agent or, for a pane with no detected process, the `app=` field of the OSC 7501 report, which `monkeyshell agent-status --app ID` sets.
+
+## Remote agents
+
+When the foreground job of a pane is `ssh`, `mosh`, `docker exec` or `docker run` with `-i` or `-t`, `podman exec`, `kubectl exec` with `-i` or `-t`, or `devcontainer`, the Agents view shows the pane with a chip such as `ssh · prod`, `docker · web` or `kubectl · prod/api-0`. The target is read from the command line of that process; nothing is run and nothing is contacted.
+
+What MonkeyShell can and cannot see:
+
+- It cannot see the processes of the other machine or container: `/proc` is local. A remote `claude` is not recognized as an agent, and the heuristics that depend on the agent profile (title glyphs, the profile's own detection) do not apply.
+- The state of a remote agent comes only from OSC 7501 (`ESC ] 7501 ; state=... BEL`) that the remote side writes to its terminal, which travels through ssh, mosh, `docker exec -t` or `kubectl exec -t` like any other output, and from the window titles and notifications that already reach the pane. Without a report the pane stays idle.
+- `docker run` and `kubectl exec` without `-t` have no terminal, so nothing can come back.
+- The `monkeyshell agent-status` subcommand does not exist on the remote host. Use the `printf` forms below.
+
+### Emitting OSC 7501 from the remote host
+
+```sh
+ms_status() { printf '\033]7501;state=%s\007' "$1" > /dev/tty; }
+ms_status working
+ms_status done
+printf '\033]7501;state=blocked:kind=permission\007' > /dev/tty
+printf '\033]7501;state=clear\007' > /dev/tty
+```
+
+States are `idle`, `working`, `done`, `blocked`, `error` and `clear`; `kind` (`permission`, `question`, `auth`) is only sent with `blocked`. Writing to `/dev/tty` matters because hooks usually run with stdout redirected.
+
+Inside tmux on the remote host the sequence must be wrapped and tmux must let it through. Enable it once for the pane (`tmux set -p allow-passthrough on`) or for everything (`set -g allow-passthrough on` in `~/.tmux.conf`), then wrap each report:
+
+```sh
+printf '\033Ptmux;\033\033]7501;state=%s\007\033\\' "$1" > /dev/tty
+```
+
+If you also run tmux on your own machine, the same option is needed there.
+
+### Hook fragments for the remote host
+
+Claude Code, `~/.claude/settings.json` on the remote host (same events as above, with `printf` instead of the subcommand):
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "printf '\\033]7501;state=working\\007' > /dev/tty" }] }],
+    "PermissionRequest": [{ "hooks": [{ "type": "command", "command": "printf '\\033]7501;state=blocked:kind=permission\\007' > /dev/tty" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "printf '\\033]7501;state=done\\007' > /dev/tty" }] }],
+    "StopFailure": [{ "hooks": [{ "type": "command", "command": "printf '\\033]7501;state=error\\007' > /dev/tty" }] }],
+    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "printf '\\033]7501;state=clear\\007' > /dev/tty" }] }]
+  }
+}
+```
+
+Codex CLI, `~/.codex/config.toml` on the remote host:
+
+```toml
+[[hooks.UserPromptSubmit]]
+[[hooks.UserPromptSubmit.hooks]]
+type = "command"
+command = "printf '\\033]7501;state=working\\007' > /dev/tty"
+
+[[hooks.PermissionRequest]]
+[[hooks.PermissionRequest.hooks]]
+type = "command"
+command = "printf '\\033]7501;state=blocked:kind=permission\\007' > /dev/tty"
+
+[[hooks.Stop]]
+[[hooks.Stop.hooks]]
+type = "command"
+command = "printf '\\033]7501;state=done\\007' > /dev/tty; printf '{}'"
+```
+
+OpenCode: the plugin shown above already writes to `/dev/tty` and needs no change; install it on the remote host. Its event names stay **[unverified]**.
+
+Not verified against a real remote agent: the hook fragments were adapted from the local ones and the OSC path was checked with the `printf` forms only (see `docs/ssh.md`).
 
 ## Heuristics and their limits
 

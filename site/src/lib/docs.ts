@@ -1,4 +1,4 @@
-export const GUIDES = ['configuration', 'keybindings', 'plugins', 'panes', 'claude'] as const;
+export const GUIDES = ['configuration', 'keybindings', 'plugins', 'panes', 'claude', 'ssh'] as const;
 export type Guide = (typeof GUIDES)[number];
 
 export type CfgRow = { k: string; type: string; def: string; next?: boolean };
@@ -122,6 +122,20 @@ export const CONFIG: CfgSection[] = [
       { k: 'approve_keys', type: 'string', def: '""' },
       { k: 'deny_keys', type: 'string', def: '""' },
       { k: 'confirm_keys', type: 'bool', def: 'true' },
+    ],
+  },
+  {
+    id: 'ssh_hosts',
+    head: '[[ssh.hosts]]',
+    rows: [
+      { k: 'name', type: 'string', def: 'the host' },
+      { k: 'host', type: 'string', def: 'required' },
+      { k: 'user', type: 'string', def: 'unset' },
+      { k: 'port', type: 'integer', def: 'unset' },
+      { k: 'jump', type: 'string', def: 'unset' },
+      { k: 'identity_file', type: 'string', def: 'unset' },
+      { k: 'extra_args', type: 'list of strings', def: '[]' },
+      { k: 'notes', type: 'string', def: '""' },
     ],
   },
   {

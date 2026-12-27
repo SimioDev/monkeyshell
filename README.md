@@ -132,6 +132,10 @@ Exit codes: 0 success, 1 the window could not start, 2 usage error or unknown pr
 
 `monkeyshell config check [PATH]` validates the active config file, or `PATH`, without opening a window or touching a running instance. Each problem is printed as `file:line: error|warning: message` in the interface language; unknown keys are warnings. Exit codes: 0 clean, 1 warnings only, 2 errors.
 
+### SSH
+
+The command palette lists every host of `~/.ssh/config` (with `Include`) and the hosts you save in Preferences, SSH (`[[ssh.hosts]]` in the config file) as `SSH: <name>`; Enter opens a tab that runs your real `ssh`. Typing `user@host:port` adds a quick connect entry. From a shell, `monkeyshell ssh HOST` opens the tab in the running window and `monkeyshell ssh --list` prints the hosts. The pane menu has "Duplicate SSH Session" and, after a failed connection, "Reconnect SSH". The Agents view marks panes that run `ssh`, `mosh`, `docker exec -it`, `podman exec`, `kubectl exec -it` or `devcontainer` as remote sessions; the state of an agent on the other side comes only from OSC 7501 (recipe in `docs/agents.md`). Passwords and private keys are never read or stored, hosts are passed to `ssh` without a shell, and SFTP, a password manager and tunnels are out of scope. Details and security decisions: `docs/ssh.md`.
+
 ### Dropping files on a pane
 
 Dropping files on a pane types their paths at the cursor of the pane under the pointer: each path in single quotes (an embedded `'` becomes `'\''`), separated by spaces, with no Enter, and inside bracketed paste when the program asked for it. A name with control characters (a newline, ESC) or bytes that are not UTF-8 is refused as a whole with a notice. With Preferences open a dropped file is imported as a plugin instead. Limit: the windowing library MonkeyShell uses (winit 0.30) does not implement drag and drop on Wayland, so on GNOME/Wayland the compositor never delivers the event and nothing happens; it works only when running under X11/XWayland.

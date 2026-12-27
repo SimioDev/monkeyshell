@@ -976,6 +976,84 @@
           ]
         }
       ]
+    },
+    "ssh": {
+      "title": "SSH",
+      "short": "SSH",
+      "meta": "Guía de SSH | MonkeyShell",
+      "description": "Abre sesiones SSH desde MonkeyShell: hosts de ~/.ssh/config y hosts guardados, la paleta de comandos, el comando monkeyshell ssh, duplicar y reconectar, sesiones remotas en la vista de Agentes y las decisiones de seguridad.",
+      "card": "Hosts, paleta y línea de comandos, duplicar y reconectar, agentes remotos y seguridad.",
+      "lede": "MonkeyShell organiza, lanza y observa sesiones SSH. El ssh real de tu sistema corre dentro del panel: no implementa el protocolo, no guarda contraseñas ni lee claves privadas.",
+      "sections": [
+        {
+          "id": "hosts",
+          "h": "Hosts",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "La paleta de comandos lista cada host de <code>~/.ssh/config</code> (se sigue <code>Include</code>, con comodines, y se saltan los bucles, los ficheros ilegibles y las líneas rotas) y cada host que guardes. Los patrones con <code>*</code>, <code>?</code> o <code>!</code> no se pueden lanzar y se ignoran. Los hosts guardados viven en <code>[[ssh.hosts]]</code> y se editan en Preferencias, SSH."
+            },
+            {
+              "t": "cfg",
+              "section": "ssh_hosts"
+            }
+          ]
+        },
+        {
+          "id": "launch",
+          "h": "Lanzar",
+          "blocks": [
+            {
+              "t": "ul",
+              "items": [
+                "<strong>Paleta de comandos:</strong> <code>SSH: nombre</code> abre una pestaña con el nombre del host. La búsqueda coincide con el nombre, el host y el usuario. Escribir <code>usuario@host:puerto</code> añade una entrada de conexión rápida.",
+                "<strong>Línea de comandos:</strong> <code>monkeyshell ssh HOST</code> abre una pestaña en la ventana abierta (o una ventana si no hay) y <code>monkeyshell ssh --list</code> imprime los hosts.",
+                "<strong>Cómo se ejecuta:</strong> sin shell, como <code>ssh -- ALIAS</code> para un alias de la configuración o <code>ssh [-p] [-J] [-i] [extra] -- [usuario@]host</code> para un host guardado. Si ssh falla, la pestaña se queda abierta para ver el error; una salida limpia la cierra."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "duplicate",
+          "h": "Duplicar y reconectar",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "El menú del panel tiene <strong>Duplicar sesión SSH</strong> mientras ssh es el trabajo en primer plano: la línea de comandos se lee del proceso, se comprueba y se vuelve a lanzar en una pestaña nueva. <strong>Reconectar SSH</strong> aparece tras una conexión fallida: en una pestaña ssh retenida la reabre, y en un panel con shell solo escribe la línea en el prompt, sin pulsar Intro."
+            }
+          ]
+        },
+        {
+          "id": "agents",
+          "h": "Sesiones remotas y agentes",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "La vista de Agentes muestra los paneles que ejecutan <code>ssh</code>, <code>mosh</code>, <code>docker exec -it</code>, <code>podman exec</code>, <code>kubectl exec -it</code> o <code>devcontainer</code> como sesiones remotas con su host o contenedor. MonkeyShell no puede ver los procesos del otro lado, así que el estado de un agente remoto solo viene de OSC 7501 y de los títulos. La receta con el <code>printf</code> exacto, los fragmentos de hooks y cómo atravesar tmux está en <code>docs/agents.md</code>, Remote agents."
+            }
+          ]
+        },
+        {
+          "id": "security",
+          "h": "Decisiones de seguridad",
+          "blocks": [
+            {
+              "t": "ul",
+              "items": [
+                "No interviene ninguna shell: los espacios, <code>;</code>, <code>$()</code>, las comillas invertidas y los saltos de línea en un host nunca se interpretan, y se rechazan. <code>--</code> siempre precede al destino.",
+                "<code>extra_args</code> deben ser opciones de ssh: una palabra suelta solo se acepta como valor de una opción que lo admita, así que no puede convertirse en el destino ni en un comando remoto.",
+                "Las opciones que ejecutan comandos (<code>ProxyCommand</code>, <code>LocalCommand</code>, <code>-F</code> y similares) se rechazan en Preferencias y solo se conservan si las escribiste tú en el fichero de configuración.",
+                "Las contraseñas y las claves privadas nunca se leen ni se guardan."
+              ]
+            },
+            {
+              "t": "note",
+              "kind": "info",
+              "html": "Fuera de alcance: SFTP y un explorador de ficheros remoto, un gestor de contraseñas y los túneles."
+            }
+          ]
+        }
+      ]
     }
   },
   "cfg": {
@@ -1334,6 +1412,40 @@
       "paths": {
         "range": "true o false",
         "d": "Carpetas tras cd y carpetas y ficheros tras cualquier otro comando, con ~ y variables $VAR simples."
+      }
+    },
+    "ssh_hosts": {
+      "name": {
+        "range": "Un nombre de hasta 256 caracteres",
+        "d": "Se muestra en la paleta de comandos como SSH: nombre y es el título de la pestaña. Por defecto es host. Los nombres son únicos sin distinguir mayúsculas; un host guardado sustituye a una entrada de ~/.ssh/config con el mismo nombre."
+      },
+      "host": {
+        "range": "Un nombre de host o una dirección IP",
+        "d": "A dónde conectar. Letras, dígitos, punto, guion y guion bajo, o una dirección IPv6; no puede empezar por guion ni por punto. Una entrada con un host no válido se descarta al cargar el fichero."
+      },
+      "user": {
+        "range": "Un usuario de hasta 64 caracteres",
+        "d": "El usuario de acceso, que se pasa como usuario@host. No puede empezar por guion. Vacío usa el valor por defecto de ssh."
+      },
+      "port": {
+        "range": "Un entero de 1 a 65535",
+        "d": "Se pasa como -p. Sin valor usa el puerto de ssh."
+      },
+      "jump": {
+        "range": "Una lista separada por comas de [usuario@]host[:puerto]",
+        "d": "Saltos intermedios, que se pasan como -J. Hasta 8, cada uno validado como un host."
+      },
+      "identity_file": {
+        "range": "Una ruta",
+        "d": "Se pasa como -i. Solo se guarda la ruta; MonkeyShell nunca lee la clave."
+      },
+      "extra_args": {
+        "range": "Hasta 16 opciones de ssh",
+        "d": "Opciones extra que se colocan antes del destino, por ejemplo [\"-o\", \"ServerAliveInterval=30\"]. Una palabra que no empieza por guion solo se acepta como valor de una opción que lo admita. Las opciones que pueden ejecutar comandos (ProxyCommand, LocalCommand, -F y similares) se rechazan al editar en Preferencias, pero se conservan si las escribes tú aquí."
+      },
+      "notes": {
+        "range": "Un texto de hasta 256 caracteres",
+        "d": "Se muestra bajo el nombre en Preferencias."
       }
     }
   },
