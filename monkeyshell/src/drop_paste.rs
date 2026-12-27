@@ -89,11 +89,13 @@ mod tests {
         quote_path(Path::new(text))
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_plain_path_is_wrapped_in_single_quotes() {
         assert_eq!(quoted("/tmp/a.txt").as_deref(), Some("'/tmp/a.txt'"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn spaces_dollars_backticks_semicolons_and_globs_stay_inert_inside_the_quotes() {
         for raw in ["/tmp/a b", "/tmp/$HOME", "/tmp/`id`", "/tmp/a;rm -rf x", "/tmp/*.rs", "/tmp/a&b|c>d", "/tmp/\\x", "/tmp/\"q\""] {
@@ -101,17 +103,20 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_single_quote_is_closed_escaped_and_reopened() {
         assert_eq!(quoted("/tmp/it's").as_deref(), Some("'/tmp/it'\\''s'"));
         assert_eq!(quoted("'").as_deref(), Some("''\\'''"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn unicode_is_kept_as_is() {
         assert_eq!(quoted("/tmp/ñandú-日本.txt").as_deref(), Some("'/tmp/ñandú-日本.txt'"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn paths_with_control_characters_are_rejected() {
         for raw in ["/tmp/a\nb", "/tmp/a\rb", "/tmp/\x1b[201~x", "/tmp/a\0b", "/tmp/a\x7fb", "/tmp/a\tb"] {
@@ -120,8 +125,11 @@ mod tests {
         assert_eq!(quoted(""), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_path_that_is_not_utf8_is_rejected() {
+        #[cfg(unix)]
+        #[cfg(unix)]
         use std::os::unix::ffi::OsStrExt;
         let path = Path::new(std::ffi::OsStr::from_bytes(b"/tmp/\xff\xfe"));
         assert_eq!(quote_path(path), None);
@@ -153,6 +161,7 @@ mod tests {
         assert_eq!(drop_payload(true, &paths), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn dropped_files_accumulate_until_the_flush_and_reach_the_focused_pane() {
         let mut app = test_app("drop-flush");
@@ -163,6 +172,7 @@ mod tests {
         assert!(app.drop_buffer.is_empty());
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_rejected_drop_shows_a_notice_and_clears_the_buffer() {
         let mut app = test_app("drop-reject");
@@ -172,6 +182,7 @@ mod tests {
         assert!(app.toasts_active());
     }
 
+    #[cfg(unix)]
     #[test]
     fn with_preferences_open_a_drop_is_imported_as_a_plugin_not_pasted() {
         let mut app = test_app("drop-plugin");

@@ -239,6 +239,8 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn exit_code_reports_status_codes_and_signals() {
+        #[cfg(unix)]
+        #[cfg(unix)]
         use std::os::unix::process::ExitStatusExt;
         assert_eq!(exit_code_of(ExitStatus::from_raw(3 << 8)), 3);
         assert_eq!(exit_code_of(ExitStatus::from_raw(9)), 137);

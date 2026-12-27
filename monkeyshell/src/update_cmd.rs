@@ -308,6 +308,7 @@ mod tests {
         assert!(parse_release("not json").is_err());
     }
 
+    #[cfg(unix)]
     #[test]
     fn system_paths_are_recognized_as_package_installs() {
         assert!(is_system_install(Path::new("/usr/bin/monkeyshell")));
@@ -331,6 +332,7 @@ mod tests {
         assert!(fake.calls.borrow().is_empty());
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_package_install_is_never_overwritten() {
         let fake = Fake::new(Ok(RELEASE.into()));

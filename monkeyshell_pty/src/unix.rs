@@ -11,7 +11,7 @@ use std::process::ExitStatus;
 use nix::fcntl::{FcntlArg, FdFlag, OFlag, fcntl};
 use nix::pty::{ForkptyResult, Winsize, forkpty};
 use nix::sys::signal::{SigHandler, Signal, kill, signal};
-use nix::unistd::{Pid, chdir, execvpe, pipe2, tcgetpgrp};
+use nix::unistd::{Pid, chdir, tcgetpgrp};
 
 use crate::{SpawnSpec, find_executable, resolve_shell, shell_spec};
 
@@ -79,7 +79,7 @@ impl Pty {
         let child_envp = build_child_envp(&spec.env);
         let cwd_cstring = resolve_spawn_cwd(spec.cwd.as_deref());
 
-        let (exec_status_read, exec_status_write) = pipe2(OFlag::O_CLOEXEC).map_err(io::Error::from)?;
+        let (exec_status_read, exec_status_write) = cloexec_pipe()?;
 
         match unsafe { forkpty(&winsize, None) }.map_err(io::Error::from)? {
             ForkptyResult::Child => {
@@ -89,7 +89,7 @@ impl Pty {
                 if let Some(dir) = cwd_cstring.as_deref() {
                     let _ = chdir(dir);
                 }
-                let errno = execvpe(&program, &args, &child_envp).err().map_or(libc::ENOEXEC, |e| e as i32);
+                let errno = exec_program(&program, &args, &child_envp);
                 let code = errno.to_ne_bytes();
                 unsafe {
                     libc::write(exec_status_write.as_raw_fd(), code.as_ptr().cast(), code.len());
@@ -181,6 +181,29 @@ impl Pty {
             None
         }
     }
+}
+
+#[cfg(target_os = "linux")]
+fn cloexec_pipe() -> io::Result<(std::os::fd::OwnedFd, std::os::fd::OwnedFd)> {
+    nix::unistd::pipe2(OFlag::O_CLOEXEC).map_err(io::Error::from)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn cloexec_pipe() -> io::Result<(std::os::fd::OwnedFd, std::os::fd::OwnedFd)> {
+    let (read, write) = nix::unistd::pipe().map_err(io::Error::from)?;
+    set_cloexec(&read)?;
+    set_cloexec(&write)?;
+    Ok((read, write))
+}
+
+#[cfg(target_os = "linux")]
+fn exec_program(program: &CString, args: &[CString], envp: &[CString]) -> i32 {
+    nix::unistd::execvpe(program, args, envp).err().map_or(libc::ENOEXEC, |e| e as i32)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn exec_program(program: &CString, args: &[CString], envp: &[CString]) -> i32 {
+    nix::unistd::execve(program, args, envp).err().map_or(libc::ENOEXEC, |e| e as i32)
 }
 
 fn read_exec_failure(read_end: std::os::fd::OwnedFd) -> Option<i32> {

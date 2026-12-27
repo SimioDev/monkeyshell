@@ -432,6 +432,7 @@ mod tests {
         profile.confirm_keys = confirm;
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_counter_counts_blocked_and_error_panes() {
         let mut app = test_app("attention-counter");
@@ -447,6 +448,7 @@ mod tests {
         assert_eq!(app.agents_needing_attention(), 1);
     }
 
+    #[cfg(unix)]
     #[test]
     fn next_attention_walks_blocked_and_error_panes_across_tabs() {
         let mut app = test_app("attention-walk");
@@ -468,6 +470,7 @@ mod tests {
         assert_eq!((app.active_tab, app.tabs[1].focused), (1, second_tab[0]));
     }
 
+    #[cfg(unix)]
     #[test]
     fn next_attention_with_nobody_waiting_changes_nothing_and_says_so() {
         let mut app = test_app("attention-none");
@@ -478,6 +481,7 @@ mod tests {
         assert_eq!(app.toasts.queue.toasts().len(), 1);
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_new_action_is_listed_in_the_palette_and_has_a_free_default_shortcut() {
         let app = test_app("attention-palette");
@@ -490,6 +494,7 @@ mod tests {
         assert_eq!(owners, 1);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_profile_without_keys_shows_no_approve_or_deny() {
         let mut app = test_app("offer-none");
@@ -501,6 +506,7 @@ mod tests {
         assert_eq!(app.agent_send_pending, None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_offer_only_exists_while_the_pane_is_blocked() {
         let mut app = test_app("offer-blocked");
@@ -514,6 +520,7 @@ mod tests {
         assert!(!app.request_agent_send(pane, SendKind::Approve, true));
     }
 
+    #[cfg(unix)]
     #[test]
     fn with_confirmation_required_nothing_is_written_until_the_user_confirms() {
         let mut app = test_app("confirm-gate");
@@ -533,6 +540,7 @@ mod tests {
         assert!(app.config.agents.profile("claude").unwrap().confirm_keys);
     }
 
+    #[cfg(unix)]
     #[test]
     fn cancelling_drops_the_pending_send_and_a_later_confirm_does_nothing() {
         let mut app = test_app("confirm-cancel");
@@ -545,6 +553,7 @@ mod tests {
         assert!(!app.resolve_agent_send(pane, SendKind::Approve, false));
     }
 
+    #[cfg(unix)]
     #[test]
     fn dont_ask_again_is_saved_to_the_config_and_skips_the_confirmation_next_time() {
         let mut app = test_app("confirm-always");
@@ -563,6 +572,7 @@ mod tests {
         assert_eq!(app.agent_send_pending, None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn keys_go_only_to_the_chosen_pane_even_with_several_panes_and_tabs() {
         let mut app = test_app("send-target");
@@ -588,6 +598,7 @@ mod tests {
         assert_eq!((app.active_tab, app.tabs[app.active_tab].focused), focused_before);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_stale_toast_tag_for_another_pane_or_kind_does_not_send() {
         let mut app = test_app("toast-stale");
@@ -613,6 +624,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn toast_tags_jump_and_unknown_tags_are_not_swallowed() {
         let mut app = test_app("toast-jump");
@@ -625,6 +637,7 @@ mod tests {
         assert!(app.handle_agent_toast_action("jump:notanumber"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_blocked_toast_carries_jump_and_only_offers_keys_the_profile_defines() {
         let mut app = test_app("toast-buttons");

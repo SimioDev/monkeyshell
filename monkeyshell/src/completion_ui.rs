@@ -478,6 +478,7 @@ mod tests {
         assert_eq!(popup_key(&Key::Named(NamedKey::ArrowUp), ModifiersState::CONTROL), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_pane_without_prompt_marks_is_not_ready_and_with_marks_it_exposes_the_line() {
         let mut app = test_app("completion-gate");
@@ -488,6 +489,7 @@ mod tests {
         assert_eq!(gate(&app.panes[&pane_id]), Gate::Ready("git checkout fe".to_string()));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_foreground_job_or_an_alternate_screen_disables_the_engine() {
         let mut app = test_app("completion-gate-busy");
@@ -504,6 +506,7 @@ mod tests {
         assert!(app.completion.pending.is_none());
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_action_opens_the_popup_and_enter_sends_only_the_suffix_without_running_it() {
         let repo = repo_with_branches("completion-flow");
@@ -530,6 +533,7 @@ mod tests {
         assert!(!text.contains("not found"), "{text}");
     }
 
+    #[cfg(unix)]
     #[test]
     fn arrows_move_the_selection_and_escape_closes_without_touching_the_shell() {
         let repo = repo_with_branches("completion-arrows");
@@ -555,6 +559,7 @@ mod tests {
         assert!(!app.completion_handle_key(pane_id, &key("enter", None)));
     }
 
+    #[cfg(unix)]
     #[test]
     fn with_the_popup_closed_every_key_reaches_the_shell() {
         let mut app = test_app("completion-closed-keys");
@@ -564,6 +569,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn other_keys_pass_through_and_schedule_a_refilter_while_the_popup_is_open() {
         let repo = repo_with_branches("completion-refilter");
@@ -588,6 +594,7 @@ mod tests {
         app.completion_tick(Instant::now() + Duration::from_secs(1))
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_line_that_changed_since_the_popup_was_computed_is_not_accepted_and_the_key_goes_to_the_shell() {
         let repo = repo_with_branches("completion-stale");
@@ -601,6 +608,7 @@ mod tests {
         assert!(app.completion.popup.is_none());
     }
 
+    #[cfg(unix)]
     #[test]
     fn clearing_the_token_closes_the_popup_on_refresh() {
         let repo = repo_with_branches("completion-empty");
@@ -614,6 +622,7 @@ mod tests {
         assert!(app.completion.popup.is_none());
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_shell_without_osc_133_is_reported_once_and_never_guessed() {
         let mut app = test_app("completion-nomarks");
@@ -627,6 +636,7 @@ mod tests {
         assert!(app.completion.pending.is_none());
     }
 
+    #[cfg(unix)]
     #[test]
     fn off_mode_disables_the_action_and_says_so() {
         let mut config = test_config();
@@ -644,6 +654,7 @@ mod tests {
         assert!(app.completion.timer.is_none());
     }
 
+    #[cfg(unix)]
     #[test]
     fn on_demand_mode_never_schedules_an_automatic_popup() {
         let mut app = test_app("completion-ondemand");
@@ -653,6 +664,7 @@ mod tests {
         assert!(app.completion.timer.is_none());
     }
 
+    #[cfg(unix)]
     #[test]
     fn auto_mode_waits_for_two_characters_and_idle_time_and_only_opens_with_candidates() {
         let repo = repo_with_branches("completion-auto");
@@ -687,6 +699,7 @@ mod tests {
         assert_eq!(app.toasts.queue.toasts().len(), 0);
     }
 
+    #[cfg(unix)]
     #[test]
     fn opening_a_modal_or_losing_focus_of_the_pane_closes_the_popup() {
         let repo = repo_with_branches("completion-modal");
@@ -702,6 +715,7 @@ mod tests {
         app.palette_open = false;
     }
 
+    #[cfg(unix)]
     #[test]
     fn manual_requests_with_no_match_say_so() {
         let dir = TestDir::new("completion-nomatch");
@@ -715,6 +729,7 @@ mod tests {
         assert!(app.completion.popup.is_none());
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_stale_reply_for_an_older_request_is_ignored() {
         let mut app = test_app("completion-stale-reply");

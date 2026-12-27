@@ -266,6 +266,7 @@ mod tests {
         assert_eq!(layout.tabs[0].root, SavedNode::Leaf { cwd: None });
     }
 
+    #[cfg(unix)]
     #[test]
     fn save_and_load_round_trips_through_disk() {
         let guard = crate::test_support::TestDir::new("layout-disk");

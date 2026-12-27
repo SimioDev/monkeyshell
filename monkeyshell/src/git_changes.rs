@@ -957,6 +957,7 @@ mod tests {
         assert_eq!(classify_diff_line(""), DiffLineKind::Context);
     }
 
+    #[cfg(unix)]
     #[test]
     fn relative_path_check_rejects_escapes() {
         assert!(is_safe_relative("a/b.txt"));
@@ -1013,11 +1014,14 @@ mod tests {
         snapshot.files.iter().find(|f| f.path == path).unwrap_or_else(|| panic!("{path} missing from {:?}", snapshot.files))
     }
 
+    #[cfg(unix)]
     #[test]
     fn reading_a_repo_never_runs_the_fsmonitor_or_textconv_commands_its_config_names() {
         if !git_available() {
             return;
         }
+        #[cfg(unix)]
+        #[cfg(unix)]
         use std::os::unix::fs::PermissionsExt;
         let dir = init_repo("hostile");
         let marker = dir.join("MARKER_RAN");
@@ -1298,11 +1302,14 @@ mod tests {
         assert!(!is_agent_worktree_path(Path::new("/r/agent-worktrees")));
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_pane_branch_query_ignores_repo_configured_commands() {
         if !git_available() {
             return;
         }
+        #[cfg(unix)]
+        #[cfg(unix)]
         use std::os::unix::fs::PermissionsExt;
         let dir = init_repo("pane-hostile");
         let marker = dir.join("MARKER_RAN");

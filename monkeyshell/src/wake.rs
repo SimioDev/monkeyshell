@@ -52,6 +52,7 @@ mod tests {
         wake();
     }
 
+    #[cfg(unix)]
     #[test]
     fn relaxed_waiting_needs_the_watcher_and_no_pending_work() {
         let mut app = crate::test_support::test_app("relaxed_wait");
@@ -71,6 +72,7 @@ mod tests {
         assert!(!app.relaxed_wait_allowed());
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_watcher_follows_the_set_of_panes() {
         let mut app = crate::test_support::test_app("watch_follows_panes");

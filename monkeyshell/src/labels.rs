@@ -91,6 +91,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn switching_the_language_updates_the_config_clears_the_menu_and_persists() {
         let mut app = crate::test_support::test_app("lang-switch");

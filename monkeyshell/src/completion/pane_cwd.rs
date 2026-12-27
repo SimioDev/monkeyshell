@@ -26,6 +26,7 @@ mod tests {
         assert_eq!(pane_cwd(dir.path().to_str(), 1, proc.path()), Some(dir.path().to_path_buf()));
     }
 
+    #[cfg(unix)]
     #[test]
     fn without_osc7_the_process_directory_is_read_from_the_injected_proc_root() {
         let target = TestDir::new("cwd-target");
@@ -37,6 +38,7 @@ mod tests {
         assert_eq!(pane_cwd(None, 43, proc.path()), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_dangling_link_gives_nothing() {
         let proc = TestDir::new("cwd-dangling");

@@ -96,6 +96,7 @@ mod tests {
         LaunchRequest { command: Some(tokens.iter().map(|token| std::ffi::OsString::from(*token)).collect()), ..LaunchRequest::default() }
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_plain_request_opens_a_new_tab_with_the_default_shell() {
         let mut app = test_app("open");
@@ -106,6 +107,7 @@ mod tests {
         assert_eq!(reply["result"]["tab_id"], 1);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_request_with_a_command_a_title_and_a_directory_opens_that_tab() {
         let mut app = test_app("open");
@@ -123,6 +125,7 @@ mod tests {
         assert!(read_until_contains(&mut app, pane, &format!("opened-42-{}", dir.display())));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_shell_command_request_runs_through_the_shell() {
         let mut app = test_app("open");
@@ -132,6 +135,7 @@ mod tests {
         assert!(read_until_contains(&mut app, pane, "two-2"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_command_that_does_not_exist_is_rejected_with_code_4_and_opens_nothing() {
         let mut app = test_app("open");
@@ -142,6 +146,7 @@ mod tests {
         assert_eq!(app.tabs.len(), 1);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_bad_directory_becomes_a_warning_not_an_error() {
         let mut app = test_app("open");
@@ -152,6 +157,7 @@ mod tests {
         assert_eq!(app.tabs.len(), 2);
     }
 
+    #[cfg(unix)]
     #[test]
     fn an_unknown_layout_is_rejected_with_code_4() {
         let mut app = test_app("open");
@@ -162,6 +168,7 @@ mod tests {
         assert_eq!(app.tabs.len(), 1);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_saved_layout_opens_its_tabs_and_the_title_names_the_first() {
         let mut app = test_app("open");
@@ -176,6 +183,7 @@ mod tests {
         assert_eq!(app.active_tab, before);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_layout_is_ignored_with_a_warning_when_a_command_is_given() {
         let mut app = test_app("open");
@@ -187,6 +195,7 @@ mod tests {
         assert_eq!(app.tabs.len(), 2);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_profile_other_than_the_active_one_asks_for_a_new_instance() {
         let mut app = test_app("open");
@@ -200,6 +209,7 @@ mod tests {
         assert_eq!(app.tabs.len(), 2);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_title_made_only_of_control_characters_keeps_the_numbered_name() {
         let mut app = test_app("open");
@@ -208,6 +218,7 @@ mod tests {
         assert!(!app.tabs[1].custom_name);
     }
 
+    #[cfg(unix)]
     #[test]
     fn requests_queued_on_the_rendezvous_are_drained_by_the_tick() {
         let dir = crate::test_support::TestDir::new("drain");
@@ -227,6 +238,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn with_launch_starts_the_first_tab_with_the_command_and_title() {
         let config = crate::test_support::test_config();

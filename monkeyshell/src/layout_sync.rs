@@ -60,6 +60,7 @@ mod tests {
     const W: f32 = 800.0;
     const H: f32 = 600.0;
 
+    #[cfg(unix)]
     fn new_app(tag: &str) -> crate::test_support::TestApp {
         crate::test_support::test_app(tag)
     }
@@ -68,6 +69,7 @@ mod tests {
         app.panes[&pane].rows
     }
 
+    #[cfg(unix)]
     #[test]
     fn closing_a_split_pane_gives_its_space_back_to_the_survivor_on_the_next_sync() {
         let mut app = new_app("reap");
@@ -85,6 +87,7 @@ mod tests {
         assert_eq!(rows_of(&app, first), single, "the survivor must fill the window again");
     }
 
+    #[cfg(unix)]
     #[test]
     fn toggling_the_title_bar_option_resizes_every_split_pane() {
         let mut app = new_app("toggle");
@@ -99,6 +102,7 @@ mod tests {
         assert!(rows_of(&app, first) > with_title);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_background_tab_is_resized_when_it_becomes_active() {
         let mut app = new_app("tabs");
@@ -117,6 +121,7 @@ mod tests {
         assert!(rows_of(&app, second_tab_pane) > rows_small, "{} vs {rows_small}", rows_of(&app, second_tab_pane));
     }
 
+    #[cfg(unix)]
     #[test]
     fn syncing_twice_with_nothing_changed_does_not_relayout_again() {
         let mut app = new_app("idempotent");
@@ -126,6 +131,7 @@ mod tests {
         assert!(!app.layout_dirty);
     }
 
+    #[cfg(unix)]
     #[test]
     fn pointer_drags_are_cancelled_together_and_reported() {
         let mut app = new_app("drags");
@@ -140,6 +146,7 @@ mod tests {
         assert!(!app.cancel_pointer_drags());
     }
 
+    #[cfg(unix)]
     #[test]
     fn splitting_while_a_pane_is_zoomed_unzooms_so_the_new_pane_is_visible_and_focused() {
         let mut app = new_app("zoomsplit");
@@ -151,6 +158,7 @@ mod tests {
         assert!(rects.contains_key(&app.tabs[0].focused));
     }
 
+    #[cfg(unix)]
     #[test]
     fn closing_the_focused_pane_moves_focus_to_its_previous_neighbour() {
         let mut app = new_app("focusclose");
@@ -170,6 +178,7 @@ mod tests {
         assert_eq!(app.tabs[0].focused, order[1]);
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_claude_timer_stops_counting_once_the_run_ends() {
         let mut app = new_app("timer");

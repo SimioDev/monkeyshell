@@ -279,6 +279,7 @@ mod tests {
         detect_remote(&proc(comm, argv)).map(|session| session.label())
     }
 
+    #[cfg(unix)]
     #[test]
     fn ssh_shows_its_destination_skipping_options_and_their_values() {
         assert_eq!(detect("ssh", &["ssh", "prod"]).as_deref(), Some("ssh \u{b7} prod"));
@@ -361,6 +362,7 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_group_member_is_used_when_the_leader_is_gone() {
         let dir = TestDir::new("sshdup2");

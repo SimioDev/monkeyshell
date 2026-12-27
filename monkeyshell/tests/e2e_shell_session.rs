@@ -1,3 +1,4 @@
+#[cfg(unix)]
 #[test]
 fn real_shell_roundtrip_lands_in_vt_grid() {
     let mut pty = monkeyshell_pty::Pty::spawn(24, 80).unwrap();
@@ -34,6 +35,7 @@ fn real_shell_roundtrip_lands_in_vt_grid() {
     assert!(seen, "el output del shell real nunca llegó al grid del VT");
 }
 
+#[cfg(unix)]
 #[test]
 fn resize_mid_session_reflects_in_vt_and_pty() {
     let mut pty = monkeyshell_pty::Pty::spawn_spec(24, 80, &monkeyshell_pty::shell_spec("/bin/sh", false, "")).unwrap();

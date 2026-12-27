@@ -91,6 +91,7 @@ mod tests {
         std::env::temp_dir()
     }
 
+    #[cfg(unix)]
     #[test]
     fn captures_the_output_of_a_fixed_argv_without_a_shell() {
         let out = run(&["/bin/echo", "a;b $HOME"], &tmp(), &[], &[], Duration::from_secs(2), 1024).unwrap();
@@ -115,12 +116,14 @@ mod tests {
         assert_eq!(run(&[], &tmp(), &[], &[], Duration::from_secs(1), 10), Err(ProcError::Unavailable));
     }
 
+    #[cfg(unix)]
     #[test]
     fn output_is_capped() {
         let out = run(&["/usr/bin/yes"], &tmp(), &[], &[], Duration::from_secs(2), 4096);
         assert_eq!(out.map(|bytes| bytes.len()), Ok(4096));
     }
 
+    #[cfg(unix)]
     #[test]
     fn env_is_applied_and_removed() {
         let out = run(&["/usr/bin/env"], &tmp(), &[("MS_COMPLETION_TEST", "1")], &["HOME"], Duration::from_secs(2), 65536)
@@ -130,6 +133,7 @@ mod tests {
         assert!(!text.lines().any(|line| line.starts_with("HOME=")));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_missing_working_directory_is_unavailable() {
         let result = run(&["/bin/echo", "x"], Path::new("/nonexistent/dir-x"), &[], &[], Duration::from_secs(1), 10);

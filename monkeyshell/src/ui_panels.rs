@@ -677,6 +677,7 @@ mod tests {
         assert_eq!(confirm_copy(CloseRequest::Window).2, "Quit");
     }
 
+    #[cfg(unix)]
     #[test]
     fn process_names_are_flattened_sanitized_and_bounded() {
         assert_eq!(sanitize_process_name("sleep\0\x33\x30\x30\0").as_deref(), Some("sleep 300"));

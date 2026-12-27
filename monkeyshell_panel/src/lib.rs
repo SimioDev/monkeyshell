@@ -1174,7 +1174,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         assert!(leaky.contains("secret=[hunter2]"), "{leaky}");
     }
 
-    #[cfg(unix)]
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_timeout_kills_the_whole_process_tree() {
         let dir = std::env::temp_dir().join(format!("monkeyshell_panel timeout {}", std::process::id()));

@@ -505,6 +505,7 @@ mod tests {
         assert!(!matches_signature("exe", b"MZ"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_png_on_the_clipboard_is_read_with_wl_paste_without_a_shell() {
         let script = Arc::new(Script::new(vec![
@@ -560,6 +561,7 @@ mod tests {
         assert_eq!(source(&script, Vec::new()).read(), ImageRead::NoImage);
     }
 
+    #[cfg(unix)]
     #[test]
     fn find_in_path_requires_an_executable_regular_file() {
         let dir = TestDir::new("img_path");
@@ -573,6 +575,7 @@ mod tests {
         assert_eq!(find_in_path("wl-paste", None), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_process_runner_captures_output_and_enforces_the_limit() {
         let runner = ProcessRunner { timeout: Duration::from_secs(2) };
@@ -590,6 +593,7 @@ mod tests {
         assert!(started.elapsed() < Duration::from_secs(5));
     }
 
+    #[cfg(unix)]
     #[test]
     fn saving_creates_a_private_directory_and_a_0600_file() {
         let dir = TestDir::new("img_save");
@@ -604,6 +608,7 @@ mod tests {
         assert_ne!(path, other);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_loose_existing_directory_is_tightened_and_a_symlinked_one_is_refused() {
         let dir = TestDir::new("img_dirs");
@@ -680,6 +685,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn an_image_paste_runs_off_the_ui_thread_and_writes_the_quoted_path() {
         let dir = TestDir::new("img_app");
@@ -695,6 +701,7 @@ mod tests {
         assert_eq!(std::fs::read_dir(dir.path().join("images")).unwrap().count(), 1);
     }
 
+    #[cfg(unix)]
     #[test]
     fn an_oversized_image_shows_a_notice_and_writes_nothing() {
         let dir = TestDir::new("img_big");
@@ -711,6 +718,7 @@ mod tests {
         assert!(!dir.path().join("images").exists());
     }
 
+    #[cfg(unix)]
     #[test]
     fn with_paste_images_off_nothing_is_read() {
         let mut app = test_app("img_off");
@@ -721,6 +729,7 @@ mod tests {
         assert!(app.image_job.is_none());
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_second_paste_while_one_is_running_is_ignored() {
         let mut app = test_app("img_busy");
@@ -733,6 +742,7 @@ mod tests {
         wait_for_outcome(&mut app);
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_hourly_cleanup_is_scheduled_once_per_interval() {
         let mut app = test_app("img_tick");

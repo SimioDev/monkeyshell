@@ -218,6 +218,7 @@ fn write_line(writer: &mut UnixStream, value: &Value) -> std::io::Result<()> {
 mod tests {
     use super::*;
     use monkeyshell_platform::ipc::is_same_user;
+    #[cfg(unix)]
     use std::os::unix::net::UnixListener as StdUnixListener;
 
     #[test]
@@ -317,6 +318,7 @@ mod tests {
         assert!(!is_same_user(None, 1000));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_real_connection_from_this_same_process_reports_our_own_uid_via_so_peercred() {
         let dir = std::env::temp_dir().join(format!("monkeyshell-control-socket-test-{}", std::process::id()));
@@ -381,6 +383,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[cfg(unix)]
     #[test]
     fn an_unauthenticated_malformed_line_gets_an_error_response_and_the_connection_stays_open() {
         let dir = std::env::temp_dir().join(format!("monkeyshell-control-socket-e2e-test-{}", std::process::id()));

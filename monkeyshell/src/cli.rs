@@ -340,6 +340,7 @@ mod tests {
         assert_eq!(command_of(&["-x", "sh", "-c", "echo hi"]), Some(os(&["sh", "-c", "echo hi"])));
     }
 
+    #[cfg(unix)]
     #[test]
     fn options_after_the_command_belong_to_the_command() {
         let launch = parse(&["--cwd", "/tmp", "-e", "ls", "--cwd", "x"]).unwrap().into_launch();
@@ -375,6 +376,7 @@ mod tests {
         assert_eq!(exit_code_for_clap_error(&error), 2);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_command_string_with_spaces_or_metacharacters_runs_through_the_shell() {
         let launch = parse(&["-e", "echo hola; sleep 1"]).unwrap().into_launch();
@@ -386,6 +388,7 @@ mod tests {
         assert_eq!(launch.shell_command.as_deref(), Some("ls -la"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_options_after_a_command_string_are_launcher_options() {
         let launch = parse(&["-e", "echo hola; sleep 1", "--working-directory", "/tmp", "-T", "x"]).unwrap().into_launch();
@@ -413,6 +416,7 @@ mod tests {
         assert_eq!(launch.shell_command, None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_single_existing_path_with_spaces_is_not_sent_through_the_shell() {
         let launch = parse(&["-e", "/tmp"]).unwrap().into_launch();
@@ -571,8 +575,11 @@ mod tests {
         assert!(parse(&["-e", "agent-status"]).unwrap().command.is_none());
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_request_round_trips_through_json_including_non_utf8_paths() {
+        #[cfg(unix)]
+        #[cfg(unix)]
         use std::os::unix::ffi::OsStringExt;
         let request = LaunchRequest {
             cwd: Some(OsString::from_vec(vec![b'/', b't', 0xff, b'x'])),

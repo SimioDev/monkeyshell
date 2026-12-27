@@ -166,6 +166,7 @@ pub(crate) fn run(args: &[String]) {
 mod tests {
     use super::*;
     use monkeyshell_vt::{AgentKind, AgentStatus, Rgb, Vt};
+    #[cfg(unix)]
     use std::os::unix::fs::symlink;
 
     fn args(list: &[&str]) -> Vec<String> {
@@ -204,6 +205,7 @@ mod tests {
         assert_eq!(build_sequence("blocked", Some("nonsense"), None, None), b"\x1b]7501;state=blocked\x07");
     }
 
+    #[cfg(unix)]
     #[test]
     fn an_invalid_state_builds_nothing() {
         assert!(build_sequence("sleeping", None, None, None).is_empty());
@@ -237,6 +239,7 @@ mod tests {
         assert_eq!(wrap_tmux(b"\x1b]7501;state=done\x07"), b"\x1bPtmux;\x1b\x1b]7501;state=done\x07\x1b\\");
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_plan_wraps_for_tmux_only_when_tmux_is_set() {
         let tmux = |key: &str| (key == "TMUX").then(|| "/tmp/tmux-1000/default,1,0".to_string());
@@ -297,6 +300,7 @@ mod tests {
         assert!(!deliver(&empty, Path::new("/nonexistent"), 1));
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_ancestor_tty_is_found_by_walking_parents() {
         let dir = scratch("ancestor");

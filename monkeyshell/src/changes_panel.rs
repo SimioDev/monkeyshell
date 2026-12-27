@@ -568,6 +568,7 @@ mod tests {
     use super::*;
     use crate::git_changes::{BranchInfo, StatusSnapshot};
 
+    #[cfg(unix)]
     fn app(tag: &str) -> crate::test_support::TestApp {
         crate::test_support::test_app(tag)
     }
@@ -593,6 +594,7 @@ mod tests {
         });
     }
 
+    #[cfg(unix)]
     #[test]
     fn open_and_close_toggle_the_overlay_and_reset_its_state() {
         let mut app = app("toggle");
@@ -605,6 +607,7 @@ mod tests {
         assert!(matches!(app.changes.load, ChangesLoad::Idle));
     }
 
+    #[cfg(unix)]
     #[test]
     fn it_does_not_open_over_another_modal_overlay() {
         for set in [
@@ -622,6 +625,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn other_overlays_do_not_open_over_the_changes_view() {
         let mut app = app("blocks-palette");
@@ -630,6 +634,7 @@ mod tests {
         assert!(!app.palette_open);
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_palette_lists_the_changes_action() {
         let app = app("palette");
@@ -638,6 +643,7 @@ mod tests {
         assert_eq!(entry.shortcut.as_deref(), Some("ctrl+shift+j"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn selection_moves_within_range_and_never_goes_out_of_bounds() {
         let mut app = app("selection");
@@ -654,6 +660,7 @@ mod tests {
         assert_eq!(app.changes.selected_change().unwrap().path, "f1.txt");
     }
 
+    #[cfg(unix)]
     #[test]
     fn selection_on_an_empty_list_stays_at_zero() {
         let mut app = app("empty");
@@ -664,6 +671,7 @@ mod tests {
         assert!(app.changes.selected_change().is_none());
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_pane_without_a_known_directory_shows_the_clear_message() {
         let mut app = app("nodir");
@@ -682,6 +690,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_show_changes_key_action_opens_the_overlay() {
         let mut app = app("action");
@@ -689,6 +698,7 @@ mod tests {
         assert!(app.changes_open);
     }
 
+    #[cfg(unix)]
     #[test]
     fn refresh_without_a_directory_fails_clearly_and_resets_the_selection() {
         let mut app = app("restore");

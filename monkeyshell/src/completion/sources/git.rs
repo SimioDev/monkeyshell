@@ -165,12 +165,15 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_repository_cannot_run_its_fsmonitor_hook() {
         let repo = temp_repo("git-fsmonitor");
         let marker = repo.path().join("ran-hook");
         let hook = repo.path().join("hook.sh");
         std::fs::write(&hook, format!("#!/bin/sh\ntouch {}\n", marker.display())).unwrap();
+        #[cfg(unix)]
+        #[cfg(unix)]
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
         run_git(repo.path(), &["config", "core.fsmonitor", hook.to_str().unwrap()]);

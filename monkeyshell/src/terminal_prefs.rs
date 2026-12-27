@@ -47,6 +47,7 @@ mod tests {
         assert!(issues[1].contains("/no/such/dir"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn existing_shell_and_folder_pass() {
         let settings = TerminalSettings {
@@ -63,17 +64,20 @@ mod tests {
         assert!(validate(&settings).is_empty());
     }
 
+    #[cfg(unix)]
     fn app_with(terminal: TerminalSettings) -> crate::test_support::TestApp {
         let config = monkeyshell_config::Config { terminal, ..crate::test_support::test_config() };
         crate::test_support::test_app_with("terminal-prefs", config)
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_configured_working_directory_wins_for_new_panes() {
         let app = app_with(TerminalSettings { working_directory: "/tmp".into(), ..TerminalSettings::default() });
         assert_eq!(app.spawn_cwd(), Some(PathBuf::from("/tmp")));
     }
 
+    #[cfg(unix)]
     #[test]
     fn without_a_configured_directory_the_focused_pane_cwd_is_inherited_when_known() {
         let mut app = app_with(TerminalSettings::default());
@@ -83,6 +87,7 @@ mod tests {
         assert_eq!(app.spawn_cwd(), Some(PathBuf::from("/var/tmp")));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_missing_configured_directory_still_yields_a_working_new_tab() {
         let mut app = app_with(TerminalSettings { working_directory: "/no/such/dir".into(), ..TerminalSettings::default() });
@@ -91,6 +96,7 @@ mod tests {
         assert_eq!(app.tabs.len(), before + 1);
     }
 
+    #[cfg(unix)]
     #[test]
     fn changing_scrollback_in_preferences_reaches_every_live_pane() {
         let mut app = app_with(TerminalSettings::default());
@@ -100,6 +106,7 @@ mod tests {
         assert!(app.panes.values().all(|pane| pane.vt.scrollback_limit() == 123));
     }
 
+    #[cfg(unix)]
     #[test]
     fn new_panes_start_with_the_configured_scrollback_limit() {
         let mut app = app_with(TerminalSettings { scrollback_lines: 0, ..TerminalSettings::default() });
@@ -107,6 +114,7 @@ mod tests {
         assert!(app.panes.values().all(|pane| pane.vt.scrollback_limit() == 0));
     }
 
+    #[cfg(unix)]
     fn exiting_app(action: monkeyshell_config::ExitAction) -> crate::test_support::TestApp {
         app_with(TerminalSettings {
             shell: "/bin/sh".into(),
@@ -124,12 +132,14 @@ mod tests {
         })
     }
 
+    #[cfg(unix)]
     #[test]
     fn an_exited_shell_closes_the_pane_by_default() {
         let mut app = exiting_app(monkeyshell_config::ExitAction::Close);
         assert!(reap_until(&mut app, |app| app.tabs.is_empty()));
     }
 
+    #[cfg(unix)]
     #[test]
     fn hold_keeps_the_tab_alive_with_the_exit_code() {
         let mut app = exiting_app(monkeyshell_config::ExitAction::Hold);
@@ -141,6 +151,7 @@ mod tests {
         assert!(text.contains("Process exited with code 3, press Enter to close"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn restart_loops_are_stopped_and_the_pane_ends_up_held() {
         let mut app = exiting_app(monkeyshell_config::ExitAction::Restart);
@@ -148,6 +159,7 @@ mod tests {
         assert_eq!(app.tabs.len(), 1);
     }
 
+    #[cfg(unix)]
     fn busy_app(confirm: bool, tag: &str) -> crate::test_support::TestApp {
         let mut config = crate::test_support::test_config();
         config.terminal.confirm_close_running = confirm;
@@ -157,6 +169,7 @@ mod tests {
         app
     }
 
+    #[cfg(unix)]
     #[test]
     fn closing_asks_by_default_for_pane_tab_other_tabs_and_window() {
         let mut app = busy_app(true, "close-ask-default");
@@ -174,6 +187,7 @@ mod tests {
         assert!(matches!(app.pending_close, Some(crate::app::CloseRequest::Pane(_))));
     }
 
+    #[cfg(unix)]
     #[test]
     fn with_confirmation_off_a_busy_tab_closes_without_a_dialog() {
         let mut app = busy_app(false, "close-noask-tab");
@@ -182,6 +196,7 @@ mod tests {
         assert_eq!(app.tabs.len(), 1);
     }
 
+    #[cfg(unix)]
     #[test]
     fn with_confirmation_off_closing_other_tabs_and_quitting_skip_the_dialog() {
         let mut app = busy_app(false, "close-noask-others");
@@ -194,6 +209,7 @@ mod tests {
         assert!(app.quit_requested);
     }
 
+    #[cfg(unix)]
     #[test]
     fn with_confirmation_off_a_busy_pane_closes_without_a_dialog() {
         let mut app = busy_app(false, "close-noask-pane");
@@ -203,6 +219,7 @@ mod tests {
         assert_eq!(app.tabs.len(), 1);
     }
 
+    #[cfg(unix)]
     #[test]
     fn confirming_with_dont_ask_again_persists_the_setting() {
         let mut app = busy_app(true, "close-dontask-confirm");
@@ -216,6 +233,7 @@ mod tests {
         assert!(!saved.terminal.confirm_close_running);
     }
 
+    #[cfg(unix)]
     #[test]
     fn confirming_without_the_checkbox_keeps_asking_and_saves_nothing() {
         let mut app = busy_app(true, "close-confirm-plain");
@@ -225,6 +243,7 @@ mod tests {
         assert!(!app.config_path.exists());
     }
 
+    #[cfg(unix)]
     #[test]
     fn cancelling_with_the_checkbox_marked_saves_nothing_and_resets_it() {
         let mut app = busy_app(true, "close-dontask-cancel");
@@ -238,6 +257,7 @@ mod tests {
         assert!(!app.close_dont_ask_again);
     }
 
+    #[cfg(unix)]
     fn sloppy_app(tag: &str, mode: monkeyshell_config::FocusMode) -> crate::test_support::TestApp {
         let mut app = app_with(TerminalSettings { focus: mode, ..TerminalSettings::default() });
         let _ = tag;
@@ -253,6 +273,7 @@ mod tests {
         (center.0 as f64, center.1 as f64, *id)
     }
 
+    #[cfg(unix)]
     #[test]
     fn hovering_another_pane_moves_the_focus_only_in_sloppy_mode() {
         let mut app = sloppy_app("sloppy-on", monkeyshell_config::FocusMode::Sloppy);
@@ -267,6 +288,7 @@ mod tests {
         assert_eq!(app.tabs[0].focused, before);
     }
 
+    #[cfg(unix)]
     #[test]
     fn sloppy_focus_does_not_steal_while_dragging_zoomed_or_under_an_overlay() {
         let mut app = sloppy_app("blockers", monkeyshell_config::FocusMode::Sloppy);

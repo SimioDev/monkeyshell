@@ -283,19 +283,23 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;
 
 
+    #[cfg(unix)]
     fn app_with_store(tag: &str) -> (crate::test_support::TestApp, PathBuf) {
         let app = crate::test_support::test_app(tag);
         let root = app.dir().path().to_path_buf();
         (app, root)
     }
 
+    #[cfg(unix)]
     fn write_plugin(dir: &std::path::Path, input: &str, output: &str, script: &str) {
         write_plugin_with_shortcut(dir, None, input, output, script);
     }
 
+    #[cfg(unix)]
     fn write_plugin_with_shortcut(dir: &std::path::Path, shortcut: Option<&str>, input: &str, output: &str, script: &str) {
         std::fs::create_dir_all(dir).unwrap();
         let shortcut_line = shortcut.map(|value| format!("shortcut = \"{value}\"\n")).unwrap_or_default();
@@ -319,6 +323,7 @@ mod tests {
         assert!(app.assistant_run.is_none(), "the plugin run never finished");
     }
 
+    #[cfg(unix)]
     fn install_with_shortcut(app: &mut App, root: &std::path::Path, shortcut: &str, input: &str, output: &str, script: &str) {
         let src = root.join("src-plugin");
         write_plugin_with_shortcut(&src, Some(shortcut), input, output, script);
@@ -336,6 +341,7 @@ mod tests {
         app.handle_plugin_shortcut(&Key::Character(key.into()))
     }
 
+    #[cfg(unix)]
     fn install_enabled(app: &mut App, root: &std::path::Path, input: &str, output: &str, script: &str) {
         let src = root.join("src-plugin");
         write_plugin(&src, input, output, script);
@@ -344,6 +350,7 @@ mod tests {
         app.confirm_pending_plugin();
     }
 
+    #[cfg(unix)]
     #[test]
     fn an_imported_plugin_is_inert_until_the_user_confirms_it() {
         let (mut app, root) = app_with_store("inert");
@@ -364,6 +371,7 @@ mod tests {
         assert_eq!(entries[0].label, "Shout");
     }
 
+    #[cfg(unix)]
     #[test]
     fn cancelling_the_confirmation_removes_the_imported_plugin() {
         let (mut app, root) = app_with_store("cancel");
@@ -377,6 +385,7 @@ mod tests {
         assert!(app.plugin_store.list().is_empty());
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_broken_import_shows_a_message_and_installs_nothing() {
         let (mut app, root) = app_with_store("broken");
@@ -390,6 +399,7 @@ mod tests {
         assert!(app.plugin_store.list().is_empty());
     }
 
+    #[cfg(unix)]
     #[test]
     fn running_an_action_feeds_it_the_selection_and_streams_the_output_into_the_panel() {
         let (mut app, root) = app_with_store("panel");
@@ -408,6 +418,7 @@ mod tests {
         assert!(app.assistant_text.contains("HELLO PLUGIN"), "{}", app.assistant_text);
     }
 
+    #[cfg(unix)]
     #[test]
     fn an_action_that_needs_a_selection_explains_what_to_do_instead_of_running() {
         let (mut app, root) = app_with_store("noselection");
@@ -422,6 +433,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_failing_command_surfaces_its_error_even_when_the_output_is_not_a_panel() {
         let (mut app, root) = app_with_store("failing");
@@ -435,6 +447,7 @@ mod tests {
         assert!(matches!(&app.assistant_status, Some(AssistantStatus::Failed(m)) if m.contains("boom")));
     }
 
+    #[cfg(unix)]
     #[test]
     fn retry_after_a_plugin_failure_runs_that_plugin_again_with_its_name_as_title() {
         let (mut app, root) = app_with_store("retry");
@@ -470,6 +483,7 @@ mod tests {
         assert_eq!(failure_detail(&monkeyshell_panel::failure_output_cap(99)), "Stopped: the output went over 99 bytes");
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_disabled_plugin_neither_shows_in_the_menu_nor_runs() {
         let (mut app, root) = app_with_store("disabled");
@@ -484,6 +498,7 @@ mod tests {
         assert_eq!(app.plugin_menu_entries().len(), 1);
     }
 
+    #[cfg(unix)]
     #[test]
     fn export_then_import_through_the_app_round_trips_a_plugin() {
         let (mut alice, alice_root) = app_with_store("alice");
@@ -500,6 +515,7 @@ mod tests {
         assert_eq!(bob.plugin_menu_entries().len(), 1);
     }
 
+    #[cfg(unix)]
     #[test]
     fn removing_a_plugin_drops_it_from_the_menu() {
         let (mut app, root) = app_with_store("remove");
@@ -509,6 +525,7 @@ mod tests {
         assert!(app.plugin_store.list().is_empty());
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_shortcut_runs_the_plugin_action_and_streams_its_output() {
         let (mut app, root) = app_with_store("shortcut-run");
@@ -525,6 +542,7 @@ mod tests {
         assert!(app.assistant_text.contains("VIA SHORTCUT"), "{}", app.assistant_text);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_shortcut_whose_input_is_missing_explains_itself_and_still_swallows_the_key() {
         let (mut app, root) = app_with_store("shortcut-noinput");
@@ -536,6 +554,7 @@ mod tests {
         assert!(matches!(&app.assistant_status, Some(AssistantStatus::Failed(m)) if m.contains("Select some text")));
     }
 
+    #[cfg(unix)]
     #[test]
     fn keys_without_a_matching_plugin_shortcut_go_to_the_terminal() {
         let (mut app, root) = app_with_store("shortcut-miss");
@@ -552,6 +571,7 @@ mod tests {
         assert!(app.assistant_run.is_none());
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_disabled_plugin_shortcut_passes_through() {
         let (mut app, root) = app_with_store("shortcut-disabled");
@@ -565,6 +585,7 @@ mod tests {
         assert!(press(&mut app, true, true, "m"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_freshly_installed_unconfirmed_plugin_never_has_an_active_shortcut() {
         let (mut app, root) = app_with_store("shortcut-unconfirmed");
@@ -580,6 +601,7 @@ mod tests {
         assert!(app.plugin_menu_entries().is_empty());
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_modified_plugin_loses_its_shortcut_until_reconfirmed() {
         let (mut app, root) = app_with_store("shortcut-tampered");
@@ -594,6 +616,7 @@ mod tests {
         assert!(app.assistant_run.is_none());
     }
 
+    #[cfg(unix)]
     #[test]
     fn plugin_shortcuts_do_not_fire_while_a_modal_is_open() {
         let (mut app, root) = app_with_store("shortcut-modal");
@@ -616,6 +639,7 @@ mod tests {
         assert!(press(&mut app, true, true, "m"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_shortcut_used_by_the_application_is_ignored_and_reported() {
         let (mut app, root) = app_with_store("shortcut-app-conflict");
@@ -630,6 +654,7 @@ mod tests {
         assert_eq!(line.as_deref(), Some("shortcut ignored: used by New tab"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_rebound_application_shortcut_frees_the_old_combo_for_plugins() {
         let (mut app, root) = app_with_store("shortcut-rebound");
@@ -640,6 +665,7 @@ mod tests {
         assert!(press(&mut app, true, true, "t"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn menu_and_palette_show_the_shortcut_next_to_the_action() {
         let (mut app, root) = app_with_store("shortcut-display");
@@ -656,6 +682,7 @@ mod tests {
         assert_eq!(palette.shortcut.as_deref(), Some("ctrl+shift+m"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn an_invalid_shortcut_does_not_block_the_install_and_is_reported() {
         let (mut app, root) = app_with_store("shortcut-invalid");
@@ -670,6 +697,7 @@ mod tests {
         assert!(!press(&mut app, true, true, "b"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn two_plugins_with_the_same_shortcut_keep_only_the_first_by_id() {
         let (mut app, root) = app_with_store("shortcut-two-plugins");
@@ -699,6 +727,7 @@ mod tests {
         std::fs::write(&manifest, format!("{text}timeout_secs = {secs}\n")).unwrap();
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_plugin_does_not_inherit_secret_variables_nor_the_control_socket_location() {
         unsafe {
@@ -723,6 +752,7 @@ mod tests {
         assert!(app.assistant_text.trim_end().ends_with('0'), "{}", app.assistant_text);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_plugin_that_runs_past_its_time_limit_is_killed_and_reported() {
         let (mut app, root) = app_with_store("timeout");
@@ -739,6 +769,7 @@ mod tests {
         assert!(app.assistant_open);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_plugin_flooding_its_output_is_capped_at_one_mebibyte() {
         let (mut app, root) = app_with_store("flood");
@@ -752,6 +783,7 @@ mod tests {
         assert!(app.assistant_open, "a failed plugin must always be shown");
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_truncated_run_never_delivers_its_partial_output_to_the_pane() {
         let (mut app, root) = app_with_store("flood-paste");

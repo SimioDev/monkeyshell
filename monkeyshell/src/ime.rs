@@ -299,6 +299,7 @@ mod tests {
             pane.vt.recent_text(None).replace('\n', " | ")
         }
 
+        #[cfg(unix)]
         #[test]
         fn spanish_accents_and_enye_typed_on_the_keyboard_arrive_once_with_ime_on() {
             let mut app = test_app("ime-keyboard");
@@ -312,6 +313,7 @@ mod tests {
             assert!(!text.contains("ññ") && !text.contains("áá"), "{text}");
         }
 
+        #[cfg(unix)]
         #[test]
         fn a_commit_is_typed_and_key_text_during_the_preedit_is_ignored() {
             let mut app = test_app("ime-commit");
@@ -329,6 +331,7 @@ mod tests {
             assert!(!text.contains("echo e") && !text.contains("echo é e") && !text.contains("éé"), "{text}");
         }
 
+        #[cfg(unix)]
         #[test]
         fn a_commit_right_after_the_same_key_is_not_typed_twice() {
             let mut app = test_app("ime-dup");
@@ -341,6 +344,7 @@ mod tests {
             assert!(!text.contains("ññ"), "{text}");
         }
 
+        #[cfg(unix)]
         #[test]
         fn with_ime_off_the_events_are_ignored_and_the_keyboard_still_types() {
             let mut config = test_config();
@@ -356,6 +360,7 @@ mod tests {
             assert!(!screen(&mut app).contains("zzz"));
         }
 
+        #[cfg(unix)]
         #[test]
         fn a_commit_never_reaches_a_held_pane_and_never_panics_without_a_window() {
             let mut app = test_app("ime-held");

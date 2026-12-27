@@ -330,9 +330,11 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;
 
 
+    #[cfg(unix)]
     fn app_in(tag: &str) -> (crate::test_support::TestApp, PathBuf) {
         let app = crate::test_support::test_app(tag);
         let root = app.dir().path().to_path_buf();
@@ -351,6 +353,7 @@ mod tests {
         indices.iter().map(|&i| entries[i].label.clone()).collect()
     }
 
+    #[cfg(unix)]
     fn install_demo_plugin(app: &mut App, root: &std::path::Path, script: &str) {
         let src = root.join("src-plugin");
         std::fs::create_dir_all(&src).unwrap();
@@ -485,6 +488,7 @@ mod tests {
         assert_eq!(labels(&entries, &filter_entries(&entries, "日本")), vec!["日本語のコマンド"]);
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_list_has_every_action_except_the_palette_itself_with_its_current_shortcut() {
         let (app, _root) = app_in("list");
@@ -499,6 +503,7 @@ mod tests {
         assert_eq!(new_tab.shortcut.as_deref(), Some("ctrl+shift+t"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn ask_claude_is_listed_only_when_enabled() {
         let (mut app, _root) = app_in("claude-listed");
@@ -513,6 +518,7 @@ mod tests {
         assert_eq!(app.build_palette_entries().len(), KeyAction::ALL.len() - 1);
     }
 
+    #[cfg(unix)]
     #[test]
     fn enabled_plugin_actions_are_listed_and_disabled_ones_are_not() {
         let (mut app, root) = app_in("plugins");
@@ -528,6 +534,7 @@ mod tests {
         assert!(plugin_entry(&app).is_none());
     }
 
+    #[cfg(unix)]
     #[test]
     fn opening_and_closing_clear_the_filter_and_selection() {
         let (mut app, _root) = app_in("clear");
@@ -550,6 +557,7 @@ mod tests {
         assert_eq!(app.palette_selected, 0);
     }
 
+    #[cfg(unix)]
     #[test]
     fn opening_closes_the_context_menu() {
         let (mut app, _root) = app_in("ctx");
@@ -571,6 +579,7 @@ mod tests {
         assert!(app.palette_open);
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_selection_stays_in_range_when_the_filter_shrinks() {
         let (mut app, _root) = app_in("range");
@@ -594,6 +603,7 @@ mod tests {
         assert_eq!(app.palette_selected, 0);
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_palette_does_not_open_over_another_modal_overlay() {
         let (mut app, _root) = app_in("modal");
@@ -614,6 +624,7 @@ mod tests {
         assert!(app.palette_open);
     }
 
+    #[cfg(unix)]
     #[test]
     fn executing_an_action_closes_the_palette_and_queues_it_so_it_can_open_other_panels() {
         let (mut app, _root) = app_in("exec-action");
@@ -635,6 +646,7 @@ mod tests {
         assert_eq!(app.tabs.len(), before + 1);
     }
 
+    #[cfg(unix)]
     #[test]
     fn running_the_palette_then_opening_preferences_works() {
         let (mut app, _root) = app_in("exec-prefs");
@@ -651,6 +663,7 @@ mod tests {
         assert!(!app.palette_open);
     }
 
+    #[cfg(unix)]
     #[test]
     fn executing_a_plugin_entry_closes_the_palette_and_starts_the_run() {
         let (mut app, root) = app_in("exec-plugin");
@@ -675,6 +688,7 @@ mod tests {
         assert!(app.assistant_text.contains("from-palette"), "{}", app.assistant_text);
     }
 
+    #[cfg(unix)]
     #[test]
     fn executing_an_out_of_range_entry_just_closes_the_palette() {
         let (mut app, _root) = app_in("exec-oob");

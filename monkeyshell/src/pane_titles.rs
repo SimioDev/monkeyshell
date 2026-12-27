@@ -189,6 +189,7 @@ mod tests {
     const W: f32 = 800.0;
     const H: f32 = 600.0;
 
+    #[cfg(unix)]
     fn app_with_two_panes(tag: &str) -> crate::test_support::TestApp {
         let mut app = crate::test_support::test_app(tag);
         app.split_focused(Orientation::Vertical);
@@ -229,6 +230,7 @@ mod tests {
         assert_eq!(pane_title_text(&pane), "● build");
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_tab_with_a_single_pane_has_no_title_bar_because_the_tab_already_names_it() {
         let app = crate::test_support::test_app("single");
@@ -236,6 +238,7 @@ mod tests {
         assert_eq!(app.pane_title_hit_with_size(10.0, 60.0, W, H), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn splitting_shows_the_title_bars_and_the_option_can_turn_them_off() {
         let mut app = app_with_two_panes("off");
@@ -245,6 +248,7 @@ mod tests {
         assert_eq!(app.pane_title_hit_with_size(10.0, 60.0, W, H), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_click_in_the_title_strip_hits_that_pane_and_a_click_in_its_far_right_hits_close() {
         let app = app_with_two_panes("hit");
@@ -265,6 +269,7 @@ mod tests {
         assert_eq!(app.pane_title_hit_with_size((rect.x + 20.0) as f64, below as f64, W, H), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn dropping_a_dragged_title_on_another_pane_swaps_them_and_keeps_focus_on_the_moved_one() {
         let mut app = app_with_two_panes("drag");
@@ -278,6 +283,7 @@ mod tests {
         assert!(app.title_drag.is_none());
     }
 
+    #[cfg(unix)]
     #[test]
     fn dropping_a_dragged_title_on_itself_changes_nothing() {
         let mut app = app_with_two_panes("drag-self");
@@ -287,12 +293,14 @@ mod tests {
         assert_eq!(app.tabs[0].root.panes(), order);
     }
 
+    #[cfg(unix)]
     #[test]
     fn finishing_a_drag_that_never_started_is_not_handled() {
         let mut app = app_with_two_panes("nodrag");
         assert!(!app.finish_title_drag_with_size(10.0, 10.0, W, H));
     }
 
+    #[cfg(unix)]
     #[test]
     fn panes_lose_the_title_strip_from_their_terminal_grid_only_while_the_tab_is_split() {
         let mut app = crate::test_support::test_app("grid");
@@ -324,6 +332,7 @@ mod tests {
         assert_eq!(pane_title_text(&pane), "● auto");
     }
 
+    #[cfg(unix)]
     #[test]
     fn two_quick_clicks_on_the_same_title_are_a_rename_and_a_slow_second_click_is_not() {
         let mut app = app_with_two_panes("dbl");
@@ -337,6 +346,7 @@ mod tests {
         assert_eq!(app.register_title_click(hit, t0 + std::time::Duration::from_millis(1500)), TitleAction::Drag);
     }
 
+    #[cfg(unix)]
     #[test]
     fn clicking_two_different_titles_quickly_is_not_a_rename_and_the_close_button_always_closes() {
         let mut app = app_with_two_panes("dbl-other");
@@ -350,6 +360,7 @@ mod tests {
         assert_eq!(app.register_title_click(close, t0 + std::time::Duration::from_millis(120)), TitleAction::Close);
     }
 
+    #[cfg(unix)]
     #[test]
     fn renaming_a_pane_seeds_the_field_and_commit_sets_the_title() {
         let mut app = app_with_two_panes("rename");
@@ -370,6 +381,7 @@ mod tests {
         assert_eq!(pane_title_text(&app.panes[&pane]), "api server");
     }
 
+    #[cfg(unix)]
     #[test]
     fn committing_an_empty_name_returns_the_pane_to_its_automatic_title() {
         let mut app = app_with_two_panes("rename-empty");
@@ -382,6 +394,7 @@ mod tests {
         assert_eq!(app.panes[&pane].custom_title, None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn cancelling_a_pane_rename_keeps_the_old_title_and_leaves_the_tab_name_alone() {
         let mut app = app_with_two_panes("rename-cancel");
@@ -396,6 +409,7 @@ mod tests {
         assert_eq!(app.tab_rename_pane, None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn renaming_a_tab_after_a_pane_rename_targets_the_tab_again() {
         let mut app = app_with_two_panes("rename-switch");

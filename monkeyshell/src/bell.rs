@@ -148,11 +148,14 @@ mod tests {
         assert!(limiter.decide(BellSettings { audible: true, ..BellSettings::NONE }, true, t0).audible);
     }
 
+    #[cfg(unix)]
     #[test]
     fn sound_command_prefers_canberra_then_paplay_then_nothing() {
         let dir = std::env::temp_dir().join(format!("monkeyshell-bell-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let make = |name: &str| {
+            #[cfg(unix)]
+            #[cfg(unix)]
             use std::os::unix::fs::PermissionsExt;
             let path = dir.join(name);
             std::fs::write(&path, "#!/bin/sh\n").unwrap();

@@ -715,6 +715,7 @@ mod tests {
     use super::*;
     use std::sync::mpsc;
 
+    #[cfg(unix)]
     fn test_app(enabled: bool) -> crate::test_support::TestApp {
         let mut app = crate::test_support::test_app("ui-control");
         app.ui_control_enabled = enabled;
@@ -727,6 +728,7 @@ mod tests {
         rx.try_recv().expect("synchronous reply")
     }
 
+    #[cfg(unix)]
     #[test]
     fn ui_ops_are_refused_with_a_clear_error_unless_enabled() {
         let mut app = test_app(false);
@@ -759,6 +761,7 @@ mod tests {
         assert!(png.len() > 40);
     }
 
+    #[cfg(unix)]
     #[test]
     fn state_reports_tabs_panes_overlays_and_process_data() {
         let mut app = test_app(true);
@@ -775,6 +778,7 @@ mod tests {
         assert!(state["process"]["rss_kib"].as_u64().unwrap() > 0);
     }
 
+    #[cfg(unix)]
     #[test]
     fn unknown_actions_are_rejected_and_known_ones_run_the_keyboard_path() {
         let mut app = test_app(true);
@@ -794,6 +798,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_synthetic_key_goes_through_the_real_handler_and_unknown_keys_are_errors() {
         let mut app = test_app(true);
@@ -805,6 +810,7 @@ mod tests {
         assert_eq!(bad_state["ok"], false);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_synthetic_key_combo_triggers_the_bound_action() {
         let mut app = test_app(true);
@@ -822,6 +828,7 @@ mod tests {
         assert_eq!(app.tabs.len(), 2);
     }
 
+    #[cfg(unix)]
     #[test]
     fn mouse_ops_validate_their_input_and_track_the_pointer() {
         let mut app = test_app(true);
@@ -833,6 +840,7 @@ mod tests {
         assert_eq!(app.mouse_pos, (40.0, 50.0));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_drag_always_ends_with_the_button_released_and_no_stuck_drag_state() {
         let mut app = test_app(true);
@@ -843,6 +851,7 @@ mod tests {
         assert_eq!(app.mouse_pos, (180.0, 160.0));
     }
 
+    #[cfg(unix)]
     #[test]
     fn modifiers_set_for_one_synthetic_event_do_not_leak() {
         let mut app = test_app(true);
@@ -852,6 +861,7 @@ mod tests {
         assert!(app.modifiers.is_empty());
     }
 
+    #[cfg(unix)]
     #[test]
     fn quit_marks_the_app_for_exit() {
         let mut app = test_app(true);
@@ -859,6 +869,7 @@ mod tests {
         assert!(app.quit_requested);
     }
 
+    #[cfg(unix)]
     #[test]
     fn resize_without_a_window_is_an_error_and_zero_sizes_are_rejected() {
         let mut app = test_app(true);
@@ -866,6 +877,7 @@ mod tests {
         assert_eq!(app.ui_resize(800, 600)["ok"], false);
     }
 
+    #[cfg(unix)]
     #[test]
     fn sync_and_screenshot_replies_wait_for_a_redraw_or_expire() {
         let mut app = test_app(true);
@@ -882,6 +894,7 @@ mod tests {
         assert_eq!(rx.try_recv().unwrap()["ok"], false);
     }
 
+    #[cfg(unix)]
     #[test]
     fn screenshot_paths_must_be_absolute_png_files_without_parent_components() {
         assert!(validate_screenshot_path("/tmp/shots/a.png").is_ok());
@@ -892,6 +905,7 @@ mod tests {
         assert!(validate_screenshot_path("/tmp/shots/").is_err());
     }
 
+    #[cfg(unix)]
     #[test]
     fn screenshots_never_follow_a_symlink_at_the_target() {
         let dir = std::env::temp_dir().join(format!("monkeyshell-shot-{}", std::process::id()));
@@ -908,6 +922,7 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_screenshot_with_a_bad_path_is_refused_immediately() {
         let mut app = test_app(true);
@@ -916,6 +931,7 @@ mod tests {
         assert!(app.ui_waiters.is_empty());
     }
 
+    #[cfg(unix)]
     #[test]
     fn oversized_resizes_are_refused() {
         let mut app = test_app(true);

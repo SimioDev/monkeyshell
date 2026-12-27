@@ -377,6 +377,7 @@ mod tab_bar_tests {
         assert_eq!(tab_bar_close_button_hit_test(&bar, 15.0, 100.0), None);
     }
 
+    #[cfg(unix)]
     fn app_with_two_tabs(tag: &str) -> crate::test_support::TestApp {
         let mut app = crate::test_support::test_app(tag);
         app.new_tab();
@@ -388,6 +389,7 @@ mod tab_bar_tests {
         app.panes.get_mut(&pane).unwrap().vt.feed(status);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_tab_reports_the_most_urgent_status_among_its_panes() {
         let mut app = app_with_two_tabs("aggregate");
@@ -405,6 +407,7 @@ mod tab_bar_tests {
         assert_eq!(tab_agent_status(&tab, &HashMap::new()), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_status_dot_reserves_width_only_for_tabs_that_show_one() {
         let mut app = app_with_two_tabs("width");

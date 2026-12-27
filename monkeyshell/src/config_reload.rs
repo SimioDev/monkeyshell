@@ -307,12 +307,14 @@ mod tests {
         assert!(watch.poll(at(base, 6)));
     }
 
+    #[cfg(unix)]
     fn app_with_file(tag: &str, text: &str) -> crate::test_support::TestApp {
         let app = test_app(tag);
         write(&app.config_path, text);
         app
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_valid_reload_applies_fonts_colors_cursor_opacity_and_features() {
         let mut app = app_with_file(
@@ -332,6 +334,7 @@ mod tests {
         assert!(!app.config_on_disk_invalid);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_reload_applies_keybindings_ligatures_agents_assistant_and_profile() {
         let mut app = app_with_file(
@@ -350,6 +353,7 @@ mod tests {
         assert_eq!(app.config.agents.launcher, "opencode");
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_language_switches_without_restart() {
         let mut app = app_with_file("reload_language", "[ui]\nlanguage = \"es\"\n");
@@ -359,6 +363,7 @@ mod tests {
         monkeyshell_ui::i18n::set_language(before);
     }
 
+    #[cfg(unix)]
     #[test]
     fn an_invalid_file_keeps_the_previous_config_and_the_file_untouched() {
         let mut app = app_with_file("reload_invalid", "font_size = 22\n");
@@ -378,6 +383,7 @@ mod tests {
         assert!(toast.body.unwrap().contains("colors.background"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_syntax_error_toast_names_the_line() {
         let mut app = app_with_file("reload_syntax", "font_size = 22\n");
@@ -389,6 +395,7 @@ mod tests {
         assert_eq!(app.config.font_size, 22.0);
     }
 
+    #[cfg(unix)]
     #[test]
     fn saving_over_a_broken_file_backs_it_up_first() {
         let mut app = app_with_file("reload_backup", "font_size = 22\n");
@@ -402,6 +409,7 @@ mod tests {
         assert!(monkeyshell_config::check_file(&app.config_path).is_empty());
     }
 
+    #[cfg(unix)]
     #[test]
     fn persisting_does_not_trigger_a_reload() {
         let mut app = test_app("reload_persist_quiet");
@@ -412,6 +420,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_reload_does_not_rewrite_the_file_and_so_cannot_loop() {
         let mut app = app_with_file("reload_no_loop", "font_size = 21\n");
@@ -425,6 +434,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn with_hot_reload_off_changes_are_ignored_until_the_file_turns_it_back_on() {
         let mut app = app_with_file("reload_switch", "[features]\nconfig_hot_reload = false\n");
@@ -439,6 +449,7 @@ mod tests {
         assert!(app.config.features.config_hot_reload);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_missing_file_never_resets_the_running_config() {
         let mut app = app_with_file("reload_missing", "font_size = 24\n");

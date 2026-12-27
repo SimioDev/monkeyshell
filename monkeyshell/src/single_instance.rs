@@ -343,6 +343,7 @@ mod tests {
         assert!(matches!(rendezvous(&dir).try_forward(&request()), Forward::NoPrimary));
     }
 
+    #[cfg(unix)]
     #[test]
     fn an_orphan_socket_is_overwritten_by_the_next_claim() {
         let dir = TestDir::new("si");
@@ -429,6 +430,7 @@ mod tests {
         assert!(started.elapsed() >= Duration::from_millis(300));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_primary_that_never_answers_ends_in_an_independent_start() {
         let dir = TestDir::new("si");
@@ -457,6 +459,7 @@ mod tests {
         assert!(matches!(rv.try_forward(&request()), Forward::NoPrimary));
     }
 
+    #[cfg(unix)]
     #[test]
     fn dropping_a_primary_whose_socket_was_replaced_leaves_the_new_socket_alone() {
         let dir = TestDir::new("si");
@@ -468,6 +471,7 @@ mod tests {
         assert!(rv.sock_path().exists());
     }
 
+    #[cfg(unix)]
     #[test]
     fn an_oversized_line_is_rejected_and_never_reaches_the_app() {
         let dir = TestDir::new("si");
@@ -486,6 +490,7 @@ mod tests {
         assert!(instance.requests.recv_timeout(Duration::from_millis(300)).is_err());
     }
 
+    #[cfg(unix)]
     #[test]
     fn malformed_or_wrong_version_requests_are_rejected() {
         let dir = TestDir::new("si");

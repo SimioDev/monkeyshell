@@ -235,6 +235,7 @@ mod tests {
         assert_eq!(plan.exit_action, Some(ExitAction::Hold));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_duplicated_session_opens_a_new_tab_with_the_same_sanitised_line() {
         let mut app = test_app("sshdup");
@@ -251,6 +252,7 @@ mod tests {
         assert_eq!(spec.program, "ssh");
     }
 
+    #[cfg(unix)]
     #[test]
     fn duplicating_refuses_when_the_foreground_process_is_not_ssh() {
         let mut app = test_app("sshdupno");
@@ -269,6 +271,7 @@ mod tests {
         dir
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_palette_lists_config_and_saved_hosts_searchable_by_name_host_and_user() {
         let _dir = with_ssh_config("Host prod\n  HostName 10.0.0.5\n  User deploy\nHost *\n  User nobody\n");
@@ -293,6 +296,7 @@ mod tests {
         crate::ssh_hosts::TEST_SSH_DIR.with(|slot| *slot.borrow_mut() = None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn typing_a_destination_adds_a_quick_connect_entry_and_clearing_it_removes_it() {
         let mut app = test_app("sshquickpal");
@@ -310,6 +314,7 @@ mod tests {
         assert!(!app.palette_entries.iter().any(|entry| matches!(entry.command, PaletteCommand::SshQuick(_))));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_hostile_saved_host_is_not_offered_in_the_palette() {
         let mut app = test_app("sshhostile");
@@ -319,6 +324,7 @@ mod tests {
         assert!(app.ssh_palette_entries().is_empty());
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_pane_whose_root_process_is_ssh_is_detected_as_a_remote_session() {
         let mut app = test_app("sshroot");
@@ -340,6 +346,7 @@ mod tests {
         assert!(snapshots.iter().any(|snapshot| snapshot.remote.as_deref() == Some("ssh \u{b7} 30")));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_held_ssh_pane_that_failed_offers_a_reconnect_in_a_new_tab_and_a_clean_one_does_not() {
         let mut app = test_app("sshreconnect");
@@ -358,6 +365,7 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_shell_pane_offers_to_type_the_last_ssh_line_only_after_a_failed_command() {
         let app = test_app("sshreconnect2");
@@ -393,6 +401,7 @@ mod tests {
         assert!(run_cli(false, Some("u@h.example:22"), &config).unwrap().is_some());
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_quick_connect_entry_only_appears_for_a_user_or_port_form_and_validates() {
         let app = test_app("sshquick");
@@ -403,6 +412,7 @@ mod tests {
         assert!(app.quick_connect_entry("-oProxyCommand=x@h").is_none());
     }
 
+    #[cfg(unix)]
     #[test]
     fn open_ssh_target_runs_the_resolved_argv_in_a_titled_tab() {
         let mut app = test_app("sshopen");
@@ -410,6 +420,8 @@ mod tests {
         let log = dir.path().join("argv.txt");
         let script = dir.path().join("ssh");
         std::fs::write(&script, format!("#!/bin/sh\nfor a in \"$@\"; do echo \"[$a]\" >> {}; done\nsleep 30\n", log.display())).unwrap();
+        #[cfg(unix)]
+        #[cfg(unix)]
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
         let launch = SshLaunch { argv: vec![script.display().to_string(), "-p".into(), "2200".into(), "--".into(), "h".into()], title: "box".into() };

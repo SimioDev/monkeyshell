@@ -162,6 +162,7 @@ mod tests {
     const W: f32 = 800.0;
     const H: f32 = 600.0;
 
+    #[cfg(unix)]
     fn app_with_two_panes(tag: &str) -> crate::test_support::TestApp {
         let mut app = crate::test_support::test_app(tag);
         app.split_focused(Orientation::Vertical);
@@ -180,6 +181,7 @@ mod tests {
         app.tabs[0].root.panes().iter().map(|id| rects[id].width).collect()
     }
 
+    #[cfg(unix)]
     #[test]
     fn resizing_the_focused_pane_changes_the_split_and_the_pane_pixel_widths() {
         let mut app = app_with_two_panes("keys");
@@ -194,6 +196,7 @@ mod tests {
         assert!((first_ratio(&app) - 0.55).abs() < 1e-4);
     }
 
+    #[cfg(unix)]
     #[test]
     fn resizing_while_zoomed_is_ignored() {
         let mut app = app_with_two_panes("zoomed");
@@ -204,6 +207,7 @@ mod tests {
         assert!((first_ratio(&app) - 0.5).abs() < 1e-6);
     }
 
+    #[cfg(unix)]
     #[test]
     fn swapping_the_focused_pane_moves_it_to_the_other_side_and_keeps_focus_on_it() {
         let mut app = app_with_two_panes("swap");
@@ -217,6 +221,7 @@ mod tests {
         assert_eq!(app.tabs[0].panes, vec![order[1], order[0]]);
     }
 
+    #[cfg(unix)]
     #[test]
     fn swapping_towards_an_edge_with_no_neighbour_does_nothing() {
         let mut app = app_with_two_panes("swap-edge");
@@ -226,6 +231,7 @@ mod tests {
         assert_eq!(app.tabs[0].root.panes(), order);
     }
 
+    #[cfg(unix)]
     #[test]
     fn dragging_the_divider_follows_the_pointer() {
         let mut app = app_with_two_panes("drag");
@@ -242,6 +248,7 @@ mod tests {
         assert!(!app.end_divider_drag());
     }
 
+    #[cfg(unix)]
     #[test]
     fn pressing_away_from_every_divider_does_not_start_a_drag() {
         let mut app = app_with_two_panes("nodrag");
@@ -249,6 +256,7 @@ mod tests {
         assert!(app.divider_drag.is_none());
     }
 
+    #[cfg(unix)]
     #[test]
     fn dragging_never_squeezes_a_pane_below_the_minimum() {
         let mut app = app_with_two_panes("min");
@@ -260,6 +268,7 @@ mod tests {
         assert!(first_ratio(&app) >= 0.1 - 1e-4);
     }
 
+    #[cfg(unix)]
     #[test]
     fn resizing_updates_each_pane_terminal_grid() {
         let mut app = app_with_two_panes("grid");

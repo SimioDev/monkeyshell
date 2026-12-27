@@ -298,6 +298,7 @@ mod tests {
         assert_eq!(matched("cursor-agent", &["cursor-agent"]), Some("cursor".to_string()));
     }
 
+    #[cfg(unix)]
     #[test]
     fn opencode_and_its_native_binary_both_match() {
         assert_eq!(matched("opencode", &["opencode"]), Some("opencode".to_string()));
@@ -317,6 +318,7 @@ mod tests {
         assert_eq!(matched("bun", &["bun", "/x/node_modules/opencode-ai/bin/opencode"]), Some("opencode".to_string()));
     }
 
+    #[cfg(unix)]
     #[test]
     fn wrappers_are_looked_through_up_to_argv_two() {
         assert_eq!(matched("bash", &["bash", "-c", "codex --foo"]), Some("codex".to_string()));
@@ -363,6 +365,7 @@ mod tests {
         assert!(found.argv.iter().map(String::len).sum::<usize>() <= CMDLINE_MAX_BYTES);
     }
 
+    #[cfg(unix)]
     #[test]
     fn read_foreground_falls_back_to_another_member_of_the_group() {
         let fake = FakeProc::new("leader_gone");
@@ -372,6 +375,7 @@ mod tests {
         assert_eq!(found.comm, "claude");
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn read_foreground_returns_none_when_nothing_is_there() {
         let fake = FakeProc::new("nothing");
@@ -404,6 +408,7 @@ mod tests {
         assert_eq!(tracker.agent().unwrap().id, "claude");
     }
 
+    #[cfg(unix)]
     #[test]
     fn an_unmatched_group_is_reread_until_the_exec_lands() {
         let fake = FakeProc::new("exec");
@@ -560,6 +565,7 @@ mod tests {
         assert_eq!(effective_agent_status_at(&vt, origin), (AgentStatus::Idle, None));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_real_foreground_agent_is_detected_listed_and_cleared_when_it_ends() {
         use crate::test_support::{test_app, test_timeout, wait_until};
@@ -606,6 +612,7 @@ mod tests {
         assert_eq!(app.panes[&pane_id].agent_status(), AgentStatus::Idle);
     }
 
+    #[cfg(unix)]
     #[test]
     fn list_panes_reports_no_agent_for_a_plain_shell() {
         let app = crate::test_support::test_app("agent_detect_plain");

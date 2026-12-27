@@ -210,6 +210,7 @@ fn remove(store: &Store, name: &str, io: &mut Io) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;
 
     struct Sandbox {
@@ -228,6 +229,7 @@ mod tests {
             self.root.join("plugins")
         }
 
+        #[cfg(unix)]
         fn write_plugin(&self, folder: &str, id: &str, command: &str, create_script: bool) -> PathBuf {
             let dir = self.root.join(folder);
             std::fs::create_dir_all(&dir).unwrap();
@@ -274,6 +276,7 @@ mod tests {
         PluginCommand::Install { source: source.to_path_buf(), yes }
     }
 
+    #[cfg(unix)]
     #[test]
     fn validate_accepts_a_good_folder_and_lists_what_it_asks_for() {
         let sandbox = Sandbox::new("validate-ok");
@@ -288,6 +291,7 @@ mod tests {
         assert!(!sandbox.plugins().join("demo").exists(), "validate must not install");
     }
 
+    #[cfg(unix)]
     #[test]
     fn validate_rejects_a_missing_command_a_bad_manifest_and_a_missing_path() {
         let sandbox = Sandbox::new("validate-bad");
@@ -310,6 +314,7 @@ mod tests {
         assert_eq!(run_with(&sandbox, PluginCommand::Validate { path: junk }, "").code, 1);
     }
 
+    #[cfg(unix)]
     #[test]
     fn install_with_yes_enables_the_plugin_and_list_shows_it() {
         let sandbox = Sandbox::new("install-yes");
@@ -325,6 +330,7 @@ mod tests {
         assert_eq!(listed.out.trim_end(), "demo\tDemo demo\t1.2.3\tenabled\tread_selection,write_clipboard");
     }
 
+    #[cfg(unix)]
     #[test]
     fn install_asks_and_a_no_or_end_of_input_removes_everything() {
         let sandbox = Sandbox::new("install-no");
@@ -343,6 +349,7 @@ mod tests {
         assert!(run_with(&sandbox, PluginCommand::List, "").out.contains("\tenabled\t"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn installing_twice_fails_without_touching_the_first_copy() {
         let sandbox = Sandbox::new("install-twice");
@@ -356,6 +363,7 @@ mod tests {
         assert!(run_with(&sandbox, PluginCommand::List, "").out.contains("\tenabled\t"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn install_from_an_archive_goes_through_the_hardened_extraction() {
         let sandbox = Sandbox::new("install-archive");
@@ -375,6 +383,7 @@ mod tests {
         assert_eq!(run_with(&sandbox, PluginCommand::List, "").out.matches('\n').count(), 1);
     }
 
+    #[cfg(unix)]
     #[test]
     fn remove_works_by_id_or_by_name_and_reports_unknown_names() {
         let sandbox = Sandbox::new("remove");
@@ -391,6 +400,7 @@ mod tests {
         assert!(run_with(&sandbox, PluginCommand::List, "").out.contains("No plugins installed."));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_tampered_plugin_lists_as_unconfirmed() {
         let sandbox = Sandbox::new("tamper");

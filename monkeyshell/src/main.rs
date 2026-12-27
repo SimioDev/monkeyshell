@@ -594,6 +594,7 @@ mod preferences_section_tests {
         assert_eq!(labels.len(), unique.len());
     }
 
+    #[cfg(unix)]
     #[test]
     fn opening_preferences_again_keeps_the_previously_selected_section() {
         let mut app = test_support::test_app("test-prefs-section");
@@ -1711,6 +1712,7 @@ mod app_pane_lifecycle_tests {
     use super::*;
     use layout::{Orientation, SplitNode};
 
+    #[cfg(unix)]
     #[test]
     fn new_app_starts_with_exactly_one_tab_and_one_pane() {
         let app = test_support::test_app("test");
@@ -1722,6 +1724,7 @@ mod app_pane_lifecycle_tests {
         assert!(app.panes.contains_key(&pane_id));
     }
 
+    #[cfg(unix)]
     #[test]
     fn closing_the_only_pane_closes_its_tab() {
         let mut app = test_support::test_app("test");
@@ -1733,6 +1736,7 @@ mod app_pane_lifecycle_tests {
         assert!(app.panes.is_empty());
     }
 
+    #[cfg(unix)]
     #[test]
     fn closing_one_pane_of_a_split_tab_keeps_the_tab_open_on_the_sibling() {
         let mut app = test_support::test_app("test");
@@ -1756,6 +1760,7 @@ mod app_pane_lifecycle_tests {
         assert!(!app.panes.contains_key(&second_id));
     }
 
+    #[cfg(unix)]
     #[test]
     fn closing_the_focused_pane_refocuses_on_a_remaining_sibling() {
         let mut app = test_support::test_app("test");
@@ -1776,6 +1781,7 @@ mod app_pane_lifecycle_tests {
         assert_eq!(app.tabs[0].focused, second_id);
     }
 
+    #[cfg(unix)]
     #[test]
     fn close_pane_on_an_unknown_id_is_a_harmless_no_op() {
         let mut app = test_support::test_app("test");
@@ -1797,6 +1803,7 @@ mod app_wiring_tests {
     const WINDOW_W: f32 = 800.0;
     const WINDOW_H: f32 = 600.0;
 
+    #[cfg(unix)]
     fn test_app() -> test_support::TestApp {
         test_support::test_app("test")
     }
@@ -1831,6 +1838,7 @@ mod app_wiring_tests {
         assert_eq!(rect.height, 0.0);
     }
 
+    #[cfg(unix)]
     #[test]
     fn split_focused_adds_a_second_pane_and_focuses_it() {
         let mut app = test_app();
@@ -1902,6 +1910,7 @@ mod app_wiring_tests {
 
     }
 
+    #[cfg(unix)]
     #[test]
     fn split_focused_then_relayout_gives_both_panes_a_narrower_grid() {
         let mut app = test_app();
@@ -1918,6 +1927,7 @@ mod app_wiring_tests {
         assert!(second_cols < full_cols);
     }
 
+    #[cfg(unix)]
     #[test]
     fn toggle_zoom_focused_zooms_in_then_back_out() {
         let mut app = test_app();
@@ -1932,6 +1942,7 @@ mod app_wiring_tests {
         assert_eq!(app.tabs[0].zoomed, None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn zoomed_pane_rects_collapse_to_a_single_full_size_entry() {
         let mut app = test_app();
@@ -1943,6 +1954,7 @@ mod app_wiring_tests {
         assert!(rects.contains_key(&app.tabs[0].focused));
     }
 
+    #[cfg(unix)]
     #[test]
     fn navigate_focus_moves_between_a_left_and_right_split() {
         let mut app = test_app();
@@ -1957,6 +1969,7 @@ mod app_wiring_tests {
         assert_eq!(app.tabs[0].focused, right_id);
     }
 
+    #[cfg(unix)]
     #[test]
     fn navigate_focus_with_no_neighbor_leaves_focus_unchanged() {
         let mut app = test_app();
@@ -1967,6 +1980,7 @@ mod app_wiring_tests {
         assert_eq!(app.tabs[0].focused, only_pane);
     }
 
+    #[cfg(unix)]
     #[test]
     fn pane_id_at_resolves_to_the_pane_under_each_half_of_a_vertical_split() {
         let mut app = test_app();
@@ -1981,6 +1995,7 @@ mod app_wiring_tests {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn focus_pane_at_with_size_moves_focus_to_the_clicked_pane() {
         let mut app = test_app();
@@ -1994,6 +2009,7 @@ mod app_wiring_tests {
         assert_eq!(app.tabs[0].focused, left_id);
     }
 
+    #[cfg(unix)]
     #[test]
     fn new_tab_appends_a_tab_and_switches_to_it() {
         let mut app = test_app();
@@ -2006,6 +2022,7 @@ mod app_wiring_tests {
         assert_eq!(app.tabs[1].name, "2");
     }
 
+    #[cfg(unix)]
     #[test]
     fn tab_label_falls_back_to_the_tab_name_when_its_focused_pane_never_set_a_title() {
         let app = test_app();
@@ -2013,6 +2030,7 @@ mod app_wiring_tests {
         assert_eq!(crate::tab_bar::tab_label(tab, &app.panes), "1");
     }
 
+    #[cfg(unix)]
     #[test]
     fn tab_label_uses_the_focused_panes_osc_title_once_it_sets_one() {
         let mut app = test_app();
@@ -2022,6 +2040,7 @@ mod app_wiring_tests {
         assert_eq!(crate::tab_bar::tab_label(tab, &app.panes), "neovim");
     }
 
+    #[cfg(unix)]
     #[test]
     fn window_title_flags_an_active_broadcast_mode() {
         let mut app = test_app();
@@ -2034,6 +2053,7 @@ mod app_wiring_tests {
         assert_eq!(app.desired_window_title(), format!("{DEFAULT_WINDOW_TITLE} [broadcast: group]"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_custom_tab_name_becomes_the_window_title_until_the_shell_sets_one() {
         let mut app = test_app();
@@ -2044,6 +2064,7 @@ mod app_wiring_tests {
         assert_eq!(app.desired_window_title(), DEFAULT_WINDOW_TITLE);
     }
 
+    #[cfg(unix)]
     #[test]
     fn toggling_fullscreen_without_a_window_does_nothing_and_does_not_panic() {
         let mut app = test_app();
@@ -2060,6 +2081,7 @@ mod app_wiring_tests {
         assert_eq!(key_combo_from_egui_key(egui::Key::F13, none), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn f11_is_dispatched_as_toggle_fullscreen_and_not_sent_to_the_program() {
         let app = test_app();
@@ -2069,12 +2091,14 @@ mod app_wiring_tests {
         assert_eq!(app.config.keybindings.action_for(&combo), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn desired_window_title_defaults_to_the_app_name() {
         let app = test_app();
         assert_eq!(app.desired_window_title(), DEFAULT_WINDOW_TITLE);
     }
 
+    #[cfg(unix)]
     #[test]
     fn desired_window_title_follows_the_active_tabs_focused_panes_osc_title() {
         let mut app = test_app();
@@ -2083,6 +2107,7 @@ mod app_wiring_tests {
         assert_eq!(app.desired_window_title(), "zsh: ~/monkeyshell");
     }
 
+    #[cfg(unix)]
     #[test]
     fn sync_window_title_updates_the_cached_title_even_without_a_real_window() {
         let mut app = test_app();
@@ -2094,6 +2119,7 @@ mod app_wiring_tests {
         assert_eq!(app.window_title, "hello");
     }
 
+    #[cfg(unix)]
     #[test]
     fn handle_tab_bar_click_on_the_new_tab_button_opens_a_tab() {
         let mut app = test_app();
@@ -2105,6 +2131,7 @@ mod app_wiring_tests {
         assert_eq!(app.active_tab, 1);
     }
 
+    #[cfg(unix)]
     #[test]
     fn handle_tab_bar_click_on_an_existing_tab_activates_it() {
         let mut app = test_app();
@@ -2118,6 +2145,7 @@ mod app_wiring_tests {
         assert_eq!(app.active_tab, 0);
     }
 
+    #[cfg(unix)]
     #[test]
     fn handle_tab_bar_click_on_a_tab_starts_a_drag_from_that_tab() {
         let mut app = test_app();
@@ -2130,6 +2158,7 @@ mod app_wiring_tests {
         assert_eq!(app.dragging_tab, Some(0));
     }
 
+    #[cfg(unix)]
     #[test]
     fn handle_tab_drag_swaps_the_dragged_tab_with_the_one_under_the_cursor() {
         let mut app = test_app();
@@ -2146,6 +2175,7 @@ mod app_wiring_tests {
         assert_eq!(names, vec!["3", "2", "1"]);
     }
 
+    #[cfg(unix)]
     #[test]
     fn handle_tab_drag_moves_the_active_tab_index_along_with_the_dragged_tab() {
         let mut app = test_app();
@@ -2161,6 +2191,7 @@ mod app_wiring_tests {
         assert_eq!(app.dragging_tab, Some(0));
     }
 
+    #[cfg(unix)]
     #[test]
     fn zoom_pane_font_with_wheel_increases_that_panes_font_size_on_scroll_up() {
         let mut app = test_app();
@@ -2173,6 +2204,7 @@ mod app_wiring_tests {
         assert_eq!(app.panes.get(&pane_id).unwrap().font_size, starting_size + 1.0);
     }
 
+    #[cfg(unix)]
     #[test]
     fn zoom_pane_font_with_wheel_decreases_that_panes_font_size_on_scroll_down() {
         let mut app = test_app();
@@ -2185,6 +2217,7 @@ mod app_wiring_tests {
         assert_eq!(app.panes.get(&pane_id).unwrap().font_size, starting_size - 1.0);
     }
 
+    #[cfg(unix)]
     #[test]
     fn zoom_pane_font_with_wheel_clamps_at_the_configured_minimum() {
         let mut app = test_app();
@@ -2196,6 +2229,7 @@ mod app_wiring_tests {
         assert_eq!(app.panes.get(&pane_id).unwrap().font_size, monkeyshell_config::MIN_FONT_SIZE);
     }
 
+    #[cfg(unix)]
     #[test]
     fn zooming_one_pane_does_not_affect_another_pane_the_chrome_or_the_global_default() {
         let mut app = test_app();
@@ -2220,6 +2254,7 @@ mod app_wiring_tests {
         assert_eq!(app.chrome_font_size, starting_chrome_font_size);
     }
 
+    #[cfg(unix)]
     #[test]
     fn split_focused_seeds_the_new_panes_font_size_and_cell_size_from_the_apps_current_defaults() {
         let mut app = test_app();
@@ -2233,6 +2268,7 @@ mod app_wiring_tests {
         assert_eq!(app.panes.get(&new_id).unwrap().font_size, app.config.font_size);
     }
 
+    #[cfg(unix)]
     #[test]
     fn new_tab_seeds_the_new_panes_font_size_and_cell_size_from_the_apps_current_defaults() {
         let mut app = test_app();
@@ -2246,6 +2282,7 @@ mod app_wiring_tests {
         assert_eq!(app.panes.get(&new_id).unwrap().font_size, app.config.font_size);
     }
 
+    #[cfg(unix)]
     #[test]
     fn close_tab_removes_the_tab_and_its_panes() {
         let mut app = test_app();
@@ -2261,6 +2298,7 @@ mod app_wiring_tests {
         assert_eq!(app.tabs[0].name, "2");
     }
 
+    #[cfg(unix)]
     #[test]
     fn close_tab_clamps_the_active_tab_when_closing_the_last_one() {
         let mut app = test_app();
@@ -2273,6 +2311,7 @@ mod app_wiring_tests {
         assert_eq!(app.active_tab, 0);
     }
 
+    #[cfg(unix)]
     #[test]
     fn handle_tab_bar_click_on_the_close_button_closes_that_tab_instead_of_activating_it() {
         let mut app = test_app();
@@ -2288,6 +2327,7 @@ mod app_wiring_tests {
         assert_eq!(app.tabs[0].name, "2");
     }
 
+    #[cfg(unix)]
     #[test]
     fn cycle_broadcast_mode_goes_off_all_group_off() {
         let mut app = test_app();
@@ -2300,6 +2340,7 @@ mod app_wiring_tests {
         assert_eq!(app.broadcast_mode, BroadcastMode::Off);
     }
 
+    #[cfg(unix)]
     #[test]
     fn toggle_broadcast_group_member_flips_the_pane_flag() {
         let mut app = test_app();
@@ -2311,6 +2352,7 @@ mod app_wiring_tests {
         assert!(!app.panes.get(&pane_id).unwrap().broadcast_group_member);
     }
 
+    #[cfg(unix)]
     #[test]
     fn write_to_tab_panes_does_nothing_in_group_mode_when_the_focused_pane_is_not_a_group_member() {
         let mut app = test_app();
@@ -2334,6 +2376,7 @@ mod app_wiring_tests {
         assert!(!seen_on_member, "el grupo no debería recibir nada si el pane enfocado no es miembro");
     }
 
+    #[cfg(unix)]
     #[test]
     fn write_to_tab_panes_only_reaches_group_members_in_group_mode() {
         let mut app = test_app();
@@ -2350,6 +2393,7 @@ mod app_wiring_tests {
         assert!(seen_other, "el otro miembro del grupo debería haber recibido el broadcast");
     }
 
+    #[cfg(unix)]
     #[test]
     fn write_to_tab_panes_broadcasts_the_same_bytes_to_every_pane_in_the_active_tab() {
         let mut app = test_app();
@@ -2375,6 +2419,7 @@ mod app_wiring_tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn tick_selection_autoscroll_scrolls_up_and_extends_the_selection_while_dragging_above_the_pane() {
         let mut app = test_app();
@@ -2400,6 +2445,7 @@ mod app_wiring_tests {
         assert!(app.panes[&pane_id].vt.is_scrolled_back());
     }
 
+    #[cfg(unix)]
     #[test]
     fn tick_selection_autoscroll_does_nothing_while_the_mouse_stays_inside_the_pane() {
         let mut app = test_app();
@@ -2420,6 +2466,7 @@ mod app_wiring_tests {
         assert!(!app.panes[&pane_id].vt.is_scrolled_back());
     }
 
+    #[cfg(unix)]
     #[test]
     fn tick_selection_autoscroll_does_nothing_without_an_active_drag() {
         let mut app = test_app();
@@ -2434,6 +2481,7 @@ mod app_wiring_tests {
         assert!(!app.panes[&pane_id].vt.is_scrolled_back());
     }
 
+    #[cfg(unix)]
     #[test]
     fn tick_selection_autoscroll_does_not_scroll_down_past_the_live_tail() {
         let mut app = test_app();
@@ -2460,6 +2508,7 @@ mod agent_worktree_app_tests {
     use super::*;
     use std::path::Path;
 
+    #[cfg(unix)]
     fn test_app() -> test_support::TestApp {
         test_support::test_app("agent-worktree")
     }
@@ -2501,6 +2550,7 @@ mod agent_worktree_app_tests {
         pane.vt.feed(osc7.as_bytes());
     }
 
+    #[cfg(unix)]
     #[test]
     fn request_agent_worktree_with_an_invalid_branch_name_sets_a_clear_error_and_opens_no_tab() {
         let mut app = test_app();
@@ -2512,6 +2562,7 @@ mod agent_worktree_app_tests {
         assert_eq!(app.agent_worktree_error, Some(agent_worktree::WorktreeError::InvalidBranchName.to_string()));
     }
 
+    #[cfg(unix)]
     #[test]
     fn request_agent_worktree_creates_a_real_worktree_and_opens_a_new_tab_there() {
         let repo = TempRepo::new("happy-path");
@@ -2535,6 +2586,7 @@ mod agent_worktree_app_tests {
         assert!(test_support::read_until_contains(&mut app, pane_id, &marker), "expected the new pane's shell to report the worktree cwd");
     }
 
+    #[cfg(unix)]
     #[test]
     fn request_agent_worktree_with_a_task_description_types_but_does_not_submit_the_launch_command() {
         let repo = TempRepo::new("typed-command");
@@ -2551,6 +2603,7 @@ mod agent_worktree_app_tests {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn request_agent_worktree_types_the_command_of_the_configured_launcher() {
         let repo = TempRepo::new("typed-opencode");
@@ -2568,6 +2621,7 @@ mod agent_worktree_app_tests {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn request_agent_worktree_with_an_unknown_launcher_opens_the_tab_and_reports_the_error() {
         let repo = TempRepo::new("unknown-launcher");
@@ -2582,6 +2636,7 @@ mod agent_worktree_app_tests {
         assert!(app.agent_worktree_error.as_deref().is_some_and(|error| error.contains("nope")));
     }
 
+    #[cfg(unix)]
     #[test]
     fn request_agent_worktree_called_twice_with_the_same_branch_reuses_the_worktree_and_opens_a_second_tab() {
         let repo = TempRepo::new("reuse");
@@ -2606,6 +2661,7 @@ mod control_socket_app_tests {
     use std::sync::mpsc;
     use std::time::Duration;
 
+    #[cfg(unix)]
     fn test_app() -> test_support::TestApp {
         test_support::test_app("control")
     }
@@ -2622,6 +2678,7 @@ mod control_socket_app_tests {
         assert!(server.is_ok());
     }
 
+    #[cfg(unix)]
     #[test]
     fn control_socket_is_never_spawned_when_the_feature_is_disabled() {
         let mut config = test_support::test_config();
@@ -2630,6 +2687,7 @@ mod control_socket_app_tests {
         assert!(app.control_socket.is_none());
     }
 
+    #[cfg(unix)]
     #[test]
     fn list_tabs_reports_the_single_starting_tab() {
         let app = test_app();
@@ -2640,6 +2698,7 @@ mod control_socket_app_tests {
         assert_eq!(tabs[0]["focused_pane_id"], app.tabs[0].focused.raw());
     }
 
+    #[cfg(unix)]
     #[test]
     fn list_panes_on_an_unknown_tab_id_reports_tab_not_found() {
         let app = test_app();
@@ -2648,6 +2707,7 @@ mod control_socket_app_tests {
         assert_eq!(response["error"], "tab not found");
     }
 
+    #[cfg(unix)]
     #[test]
     fn list_panes_reports_the_starting_panes_agent_status() {
         let app = test_app();
@@ -2657,6 +2717,7 @@ mod control_socket_app_tests {
         assert_eq!(panes[0]["agent_status"], "idle");
     }
 
+    #[cfg(unix)]
     #[test]
     fn read_pane_on_an_unknown_pane_id_reports_pane_not_found() {
         let app = test_app();
@@ -2665,6 +2726,7 @@ mod control_socket_app_tests {
         assert_eq!(response["error"], "pane not found");
     }
 
+    #[cfg(unix)]
     #[test]
     fn read_pane_on_a_real_pane_returns_its_screen_text() {
         let mut app = test_app();
@@ -2675,6 +2737,7 @@ mod control_socket_app_tests {
         assert!(response["result"]["text"].as_str().unwrap().contains("hello from control socket"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn read_block_on_an_unknown_pane_id_reports_pane_not_found() {
         let app = test_app();
@@ -2682,6 +2745,7 @@ mod control_socket_app_tests {
         assert_eq!(response["error"], "pane not found");
     }
 
+    #[cfg(unix)]
     #[test]
     fn read_block_on_an_unknown_block_id_reports_block_not_found() {
         let app = test_app();
@@ -2690,6 +2754,7 @@ mod control_socket_app_tests {
         assert_eq!(response["error"], "block not found");
     }
 
+    #[cfg(unix)]
     #[test]
     fn send_input_on_an_unknown_pane_id_reports_pane_not_found() {
         let mut app = test_app();
@@ -2698,6 +2763,7 @@ mod control_socket_app_tests {
         assert_eq!(response["error"], "pane not found");
     }
 
+    #[cfg(unix)]
     #[test]
     fn send_input_on_a_real_pane_reaches_its_shell() {
         let mut app = test_app();
@@ -2709,6 +2775,7 @@ mod control_socket_app_tests {
         assert!(seen, "the shell never echoed the input sent via the control socket");
     }
 
+    #[cfg(unix)]
     #[test]
     fn send_input_on_a_real_pane_starts_its_external_input_flash() {
         let mut app = test_app();
@@ -2719,6 +2786,7 @@ mod control_socket_app_tests {
         assert!(pane.external_input_flash_started.is_some());
     }
 
+    #[cfg(unix)]
     #[test]
     fn send_input_never_starts_the_external_input_flash_when_the_feature_is_disabled() {
         let mut config = test_support::test_config();
@@ -2731,6 +2799,7 @@ mod control_socket_app_tests {
         assert!(pane.external_input_flash_started.is_none());
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_real_bell_starts_the_bell_flash_when_the_feature_is_enabled() {
         let mut app = test_app();
@@ -2744,6 +2813,7 @@ mod control_socket_app_tests {
         assert!(started, "expected a real bell to start the bell flash when the feature is enabled");
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_real_bell_never_starts_the_bell_flash_when_the_feature_is_disabled() {
         let mut config = test_support::test_config();
@@ -2757,6 +2827,7 @@ mod control_socket_app_tests {
         assert!(app.panes.get(&pane_id).unwrap().bell_flash_started.is_none());
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_real_decset_2026_holds_the_pane_and_auto_releases_past_the_timeout() {
         let mut app = test_app();
@@ -2783,6 +2854,7 @@ mod control_socket_app_tests {
         assert!(saw_catch_up_redraw, "expected a dirty redraw once the safety timeout released the hold");
     }
 
+    #[cfg(unix)]
     #[test]
     fn send_input_on_a_real_pane_records_an_activity_log_entry() {
         let mut app = test_app();
@@ -2795,6 +2867,7 @@ mod control_socket_app_tests {
         assert_eq!(entry.byte_count, b"echo hi\n".len());
     }
 
+    #[cfg(unix)]
     #[test]
     fn send_input_on_an_unknown_pane_id_does_not_record_an_activity_log_entry() {
         let mut app = test_app();
@@ -2802,6 +2875,7 @@ mod control_socket_app_tests {
         assert!(app.activity_log.is_empty());
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_activity_log_never_grows_past_its_bound() {
         let mut app = test_app();
@@ -2812,6 +2886,7 @@ mod control_socket_app_tests {
         assert_eq!(app.activity_log.back().unwrap().byte_count, ACTIVITY_LOG_LIMIT + 49);
     }
 
+    #[cfg(unix)]
     #[test]
     fn control_activity_log_reports_recorded_entries_in_order() {
         let mut app = test_app();
@@ -2828,6 +2903,7 @@ mod control_socket_app_tests {
         assert_eq!(entries[1]["pane_id"], pane_id.raw());
     }
 
+    #[cfg(unix)]
     #[test]
     fn subscribe_to_an_unknown_pane_id_reports_pane_not_found() {
         let mut app = test_app();
@@ -2838,6 +2914,7 @@ mod control_socket_app_tests {
         assert!(app.control_subscriptions.is_empty());
     }
 
+    #[cfg(unix)]
     #[test]
     fn subscribe_to_a_real_pane_registers_it() {
         let mut app = test_app();
@@ -2848,6 +2925,7 @@ mod control_socket_app_tests {
         assert_eq!(app.control_subscriptions.len(), 1);
     }
 
+    #[cfg(unix)]
     #[test]
     fn broadcast_reports_an_agent_status_change_and_keeps_the_subscription_alive() {
         let mut app = test_app();
@@ -2865,6 +2943,7 @@ mod control_socket_app_tests {
         assert_eq!(app.control_subscriptions.len(), 1);
     }
 
+    #[cfg(unix)]
     #[test]
     fn broadcast_reports_a_finished_block_exactly_once() {
         let mut app = test_app();
@@ -2888,6 +2967,7 @@ mod control_socket_app_tests {
         assert!(rx.try_recv().is_err(), "the same finished block must not be reported twice");
     }
 
+    #[cfg(unix)]
     #[test]
     fn closing_a_subscribed_pane_sends_pane_closed_and_drops_the_subscription() {
         let mut app = test_app();
@@ -2907,6 +2987,7 @@ mod control_socket_app_tests {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_disconnected_subscriber_is_dropped_on_the_next_broadcast_without_panicking() {
         let mut app = test_app();
@@ -3105,6 +3186,7 @@ mod keybinding_dispatch_tests {
 mod search_tests {
     use super::*;
 
+    #[cfg(unix)]
     #[test]
     fn open_search_sets_the_overlay_state() {
         let mut app = test_support::test_app("open");
@@ -3115,6 +3197,7 @@ mod search_tests {
         assert!(app.search_request_focus);
     }
 
+    #[cfg(unix)]
     #[test]
     fn close_search_clears_the_overlay_and_the_focused_panes_matches() {
         let mut app = test_support::test_app("close");
@@ -3129,6 +3212,7 @@ mod search_tests {
         assert_eq!(app.panes.get(&pane_id).unwrap().vt.search_match_count(), 0);
     }
 
+    #[cfg(unix)]
     #[test]
     fn open_tab_rename_seeds_the_text_field_with_the_tabs_current_name() {
         let mut app = test_support::test_app("rename-open");
@@ -3141,6 +3225,7 @@ mod search_tests {
         assert!(app.tab_rename_request_focus);
     }
 
+    #[cfg(unix)]
     #[test]
     fn close_tab_rename_clears_the_overlay_without_changing_the_tabs_name() {
         let mut app = test_support::test_app("rename-close");
@@ -3154,6 +3239,7 @@ mod search_tests {
         assert_eq!(app.tabs[0].name, original_name);
     }
 
+    #[cfg(unix)]
     #[test]
     fn commit_tab_rename_applies_the_trimmed_text_and_closes_the_overlay() {
         let mut app = test_support::test_app("rename-commit");
@@ -3166,6 +3252,7 @@ mod search_tests {
         assert_eq!(app.tabs[0].name, "deploys");
     }
 
+    #[cfg(unix)]
     #[test]
     fn commit_tab_rename_with_blank_text_keeps_the_original_name() {
         let mut app = test_support::test_app("rename-blank");
@@ -3178,6 +3265,7 @@ mod search_tests {
         assert_eq!(app.tabs[0].name, original_name);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_renamed_tab_keeps_its_name_even_when_the_shell_sets_a_title() {
         let mut app = test_support::test_app("tab-label-custom");
@@ -3192,6 +3280,7 @@ mod search_tests {
         assert_eq!(tab_bar::tab_label(&app.tabs[0], &app.panes), "deploys");
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_tab_that_was_never_renamed_keeps_following_the_shell_title() {
         let mut app = test_support::test_app("tab-label-auto");
@@ -3202,6 +3291,7 @@ mod search_tests {
         assert!(!app.tabs[0].custom_name);
     }
 
+    #[cfg(unix)]
     #[test]
     fn pinching_out_grows_only_the_pane_under_the_fingers_one_point_per_step() {
         let mut app = test_support::test_app("pinch");
@@ -3215,7 +3305,10 @@ mod search_tests {
         assert_eq!(app.config.font_size, start, "the global default must not move");
     }
 
+    #[cfg(unix)]
     fn fake_claude(tag: &str, body: &str) -> String {
+        #[cfg(unix)]
+        #[cfg(unix)]
         use std::os::unix::fs::PermissionsExt;
         let dir = std::env::temp_dir().join(format!("monkeyshell_fake_claude_{tag}_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -3234,6 +3327,7 @@ mod search_tests {
         app.poll_assistant();
     }
 
+    #[cfg(unix)]
     #[test]
     fn claude_context_prefers_the_selection_then_the_last_finished_block_then_the_screen() {
         let mut app = test_support::test_app("claude-ctx");
@@ -3251,6 +3345,7 @@ mod search_tests {
         assert!(!selected.is_empty());
     }
 
+    #[cfg(unix)]
     #[test]
     fn asking_claude_streams_the_reply_into_the_panel_and_sends_the_block() {
         let mut app = test_support::test_app("claude-ask");
@@ -3283,6 +3378,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert_eq!(tooltip.as_deref(), Some("claude-test\n100 in / 20 out"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn asking_claude_without_the_binary_shows_a_readable_failure() {
         let mut app = test_support::test_app("claude-missing");
@@ -3305,6 +3401,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn asking_claude_while_disabled_does_nothing() {
         let mut app = test_support::test_app("claude-disabled");
@@ -3326,12 +3423,14 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
     const FAILED_BLOCK: &[u8] =
         b"\x1b]133;A\x07$ \x1b]133;B\x07ls /nope\r\n\x1b]133;C\x07ls: cannot access\r\n\x1b]133;D;2\x07";
 
+    #[cfg(unix)]
     fn recording_assistant(tag: &str) -> (String, String) {
         let binary = fake_claude(tag, "touch \"$0.ran\"\nprintf '%s' \"$2\" > \"$0.prompt\"");
         let base = binary.clone();
         (binary, base)
     }
 
+    #[cfg(unix)]
     fn open_compose(tag: &str, block: &[u8]) -> (test_support::TestApp, String) {
         let mut app = test_support::test_app(tag);
         app.config.assistant.enabled = true;
@@ -3343,6 +3442,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         (app, base)
     }
 
+    #[cfg(unix)]
     #[test]
     fn an_empty_prompt_only_block_is_never_sent_and_shows_a_local_notice() {
         let mut app = test_support::test_app("claude-empty");
@@ -3366,6 +3466,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert!(!std::path::Path::new(&format!("{base}.ran")).exists());
     }
 
+    #[cfg(unix)]
     #[test]
     fn compose_mode_does_not_launch_claude_until_send() {
         let (mut app, base) = open_compose("claude-compose", FAILED_BLOCK);
@@ -3383,6 +3484,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert!(std::path::Path::new(&format!("{base}.ran")).exists());
     }
 
+    #[cfg(unix)]
     #[test]
     fn enter_sends_the_composed_question_and_the_automatic_prompt_when_empty() {
         let (mut app, base) = open_compose("claude-enter-q", FAILED_BLOCK);
@@ -3402,6 +3504,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert!(!prompt.contains("The user asks"), "{prompt}");
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_prompt_always_carries_the_no_tools_notice() {
         let (mut app, base) = open_compose("claude-notools", FAILED_BLOCK);
@@ -3411,6 +3514,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert!(prompt.contains(monkeyshell_panel::NO_TOOLS_NOTICE), "{prompt}");
     }
 
+    #[cfg(unix)]
     #[test]
     fn unchecking_the_block_sends_only_the_question_and_shrinks_the_count() {
         let (mut app, base) = open_compose("claude-nobloc", FAILED_BLOCK);
@@ -3436,6 +3540,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert!(!prompt.contains("ls /nope"), "{prompt}");
     }
 
+    #[cfg(unix)]
     #[test]
     fn send_is_inactive_without_a_question_and_without_the_block() {
         let (mut app, base) = open_compose("claude-nosend", FAILED_BLOCK);
@@ -3450,6 +3555,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert!(app.assistant_compose.as_ref().unwrap().can_send());
             }
 
+    #[cfg(unix)]
     #[test]
     fn the_checkbox_starts_checked_on_every_open() {
         let (mut app, _base) = open_compose("claude-reopen", FAILED_BLOCK);
@@ -3459,6 +3565,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert!(app.assistant_compose.as_ref().unwrap().include_last);
     }
 
+    #[cfg(unix)]
     #[test]
     fn an_empty_block_still_lets_a_typed_question_be_sent() {
         let mut app = test_support::test_app("claude-empty-q");
@@ -3479,6 +3586,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert!(!prompt.contains("terminal block"), "{prompt}");
     }
 
+    #[cfg(unix)]
     #[test]
     fn escape_cancels_the_compose_without_launching_claude() {
         let (mut app, base) = open_compose("claude-esc", FAILED_BLOCK);
@@ -3490,6 +3598,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert!(!std::path::Path::new(&format!("{base}.ran")).exists());
     }
 
+    #[cfg(unix)]
     #[test]
     fn typing_while_composing_never_reaches_the_shell() {
         let (mut app, _base) = open_compose("claude-keys", FAILED_BLOCK);
@@ -3504,6 +3613,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert!(!screen.contains("zqxjk"), "{screen}");
     }
 
+    #[cfg(unix)]
     #[test]
     fn confirm_before_send_off_keeps_the_immediate_send() {
         let mut app = test_support::test_app("claude-immediate");
@@ -3520,6 +3630,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert!(std::path::Path::new(&format!("{base}.ran")).exists());
     }
 
+    #[cfg(unix)]
     #[test]
     fn closing_the_claude_panel_cancels_a_running_request_and_clears_it() {
         let mut app = test_support::test_app("claude-close");
@@ -3538,6 +3649,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert_eq!(app.assistant_status, None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn an_explicit_claude_provider_uses_the_configured_binary_and_model_override() {
         let mut app = test_support::test_app("assistant-claude-override");
@@ -3555,6 +3667,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert_eq!(provider.model.as_deref(), Some("sonnet"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_ask_bin_env_override_wins_for_any_provider() {
         let mut app = test_support::test_app("assistant-ask-bin");
@@ -3566,6 +3679,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert_eq!(Some(provider.binary_name()), app.assistant_ask_bin);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_provider_without_a_read_only_guarantee_needs_the_acknowledgement() {
         let mut app = test_support::test_app("assistant-ack");
@@ -3576,6 +3690,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert!(app.assistant_provider().is_ok());
     }
 
+    #[cfg(unix)]
     #[test]
     fn unverified_and_unknown_providers_fail_with_a_clear_code() {
         let mut app = test_support::test_app("assistant-unverified");
@@ -3588,6 +3703,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert_eq!(app.assistant_provider().unwrap_err(), "@code:provider_misconfigured");
     }
 
+    #[cfg(unix)]
     #[test]
     fn auto_picks_the_claude_binary_the_app_was_given_and_skips_when_nothing_is_found() {
         let mut app = test_support::test_app("assistant-auto");
@@ -3598,6 +3714,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert_eq!(provider.binary_name(), app.assistant_binary);
     }
 
+    #[cfg(unix)]
     #[test]
     fn asking_with_an_opencode_provider_streams_plain_text_into_the_panel() {
         let mut app = test_support::test_app("assistant-opencode");
@@ -3618,6 +3735,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert_eq!(app.assistant_text, "plain run 1");
     }
 
+    #[cfg(unix)]
     #[test]
     fn asking_with_an_unacknowledged_provider_never_launches_it() {
         let mut app = test_support::test_app("assistant-noack");
@@ -3640,6 +3758,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert!(!std::path::Path::new(&format!("{binary}.ran")).exists());
     }
 
+    #[cfg(unix)]
     #[test]
     fn link_at_finds_a_plain_url_under_the_cursor_and_ignores_other_text() {
         let mut app = test_support::test_app("link-at");
@@ -3657,6 +3776,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert_eq!(app.link_at_with_size(on_text_x, y, width, height), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn link_at_respects_the_clickable_urls_setting() {
         let mut config = test_support::test_config();
@@ -3669,6 +3789,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert_eq!(app.link_at_with_size(origin_x + 2.0, origin_y + 2.0, 800.0, 600.0), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn keyboard_zoom_changes_only_the_focused_pane_and_reset_restores_the_default() {
         let mut app = test_support::test_app("kbd-zoom");
@@ -3693,6 +3814,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         test_support::start_foreground_job(app, tab_index);
     }
 
+    #[cfg(unix)]
     #[test]
     fn closing_a_tab_with_a_running_command_asks_first_and_cancel_keeps_it() {
         let mut app = test_support::test_app("close-confirm-cancel");
@@ -3709,6 +3831,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert_eq!(app.tabs.len(), 2);
     }
 
+    #[cfg(unix)]
     #[test]
     fn confirming_the_close_of_a_busy_tab_closes_it() {
         let mut app = test_support::test_app("close-confirm-yes");
@@ -3722,6 +3845,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert_eq!(app.pending_close, None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn quitting_with_a_running_command_asks_and_confirming_requests_the_exit() {
         let mut app = test_support::test_app("quit-confirm");
@@ -3735,6 +3859,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert!(app.quit_requested);
     }
 
+    #[cfg(unix)]
     #[test]
     fn quitting_an_idle_window_exits_without_asking() {
         let mut app = test_support::test_app("quit-idle");
@@ -3746,6 +3871,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert!(app.quit_requested);
     }
 
+    #[cfg(unix)]
     #[test]
     fn close_other_tabs_keeps_only_the_chosen_tab() {
         let mut app = test_support::test_app("close-others");
@@ -3764,6 +3890,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert_eq!(app.panes.len(), 1, "the closed tabs' panes are gone too");
     }
 
+    #[cfg(unix)]
     #[test]
     fn close_other_tabs_asks_when_another_tab_is_busy() {
         let mut app = test_support::test_app("close-others-busy");
@@ -3778,6 +3905,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert_eq!(app.tabs.len(), 1);
     }
 
+    #[cfg(unix)]
     #[test]
     fn closing_an_idle_tab_does_not_ask() {
         let mut app = test_support::test_app("close-idle");
@@ -3790,6 +3918,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert_eq!(app.tabs.len(), 1);
     }
 
+    #[cfg(unix)]
     #[test]
     fn duplicate_tab_opens_one_more_tab_and_focuses_it() {
         let mut app = test_support::test_app("tab-dup");
@@ -3802,6 +3931,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert_eq!(app.panes.len(), 2);
     }
 
+    #[cfg(unix)]
     #[test]
     fn select_all_and_clear_scrollback_act_on_the_focused_pane() {
         let mut app = test_support::test_app("sel-clear");
@@ -3816,6 +3946,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert!(app.scroll_dirty);
     }
 
+    #[cfg(unix)]
     #[test]
     fn pinching_in_shrinks_the_pane() {
         let mut app = test_support::test_app("pinch-in");
@@ -3827,6 +3958,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert_eq!(app.panes.get(&pane_id).unwrap().font_size, start - 1.0);
     }
 
+    #[cfg(unix)]
     #[test]
     fn switch_to_tab_number_is_one_based_and_ignores_out_of_range() {
         let mut app = test_support::test_app("tab-number");
@@ -3844,6 +3976,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert_eq!(app.active_tab, 0);
     }
 
+    #[cfg(unix)]
     #[test]
     fn move_active_tab_swaps_with_its_neighbour_and_follows_it() {
         let mut app = test_support::test_app("tab-move");
@@ -3864,6 +3997,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert_eq!(app.tabs.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(), vec!["a", "b", "c"]);
     }
 
+    #[cfg(unix)]
     #[test]
     fn rename_active_tab_opens_the_overlay_for_the_current_tab() {
         let mut app = test_support::test_app("tab-rename-active");
@@ -3876,6 +4010,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert_eq!(app.tab_rename_index, Some(1));
     }
 
+    #[cfg(unix)]
     #[test]
     fn middle_clicking_a_tab_closes_exactly_that_tab() {
         let mut app = test_support::test_app("tab-middle-close");
@@ -3894,6 +4029,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert_eq!(app.tabs[0].name, "second");
     }
 
+    #[cfg(unix)]
     #[test]
     fn middle_clicking_empty_space_closes_nothing() {
         let mut app = test_support::test_app("tab-middle-none");
@@ -3901,6 +4037,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert_eq!(app.tabs.len(), 1);
     }
 
+    #[cfg(unix)]
     #[test]
     fn switch_tab_relative_wraps_around_in_both_directions() {
         let mut app = test_support::test_app("tab-nav");
@@ -3916,6 +4053,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert_eq!(app.active_tab, 1);
     }
 
+    #[cfg(unix)]
     #[test]
     fn switch_tab_relative_does_nothing_with_a_single_tab() {
         let mut app = test_support::test_app("tab-nav-single");
@@ -3923,6 +4061,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert_eq!(app.active_tab, 0);
     }
 
+    #[cfg(unix)]
     #[test]
     fn right_clicking_a_tab_opens_a_tab_menu_targeting_that_tab() {
         let mut app = test_support::test_app("tab-menu");
@@ -3938,6 +4077,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert!(menu.actions.contains(&MenuAction::RenameTab));
     }
 
+    #[cfg(unix)]
     #[test]
     fn right_clicking_the_new_tab_button_area_opens_no_tab_menu() {
         let mut app = test_support::test_app("tab-menu-empty");
@@ -3948,6 +4088,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert!(app.context_menu.is_none());
     }
 
+    #[cfg(unix)]
     #[test]
     fn double_clicking_a_tab_opens_rename_instead_of_just_switching_focus() {
         let mut app = test_support::test_app("rename-doubleclick");
@@ -3967,6 +4108,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         assert_eq!(app.tab_rename_index, Some(0));
     }
 
+    #[cfg(unix)]
     #[test]
     fn search_next_and_prev_cycle_through_matches_on_the_focused_pane() {
         let mut app = test_support::test_app("cycle");
@@ -3996,6 +4138,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn search_next_and_prev_never_panic_with_no_matches() {
         let mut app = test_support::test_app("no_matches");
@@ -4008,6 +4151,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"x\",\"duration_ms\":1
 mod prompt_and_output_action_tests {
     use super::*;
 
+    #[cfg(unix)]
     fn test_app() -> test_support::TestApp {
         test_support::test_app("prompt-actions")
     }
@@ -4021,6 +4165,7 @@ mod prompt_and_output_action_tests {
         format!("\x1b]133;A\x07$ \x1b]133;B\x07{command}\r\n\x1b]133;C\x07{output}\x1b]133;D;0\x07")
     }
 
+    #[cfg(unix)]
     #[test]
     fn without_osc_133_every_prompt_and_output_action_is_a_silent_no_op() {
         let mut app = test_app();
@@ -4040,6 +4185,7 @@ mod prompt_and_output_action_tests {
         assert_eq!(app.last_output_of_focused(), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn last_output_is_the_last_finished_command_without_the_prompt() {
         let mut app = test_app();
@@ -4049,6 +4195,7 @@ mod prompt_and_output_action_tests {
         assert_eq!(app.last_output_of_focused().as_deref(), Some("two\nthree"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn select_last_output_selects_it_and_flags_a_redraw() {
         let mut app = test_app();
@@ -4063,6 +4210,7 @@ mod prompt_and_output_action_tests {
         assert!(app.selection_dirty);
     }
 
+    #[cfg(unix)]
     #[test]
     fn prev_prompt_scrolls_back_through_history_and_next_prompt_returns() {
         let mut app = test_app();

@@ -45,6 +45,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn an_unwritable_location_never_welcomes_in_a_loop() {
         assert!(!take_first_run(Path::new("/proc/monkeyshell-none/monkeyshell.toml")));

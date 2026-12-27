@@ -663,10 +663,12 @@ mod tests {
     use super::*;
     use crate::layout::Orientation;
 
+    #[cfg(unix)]
     fn app(tag: &str) -> crate::test_support::TestApp {
         crate::test_support::test_app(tag)
     }
 
+    #[cfg(unix)]
     #[test]
     fn open_and_close_toggle_the_overlay_and_select_the_focused_pane() {
         let mut app = app("toggle");
@@ -680,6 +682,7 @@ mod tests {
         assert_eq!(app.agents_selected, None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn it_does_not_open_over_another_modal_overlay() {
         for set in [
@@ -698,6 +701,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn other_overlays_do_not_open_over_the_agents_view() {
         let mut app = app("blocks-others");
@@ -708,6 +712,7 @@ mod tests {
         assert!(!app.changes_open);
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_palette_lists_the_action_with_its_shortcut() {
         let app = app("palette");
@@ -717,6 +722,7 @@ mod tests {
         assert_eq!(matching[0].shortcut.as_deref(), Some("ctrl+shift+d"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_show_agents_key_action_opens_the_overlay() {
         let mut app = app("action");
@@ -724,6 +730,7 @@ mod tests {
         assert!(app.agents_open);
     }
 
+    #[cfg(unix)]
     #[test]
     fn rows_cover_every_pane_of_every_tab() {
         let mut app = app("rows");
@@ -735,6 +742,7 @@ mod tests {
         assert!(rows.iter().any(|row| row.tab_index == 1));
     }
 
+    #[cfg(unix)]
     #[test]
     fn rows_put_a_blocked_pane_first_with_its_state() {
         let mut app = app("blocked-first");
@@ -751,6 +759,7 @@ mod tests {
         app.panes.get_mut(&pane).unwrap().vt.feed(report.as_bytes());
     }
 
+    #[cfg(unix)]
     #[test]
     fn rows_show_no_buttons_for_a_profile_without_keys() {
         let mut app = app("extras-none");
@@ -762,6 +771,7 @@ mod tests {
         assert!(extras.iter().all(|extra| !extra.approve && !extra.deny && extra.confirm.is_none()));
     }
 
+    #[cfg(unix)]
     #[test]
     fn rows_show_only_the_buttons_whose_keys_exist_and_only_while_blocked() {
         let mut app = app("extras-some");
@@ -778,6 +788,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_pending_confirmation_shows_the_question_on_that_row_only_and_vanishes_when_the_pane_unblocks() {
         let mut app = app("extras-confirm");
@@ -802,6 +813,7 @@ mod tests {
         assert_eq!(app.agent_send_pending, None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn jumping_activates_the_tab_focuses_the_pane_and_drops_a_foreign_zoom() {
         let mut app = app("jump");
@@ -819,6 +831,7 @@ mod tests {
         assert!(app.focus_pane_anywhere(b));
     }
 
+    #[cfg(unix)]
     #[test]
     fn jumping_keeps_the_zoom_when_the_target_is_the_zoomed_pane() {
         let mut app = app("jump-zoomed");
@@ -829,6 +842,7 @@ mod tests {
         assert_eq!(app.tabs[0].zoomed, Some(a));
     }
 
+    #[cfg(unix)]
     #[test]
     fn jumping_to_a_pane_that_no_longer_exists_does_nothing() {
         let mut app = app("jump-missing");
@@ -837,6 +851,7 @@ mod tests {
         assert_eq!(app.active_tab, before);
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_overlay_only_requests_a_refresh_while_open_and_throttled() {
         let mut app = app("tick");

@@ -270,6 +270,7 @@ mod tests {
         assert!(items.is_empty());
     }
 
+    #[cfg(unix)]
     #[test]
     fn symlinks_to_directories_count_as_directories() {
         let dir = tree("paths-link");

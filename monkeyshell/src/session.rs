@@ -447,6 +447,7 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     fn pane_whose_shell_dies_in_the_alternate_screen(exit_action: monkeyshell_config::ExitAction) -> (Pane, Config) {
         let mut config = crate::test_support::test_config();
         config.terminal.shell = "/bin/sh".to_string();
@@ -461,6 +462,7 @@ mod tests {
         (pane, config)
     }
 
+    #[cfg(unix)]
     #[test]
     fn holding_a_pane_whose_shell_died_in_the_alternate_screen_resets_the_terminal_state() {
         let (mut pane, config) = pane_whose_shell_dies_in_the_alternate_screen(monkeyshell_config::ExitAction::Hold);
@@ -471,6 +473,7 @@ mod tests {
         assert!(pane.vt.recent_text(Some(30)).contains("Process exited with code 3"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn restarting_a_pane_whose_shell_died_in_the_alternate_screen_resets_the_terminal_state() {
         let (mut pane, config) = pane_whose_shell_dies_in_the_alternate_screen(monkeyshell_config::ExitAction::Restart);
@@ -481,6 +484,7 @@ mod tests {
         assert!(pane.vt.recent_text(Some(30)).contains("restarting"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn spawn_in_starts_the_pane_in_the_requested_directory() {
         let config = crate::test_support::test_config();
@@ -505,6 +509,7 @@ mod tests {
         assert_eq!(tab.zoomed, None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn launch_spec_applies_shell_login_command_and_cwd() {
         let mut terminal = TerminalSettings::default();
@@ -520,6 +525,7 @@ mod tests {
         assert_eq!(spec.cwd, Some(PathBuf::from("/tmp")));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_missing_configured_shell_falls_back_and_shows_a_message_in_the_pane() {
         let mut config = crate::test_support::test_config();
@@ -532,8 +538,11 @@ mod tests {
         assert!(read_pane_until(&mut pane, "fallback-pane-2"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_configured_shell_that_exists_but_cannot_be_executed_falls_back_with_a_message() {
+        #[cfg(unix)]
+        #[cfg(unix)]
         use std::os::unix::fs::PermissionsExt;
         let script = std::env::temp_dir().join(format!("monkeyshell-session-broken-shebang-{}", std::process::id()));
         std::fs::write(&script, "#!/nonexistent/interpreter\n").unwrap();
@@ -547,6 +556,7 @@ mod tests {
         assert!(text.contains("could not start"), "{text}");
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_configured_command_runs_in_the_pane_and_the_shell_exits() {
         let mut config = crate::test_support::test_config();
@@ -600,6 +610,7 @@ mod tests {
         assert!(screen_text(&pane).contains("Process exited with code 42, press Enter to close"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn restart_relaunches_the_shell_in_the_same_pane() {
         let mut config = crate::test_support::test_config();
@@ -613,6 +624,7 @@ mod tests {
         assert!(read_pane_until(&mut pane, "restarted-7"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn restart_gives_up_and_holds_after_three_fast_exits() {
         let mut config = crate::test_support::test_config();
@@ -636,6 +648,7 @@ mod tests {
         assert!(matches!(outcome, PaneExit::Restarted | PaneExit::Held));
     }
 
+    #[cfg(unix)]
     fn double_click_word(word_chars: &str, text: &str, col: u16) -> Option<String> {
         let mut config = crate::test_support::test_config();
         config.terminal.shell = "/bin/sh".into();
@@ -647,6 +660,7 @@ mod tests {
         pane.vt.selected_text()
     }
 
+    #[cfg(unix)]
     #[test]
     fn configured_word_chars_decide_what_a_double_click_selects_in_a_real_pane() {
         assert_eq!(
@@ -660,6 +674,7 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     fn sh_launch(script: &str, exit_action: Option<monkeyshell_config::ExitAction>) -> PaneLaunch {
         PaneLaunch {
             cwd: None,
@@ -681,6 +696,7 @@ mod tests {
         code
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_pane_with_its_own_command_runs_it_without_the_configured_shell() {
         let mut config = crate::test_support::test_config();
@@ -704,6 +720,7 @@ mod tests {
         assert!(error.to_string().contains("command-xyz"), "{error}");
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_command_pane_closes_on_exit_by_default_even_when_the_config_says_hold() {
         let mut config = crate::test_support::test_config();
@@ -713,6 +730,7 @@ mod tests {
         assert_eq!(pane.handle_exit(0, &config), PaneExit::Close);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_command_pane_with_hold_stays_open_with_its_exit_code() {
         let config = crate::test_support::test_config();
@@ -724,6 +742,7 @@ mod tests {
         assert_eq!(pane.exit_code, Some(5));
     }
 
+    #[cfg(unix)]
     #[test]
     fn restarting_a_command_pane_reruns_the_same_command() {
         let config = crate::test_support::test_config();
@@ -784,6 +803,7 @@ mod tests {
         assert!(plan.launch.spec.is_none());
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_shell_command_runs_with_dash_c_in_the_configured_shell() {
         let config = crate::test_support::test_config();
@@ -794,6 +814,7 @@ mod tests {
         assert_eq!(spec.argv[1..], ["-c", "echo a; echo b"]);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_working_directory_that_is_not_a_directory_warns_and_uses_the_default() {
         let config = crate::test_support::test_config();

@@ -3212,6 +3212,7 @@ mod resize_tests {
         assert_eq!(effective_resize(None, event), event);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_resized_event_relays_out_with_the_event_size_when_there_is_no_window() {
         let mut app = crate::test_support::test_app("resize");
