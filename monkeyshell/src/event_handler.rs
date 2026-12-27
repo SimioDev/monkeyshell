@@ -79,6 +79,8 @@ impl ApplicationHandler<crate::wake::AppEvent> for App {
         self.drain_control_requests();
         self.drain_single_instance();
         self.tick_config_reload(Instant::now());
+        let image_pasted = self.poll_image_paste();
+        self.tick_image_cleanup(Instant::now());
         self.flush_dropped_files();
         self.expire_ui_waiters(Instant::now());
         if self.quit_requested {

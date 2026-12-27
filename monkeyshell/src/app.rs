@@ -105,6 +105,10 @@ pub(crate) struct App {
     pub(crate) config_path: PathBuf,
     pub(crate) config_watch: crate::config_reload::ConfigWatch,
     pub(crate) config_on_disk_invalid: bool,
+    pub(crate) image_job: Option<crate::clipboard_image::ImagePasteJob>,
+    pub(crate) image_source: std::sync::Arc<dyn crate::clipboard_image::ClipboardImageSource>,
+    pub(crate) image_store: std::sync::Arc<crate::clipboard_image::ImageStore>,
+    pub(crate) image_cleanup_next: Instant,
     pub(crate) profiles_dir: PathBuf,
     pub(crate) profile_new_name: String,
     pub(crate) profile_rename_target: Option<String>,
@@ -383,6 +387,10 @@ preferences_focus_search: false,
             activity_log: VecDeque::new(),
             config_notice: None,
         config_on_disk_invalid: false,
+        image_job: None,
+        image_source: std::sync::Arc::new(crate::clipboard_image::default_image_source()),
+        image_store: std::sync::Arc::new(crate::clipboard_image::ImageStore::default_location()),
+        image_cleanup_next: Instant::now() + crate::clipboard_image::CLEANUP_INTERVAL,
             touch_tracker: TouchTracker::default(),
             touch_pressed: false,
             touch_scrolling: false,
@@ -608,6 +616,7 @@ close_dont_ask_again: false,
                 }
                 return;
             }
+        let mut want_image = false;
         match action {
             MenuAction::Copy => {
                 if let Some(text) = pane.vt.selected_text().filter(|t| !t.is_empty()) {
@@ -615,7 +624,9 @@ close_dont_ask_again: false,
                 }
             }
             MenuAction::Paste => {
-                if let Some(text) = read_clipboard(&mut self.clipboard) {
+                let text = read_clipboard(&mut self.clipboard).filter(|text| !text.is_empty());
+                want_image = text.is_none();
+                if let Some(text) = text {
                     if pane.vt.has_selection() {
                         pane.vt.clear_selection();
                         self.selection_dirty = true;
@@ -651,6 +662,9 @@ close_dont_ask_again: false,
             | MenuAction::CopyLink
             | MenuAction::PluginAction(_)
             | MenuAction::CloseTab => unreachable!(),
+        }
+        if want_image {
+            self.start_image_paste(pane_id);
         }
     }
 
@@ -1719,7 +1733,11 @@ close_dont_ask_again: false,
                 }
             }
             KeyAction::PasteClipboard => {
-                if let Some(text) = read_clipboard(&mut self.clipboard)
+                let text = read_clipboard(&mut self.clipboard).filter(|text| !text.is_empty());
+                if text.is_none() {
+                    self.start_image_paste(pane_id);
+                }
+                if let Some(text) = text
                     && let Some(pane) = self.panes.get_mut(&pane_id)
                 {
                     if pane.vt.has_selection() {

@@ -80,6 +80,9 @@ mod tests {
         for mode in FocusMode::ALL {
             assert_eq!(focus_mode_text(mode), mode.label());
         }
+        for mode in monkeyshell_config::PasteImages::ALL {
+            assert_eq!(paste_images_text(mode), mode.label());
+        }
         for shape in CursorShapeSetting::ALL {
             assert_eq!(cursor_shape_text(shape), shape.label());
         }

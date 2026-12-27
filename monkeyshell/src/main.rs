@@ -961,6 +961,7 @@ fn run() -> i32 {
         eprintln!("monkeyshell: {warning}");
     }
     app.single_instance = instance;
+    clipboard_image::spawn_cleanup(app.image_store.clone());
     wake::install(event_loop.create_proxy());
     app.start_pty_watch();
     app.config_notice = config_issue;
