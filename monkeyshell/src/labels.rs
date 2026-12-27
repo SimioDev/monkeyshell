@@ -16,6 +16,21 @@ pub(crate) fn focus_mode_text(mode: FocusMode) -> &'static str {
     })
 }
 
+pub(crate) fn paste_images_text(mode: monkeyshell_config::PasteImages) -> &'static str {
+    tr(match mode {
+        monkeyshell_config::PasteImages::Path => "prefs.paste_images_path",
+        monkeyshell_config::PasteImages::Off => "prefs.paste_images_off",
+    })
+}
+
+pub(crate) fn completion_mode_text(mode: monkeyshell_config::CompletionMode) -> &'static str {
+    tr(match mode {
+        monkeyshell_config::CompletionMode::Off => "prefs.completion_mode_off",
+        monkeyshell_config::CompletionMode::OnDemand => "prefs.completion_mode_on_demand",
+        monkeyshell_config::CompletionMode::Auto => "prefs.completion_mode_auto",
+    })
+}
+
 pub(crate) fn cursor_shape_text(shape: CursorShapeSetting) -> &'static str {
     tr(match shape {
         CursorShapeSetting::Block => "cursor_shape.block",

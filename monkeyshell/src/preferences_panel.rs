@@ -56,6 +56,16 @@ pub(crate) const SETTINGS: &[SettingEntry] = &[
     entry(2, "prefs.disable_middle_click_paste", Some("prefs.disable_middle_click_paste_desc")),
     entry(2, "prefs.pane_focus", Some("prefs.pane_focus_desc")),
     entry(2, "prefs.ime", Some("prefs.ime_desc")),
+    entry(2, "prefs.paste_images", Some("prefs.paste_images_desc")),
+    entry(2, "prefs.completion_mode", Some("prefs.completion_mode_desc")),
+    entry(2, "prefs.completion_max", Some("prefs.completion_max_desc")),
+    entry(2, "prefs.completion_git", Some("prefs.completion_git_desc")),
+    entry(2, "prefs.completion_npm", Some("prefs.completion_npm_desc")),
+    entry(2, "prefs.completion_make", Some("prefs.completion_make_desc")),
+    entry(2, "prefs.completion_cargo", Some("prefs.completion_cargo_desc")),
+    entry(2, "prefs.completion_ssh", Some("prefs.completion_ssh_desc")),
+    entry(2, "prefs.completion_kube", Some("prefs.completion_kube_desc")),
+    entry(2, "prefs.completion_paths", Some("prefs.completion_paths_desc")),
     entry(3, "prefs.agent_status_indicator", Some("prefs.agent_status_indicator_desc")),
     entry(3, "prefs.external_input_flash", Some("prefs.external_input_flash_desc")),
     entry(3, "prefs.desktop_notifications_on_agent_status_change", None),
@@ -171,6 +181,7 @@ struct Draft {
     selection: Option<[u8; 3]>,
     features: monkeyshell_config::Features,
     terminal: monkeyshell_config::TerminalSettings,
+    completion: monkeyshell_config::CompletionSettings,
     appearance: monkeyshell_config::Appearance,
     palette_preset_selected: usize,
     assistant_model_text: String,
@@ -357,6 +368,51 @@ fn page_terminal(ui: &mut egui::Ui, d: &mut Draft) {
             190.0,
         );
         prefs::switch_row(ui, tr("prefs.ime"), Some(tr("prefs.ime_desc")), &mut t.ime);
+        let image_modes: Vec<(monkeyshell_config::PasteImages, String)> = monkeyshell_config::PasteImages::ALL
+            .iter()
+            .map(|mode| (*mode, crate::labels::paste_images_text(*mode).to_string()))
+            .collect();
+        prefs::select_row(
+            ui,
+            tr("prefs.paste_images"),
+            Some(tr("prefs.paste_images_desc")),
+            "terminal_paste_images",
+            &mut t.paste_images,
+            &image_modes,
+            230.0,
+        );
+    });
+    let c = &mut d.completion;
+    prefs::group(ui, Some(tr("prefs.group_completion")), |ui| {
+        let modes: Vec<(monkeyshell_config::CompletionMode, String)> = monkeyshell_config::CompletionMode::ALL
+            .iter()
+            .map(|mode| (*mode, crate::labels::completion_mode_text(*mode).to_string()))
+            .collect();
+        prefs::select_row(
+            ui,
+            tr("prefs.completion_mode"),
+            Some(tr("prefs.completion_mode_desc")),
+            "completion_mode",
+            &mut c.mode,
+            &modes,
+            170.0,
+        );
+        prefs::stepper_row(
+            ui,
+            tr("prefs.completion_max"),
+            Some(tr("prefs.completion_max_desc")),
+            &mut c.max_results,
+            monkeyshell_config::MIN_COMPLETION_RESULTS..=monkeyshell_config::MAX_COMPLETION_RESULTS,
+            1.0,
+            "",
+        );
+        prefs::switch_row(ui, tr("prefs.completion_git"), Some(tr("prefs.completion_git_desc")), &mut c.sources.git);
+        prefs::switch_row(ui, tr("prefs.completion_npm"), Some(tr("prefs.completion_npm_desc")), &mut c.sources.npm);
+        prefs::switch_row(ui, tr("prefs.completion_make"), Some(tr("prefs.completion_make_desc")), &mut c.sources.make);
+        prefs::switch_row(ui, tr("prefs.completion_cargo"), Some(tr("prefs.completion_cargo_desc")), &mut c.sources.cargo);
+        prefs::switch_row(ui, tr("prefs.completion_ssh"), Some(tr("prefs.completion_ssh_desc")), &mut c.sources.ssh);
+        prefs::switch_row(ui, tr("prefs.completion_kube"), Some(tr("prefs.completion_kube_desc")), &mut c.sources.kube);
+        prefs::switch_row(ui, tr("prefs.completion_paths"), Some(tr("prefs.completion_paths_desc")), &mut c.sources.paths);
     });
 }
 
@@ -1057,6 +1113,7 @@ impl App {
             selection: self.config.colors.selection_background.map(rgb),
             features: self.config.features,
             terminal: self.config.terminal.clone(),
+            completion: self.config.completion,
             appearance: self.config.appearance,
             palette_preset_selected: self.palette_preset_selected,
             assistant_model_text: self.config.assistant.model.clone().unwrap_or_default(),
@@ -1383,6 +1440,10 @@ impl App {
             self.apply_appearance_change();
         }
 
+        if d.completion != self.config.completion {
+            self.config.completion = d.completion;
+            self.close_completion();
+        }
         if d.terminal != self.config.terminal {
             self.config.terminal = d.terminal.sanitized();
             self.config.features.bell_flash = self.config.terminal.bell.visual;
