@@ -328,7 +328,7 @@ impl Backend {
         }
     }
 
-    pub(super) fn get_args<'a>(self, mime: &'a str) -> Vec<&'a str> {
+    pub(super) fn get_args(self, mime: &str) -> Vec<&str> {
         match self {
             Backend::WlPaste => vec!["--no-newline", "--type", mime],
             Backend::Xclip => vec!["-selection", "clipboard", "-t", mime, "-o"],
