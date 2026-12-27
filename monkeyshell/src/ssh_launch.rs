@@ -124,9 +124,6 @@ impl App {
 
     pub(crate) fn duplicate_ssh_line(&self, pane: PaneId, proc_root: &Path) -> Option<Vec<String>> {
         let pane = self.panes.get(&pane)?;
-        if !pane.pty.has_foreground_job() {
-            return None;
-        }
         ssh_line_of_group(proc_root, pane.pty.foreground_pgid()?)
     }
 
@@ -320,6 +317,27 @@ mod tests {
         bad.host = "a;b".into();
         app.config.ssh.hosts.push(bad);
         assert!(app.ssh_palette_entries().is_empty());
+    }
+
+    #[test]
+    fn a_pane_whose_root_process_is_ssh_is_detected_as_a_remote_session() {
+        let mut app = test_app("sshroot");
+        let spec = SpawnSpec::new("/bin/sleep", vec![OsString::from("ssh"), OsString::from("30")]);
+        let launch = PaneLaunch { cwd: None, spec: Some(spec), exit_action: Some(ExitAction::Hold) };
+        let index = app.new_tab_with(&launch, Some("root-ssh")).unwrap();
+        let pane_id = app.tabs[index].focused;
+        let settings = app.config.agents.clone();
+        let found = wait_until(test_timeout(), || {
+            let pane = app.panes.get_mut(&pane_id).unwrap();
+            pane.agent_tracker = Default::default();
+            pane.refresh_agent(&settings, std::time::Instant::now());
+            pane.agent_tracker.remote().is_some()
+        });
+        assert!(found);
+        let label = app.panes[&pane_id].agent_tracker.remote().unwrap().label();
+        assert_eq!(label, "ssh \u{b7} 30");
+        let snapshots = app.agent_snapshots();
+        assert!(snapshots.iter().any(|snapshot| snapshot.remote.as_deref() == Some("ssh \u{b7} 30")));
     }
 
     #[test]

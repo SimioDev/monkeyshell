@@ -196,7 +196,8 @@ impl Pane {
             return;
         }
         self.agent_tracker.mark_polled(now);
-        let job = if self.pty.has_foreground_job() { self.pty.foreground_pgid() } else { None };
+        let root_is_command = self.launch.as_ref().is_some_and(|launch| launch.spec.is_some()) && self.exit_code.is_none();
+        let job = if self.pty.has_foreground_job() || root_is_command { self.pty.foreground_pgid() } else { None };
         if self.agent_tracker.poll(job, settings, Path::new("/proc")) {
             self.vt.drop_transient_agent_status();
         }
