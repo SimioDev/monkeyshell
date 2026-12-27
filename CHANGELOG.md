@@ -2,6 +2,11 @@
 
 All notable changes to MonkeyShell are listed here. The project follows semantic versioning while it is below 1.0: minor versions may change behavior.
 
+## Unreleased
+
+- Added: first step of the Windows and macOS port (Experimental). A new `monkeyshell_platform` crate gathers the operating system calls (directories, private file modes, procfs inspection, peer credentials, instance lock, notifications, opening URLs) with Unix implementations and `PlatformError::Unsupported` stubs elsewhere, the pty crate has an Unsupported backend off Unix, and the workspace and its tests now type check for `x86_64-pc-windows-msvc`, `aarch64-apple-darwin` and `x86_64-apple-darwin`. A new workflow `ci-platforms.yml` builds them on GitHub runners without blocking Linux CI. Nothing is published for these platforms and they cannot start a shell yet; Linux behavior is unchanged. See `docs/platforms.md`.
+- Changed: tests that need a Unix shell, symlinks, Unix permissions or procfs are marked `#[cfg(unix)]` or `#[cfg(target_os = "linux")]`; on Linux every test still runs.
+
 ## 0.8.0 - 2026-12-26
 
 - Added: live config reload. `[features] config_hot_reload` (default `true`, switch in Preferences, Features) makes a running window apply edits to the config file within about a second: fonts, colors and palette, cursor, ligatures, shortcuts, language and `[ui]`, `[features]`, terminal behaviour (scrollback for existing panes, bell, copy and paste, focus, IME), `[assistant]` and `[agents]`. Shell, command, working directory and exit action apply to new panes; `control_socket` and command line options need a restart. A file that is invalid keeps the last valid settings, shows a notice with the reason and the line, and is never overwritten or moved to `.broken` by a reload. Saves made by the app itself are ignored, editors that save by rename are detected and a half written file is not read. See `docs/config.md`.

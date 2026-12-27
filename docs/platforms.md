@@ -1,0 +1,56 @@
+# Platforms
+
+| Platform | Status | What you get today |
+|---|---|---|
+| Linux (GNOME, Wayland and X11) | Stable | Everything: release tarball, `.deb`, AUR, `monkeyshell update`. |
+| Windows 10 1809+ / 11 (x86_64) | Experimental | The code compiles in CI. No usable terminal yet. |
+| macOS 14+ (Apple Silicon and Intel) | Experimental | The code compiles in CI. No usable terminal yet. |
+
+Experimental means: it builds and its pure logic tests run in CI on real GitHub runners, nobody has tested it by hand, and nothing is published for it. Windows and macOS builds will always be unsigned and unnotarized; the project spends no money on signing, accounts or services.
+
+## What works today on Windows and macOS
+
+- The whole workspace type checks, including the tests, for `x86_64-pc-windows-msvc`, `aarch64-apple-darwin` and `x86_64-apple-darwin` (workflow `ci-platforms.yml`, which never blocks Linux CI or a release).
+- Tests of pure logic (VT parsing, config, layout, completion parsing, plugin manifests, SSH host parsing) run on the Windows and Apple Silicon runners.
+- Config path (`%APPDATA%\monkeyshell\monkeyshell.toml` on Windows, `~/.config/monkeyshell/monkeyshell.toml` on macOS), opening links, and the file permission helpers.
+
+## What does not work yet
+
+- Starting a shell. The pseudoterminal backend is Unix only: on macOS it is written but never run, and on Windows `Pty::spawn` returns `platform not supported yet: pty`, so the app exits with that message instead of opening a window.
+- The control socket and one window per user (single instance): unavailable on Windows, so every start is its own instance.
+- Foreground job detection, agent detection and "Duplicate SSH session" (they read `/proc`), desktop notifications, the bell sound, image paste from the clipboard through `wl-paste` or `xclip`, the primary selection, and metrics in `ui_state`.
+- Windows keyboards that use AltGr, `Cmd` shortcuts and Option as Alt on macOS, bundled fonts, installers, `monkeyshell update`.
+
+All of these are on the roadmap in `docs/superpowers/specs/2026-12-26-cross-platform-port.md`. Phase 0 (this state) only makes the code compile. Phase 1 brings the terminal up (a pseudoterminal on ConPTY and forkpty, fonts, keyboard).
+
+## How the code is organized
+
+`monkeyshell_platform` holds everything that depends on the operating system: errors (`PlatformError::Unsupported`), directories, private file modes, procfs inspection, peer credential checks, the instance lock, notifications, opening URLs, random bytes and exit codes. On Linux and other Unix systems it has real implementations; on Windows and macOS each function either works, does nothing harmful, or returns `PlatformError::Unsupported`. Other crates never use `nix`, `libc` or `std::os::unix` directly, except Unix-only backends (`monkeyshell_pty/src/unix.rs`, `control_socket.rs`, `single_instance.rs`) selected with `cfg`.
+
+Tests that assume a Unix shell, symlinks or Unix permissions carry `#[cfg(unix)]`, and those that read procfs carry `#[cfg(target_os = "linux")]`.
+
+## Helping to test
+
+If you have a Windows or macOS machine, you can help without writing code. Until Phase 1 lands there is nothing to run, so for now the useful report is a build log:
+
+1. Install Rust with `rustup`, clone the repository and run `cargo build --workspace` and `cargo test --workspace --exclude monkeyshell_renderer`.
+2. Open an issue with the OS version, CPU, GPU and the full output of any failure.
+
+When a build with a working terminal exists, this checklist will be the acceptance test (it comes from the port spec):
+
+1. Install, start, and uninstall leaving no processes or files behind.
+2. Open the default shell (`pwsh`, `powershell` or `cmd` on Windows, `zsh` on macOS); `echo ñ ü 日本 😀` renders correctly.
+3. Ctrl+C interrupts `ping` or `sleep`; arrows, Tab, Home, End and Alt+b/f work in the shell.
+4. On a non-English keyboard, type `@ \ { } [ ] ~ |` (AltGr on Windows, Option on macOS).
+5. Copy and paste text and an image; pasting 1 MB does not freeze the window.
+6. An input method editor (Japanese, Chinese, emoji picker) shows candidates next to the cursor.
+7. A full-screen program (`vim`, `nvim`, `less`, `htop`) opens and closes; 24-bit colors render.
+8. With two monitors at different DPI the cell size stays consistent.
+9. Starting `monkeyshell` a second time opens a tab in the running window.
+10. A finished long command shows a notification and a clickable link opens the browser.
+11. Editing the config file reloads it live and an invalid value never breaks the window.
+12. `cat` of a 100 MB file finishes without freezing; report the time.
+13. Closing a window with a foreground job asks for confirmation.
+14. Windows: `wsl` opens a distribution. macOS: downloading the `.dmg` from a browser needs right click, Open (or `xattr -d com.apple.quarantine`), because the binary is not notarized.
+
+Report OS and version, GPU, CPU and the log.
