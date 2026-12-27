@@ -590,6 +590,18 @@ close_dont_ask_again: false,
                 }
                 return;
             }
+            MenuAction::DuplicateSshSession => {
+                if let Some(pane_id) = self.tabs.get(self.active_tab).map(|tab| tab.focused) {
+                    self.duplicate_ssh_session(pane_id);
+                }
+                return;
+            }
+            MenuAction::ReconnectSsh => {
+                if let Some(pane_id) = self.tabs.get(self.active_tab).map(|tab| tab.focused) {
+                    self.reconnect_ssh(pane_id);
+                }
+                return;
+            }
             MenuAction::CloseTab => {
                 if let Some(index) = menu.target_tab {
                     self.request_close_tab(index);
@@ -604,18 +616,6 @@ close_dont_ask_again: false,
         let Some(pane) = self.panes.get_mut(&pane_id) else {
             return;
         };
-            MenuAction::DuplicateSshSession => {
-                if let Some(pane_id) = self.tabs.get(self.active_tab).map(|tab| tab.focused) {
-                    self.duplicate_ssh_session(pane_id);
-                }
-                return;
-            }
-            MenuAction::ReconnectSsh => {
-                if let Some(pane_id) = self.tabs.get(self.active_tab).map(|tab| tab.focused) {
-                    self.reconnect_ssh(pane_id);
-                }
-                return;
-            }
         let mut want_image = false;
         match action {
             MenuAction::Copy => {
@@ -661,6 +661,8 @@ close_dont_ask_again: false,
             | MenuAction::OpenLink
             | MenuAction::CopyLink
             | MenuAction::PluginAction(_)
+            | MenuAction::DuplicateSshSession
+            | MenuAction::ReconnectSsh
             | MenuAction::CloseTab => unreachable!(),
         }
         if want_image {
@@ -681,8 +683,6 @@ close_dont_ask_again: false,
         self.preferences_open = false;
         self.preferences_dirty = true;
         self.keybinding_capture = None;
-            | MenuAction::DuplicateSshSession
-            | MenuAction::ReconnectSsh
         self.keybinding_last_swap = None;
         self.persist_config();
     }

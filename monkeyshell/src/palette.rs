@@ -106,8 +106,8 @@ impl PaletteEntry {
         use monkeyshell_ui::icons::Icon;
         match &self.command {
             PaletteCommand::Plugin { .. } => Icon::Plug,
-            PaletteCommand::Action(action) => match action {
             PaletteCommand::Ssh(_) | PaletteCommand::SshQuick(_) => Icon::Server,
+            PaletteCommand::Action(action) => match action {
                 KeyAction::CopySelection | KeyAction::CopyLastOutput => Icon::Copy,
                 KeyAction::PasteClipboard => Icon::Paste,
                 KeyAction::ClosePane => Icon::X,
@@ -259,9 +259,9 @@ impl App {
                 action_id: entry.action_id,
             },
         }));
+        entries.extend(self.ssh_palette_entries());
         entries
     }
-        entries.extend(self.ssh_palette_entries());
 
     pub(crate) fn another_modal_is_open(&self) -> bool {
         self.preferences_open
@@ -308,9 +308,9 @@ impl App {
 
     pub(crate) fn set_palette_query(&mut self, query: &str) {
         self.palette_query = query.to_string();
+        self.sync_quick_connect_entry();
         self.palette_selected = 0;
         self.clamp_palette_selection();
-        self.sync_quick_connect_entry();
     }
 
     pub(crate) fn execute_palette_entry(&mut self, index: usize) {
@@ -322,9 +322,9 @@ impl App {
         match entry.command {
             PaletteCommand::Action(action) => self.palette_pending_action = Some(action),
             PaletteCommand::Plugin { plugin_id, action_id } => self.run_plugin_action(&plugin_id, &action_id),
+            PaletteCommand::Ssh(launch) | PaletteCommand::SshQuick(launch) => self.run_ssh_palette_launch(&launch),
         }
     }
-            PaletteCommand::Ssh(launch) | PaletteCommand::SshQuick(launch) => self.run_ssh_palette_launch(&launch),
 }
 
 #[cfg(test)]

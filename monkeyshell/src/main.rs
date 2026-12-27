@@ -38,13 +38,13 @@ mod preferences_panel;
 mod remote_session;
 mod single_instance;
 mod ssh_hosts;
+mod ssh_launch;
+mod ssh_prefs;
 mod plugin_cmd;
 mod update_cmd;
 mod welcome;
 mod plugin_shortcuts;
 mod plugins;
-mod ssh_launch;
-mod ssh_prefs;
 mod saved_layouts;
 mod session;
 mod tab_bar;
@@ -498,6 +498,7 @@ enum PreferencesSection {
     Agents,
     Keybindings,
     Plugins,
+    Ssh,
     About,
 }
 
@@ -512,12 +513,12 @@ impl PreferencesSection {
         PreferencesSection::Agents,
         PreferencesSection::Keybindings,
         PreferencesSection::Plugins,
+        PreferencesSection::Ssh,
         PreferencesSection::About,
     ];
 
     fn label(self) -> &'static str {
         match self {
-        PreferencesSection::Ssh,
             PreferencesSection::Global => monkeyshell_ui::tr("section.global"),
             PreferencesSection::Appearance => monkeyshell_ui::tr("section.appearance"),
             PreferencesSection::Terminal => monkeyshell_ui::tr("section.terminal"),
@@ -527,12 +528,12 @@ impl PreferencesSection {
             PreferencesSection::Agents => monkeyshell_ui::tr("section.agents"),
             PreferencesSection::Keybindings => monkeyshell_ui::tr("section.keybindings"),
             PreferencesSection::Plugins => monkeyshell_ui::tr("section.plugins"),
+            PreferencesSection::Ssh => monkeyshell_ui::tr("section.ssh"),
             PreferencesSection::About => monkeyshell_ui::tr("section.about"),
         }
     }
 }
 
-            PreferencesSection::Ssh => monkeyshell_ui::tr("section.ssh"),
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum ProfileAction {
     Create(String),
@@ -564,12 +565,12 @@ mod preferences_section_tests {
                 PreferencesSection::Agents,
                 PreferencesSection::Keybindings,
                 PreferencesSection::Plugins,
+                PreferencesSection::Ssh,
                 PreferencesSection::About,
             ]
         );
     }
 
-                PreferencesSection::Ssh,
     #[test]
     fn every_section_has_a_distinct_human_readable_label() {
         let labels: Vec<&str> = PreferencesSection::ALL.iter().map(|section| section.label()).collect();
@@ -882,6 +883,14 @@ fn run() -> i32 {
     let (mut config, config_issue) = Config::load_with_issue(&config_path);
     monkeyshell_ui::i18n::set_language(monkeyshell_ui::i18n::system_language(config.ui.language));
 
+    let mut ssh_launch = None;
+    if let Some(cli::Command::Ssh { list, target }) = &cli.command {
+        match ssh_launch::run_cli(*list, target.as_deref(), &config) {
+            Ok(Some(launch)) => ssh_launch = Some(launch),
+            Ok(None) => return 0,
+            Err(code) => return code,
+        }
+    }
     let new_instance = cli.new_instance;
     let mut request = cli.into_launch();
     if let Some(launch) = ssh_launch {
@@ -893,14 +902,6 @@ fn run() -> i32 {
         instance = rendezvous.claim().ok();
     } else {
         match rendezvous.join(&request) {
-    let mut ssh_launch = None;
-    if let Some(cli::Command::Ssh { list, target }) = &cli.command {
-        match ssh_launch::run_cli(*list, target.as_deref(), &config) {
-            Ok(Some(launch)) => ssh_launch = Some(launch),
-            Ok(None) => return 0,
-            Err(code) => return code,
-        }
-    }
             single_instance::Outcome::Forwarded(reply) => match interpret_reply(&reply) {
                 ReplyAction::Exit { code, messages } => {
                     for message in messages {

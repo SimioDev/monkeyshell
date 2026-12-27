@@ -117,9 +117,9 @@ pub(crate) const PAGE_KEYS: [&str; 11] = [
     "section.agents",
     "section.keybindings",
     "section.plugins",
+    "section.ssh",
     "section.about",
 ];
-    "section.ssh",
 
 const ABOUT_ICON_RGBA: &[u8] = include_bytes!("../../assets/icons/monkeyshell-64.rgba");
 
@@ -143,9 +143,9 @@ impl PreferencesSection {
             PreferencesSection::Agents => Icon::Pulse,
             PreferencesSection::Keybindings => Icon::Keyboard,
             PreferencesSection::Plugins => Icon::Plug,
+            PreferencesSection::Ssh => Icon::Server,
             PreferencesSection::About => Icon::Info,
         }
-            PreferencesSection::Ssh => Icon::Server,
     }
 
     fn subtitle(self) -> &'static str {
@@ -159,9 +159,9 @@ impl PreferencesSection {
             PreferencesSection::Agents => tr("prefs.agents_subtitle"),
             PreferencesSection::Keybindings => tr("prefs.click_a_shortcut_then_press_the"),
             PreferencesSection::Plugins => tr("prefs.plugins_subtitle"),
+            PreferencesSection::Ssh => tr("prefs.ssh_subtitle"),
             PreferencesSection::About => tr("prefs.gpu_accelerated_terminal_emulator_for_linux"),
         }
-            PreferencesSection::Ssh => tr("prefs.ssh_subtitle"),
     }
 }
 
@@ -224,9 +224,9 @@ struct Draft {
     agent_launcher_prompt: bool,
     agent_launcher_missing_binary: Option<String>,
     agent_open_requested: Option<PathBuf>,
+    ssh_hosts: Vec<monkeyshell_config::SshHost>,
     profiles: Vec<String>,
     active_profile: Option<String>,
-    ssh_hosts: Vec<monkeyshell_config::SshHost>,
     profile_new_name: String,
     profile_rename_target: Option<String>,
     profile_rename_name: String,
@@ -1003,6 +1003,7 @@ fn render_page(ui: &mut egui::Ui, d: &mut Draft, ctx: &egui::Context) {
         PreferencesSection::Agents => page_agents(ui, d),
         PreferencesSection::Keybindings => page_keybindings(ui, d, ctx),
         PreferencesSection::Plugins => page_plugins(ui, d),
+        PreferencesSection::Ssh => crate::ssh_prefs::show(ui, &mut d.ssh_hosts),
         PreferencesSection::About => page_about(ui, d),
     }
     ui.add_space(metrics::SPACE_5);
@@ -1019,7 +1020,6 @@ fn search_results_view(ui: &mut egui::Ui, d: &mut Draft, hits: &[usize], selecte
         ui.painter().text(
             rect.center() - vec2(0.0, 10.0),
             egui::Align2::CENTER_CENTER,
-        PreferencesSection::Ssh => crate::ssh_prefs::show(ui, &mut d.ssh_hosts),
             tr_args("prefs.search_none", &[("query", &shown)]),
             fonts::body_sized(metrics::TEXT_HEADING),
             color(tokens.text2),
@@ -1156,6 +1156,7 @@ impl App {
             agent_worktrees,
             agent_create_requested: false,
             agent_open_requested: None,
+            ssh_hosts: self.config.ssh.hosts.clone(),
             profiles: monkeyshell_config::list_profiles(&self.profiles_dir),
             active_profile: self.config.active_profile.clone(),
             profile_new_name: self.profile_new_name.clone(),
@@ -1172,7 +1173,6 @@ impl App {
             let popup_open = egui::Popup::is_any_open(ctx);
             let mut page_delta: isize = 0;
             let mut want_search_focus = focus_search;
-            ssh_hosts: self.config.ssh.hosts.clone(),
             let search_id = prefs::search_id();
             let focused = ctx.memory(|memory| memory.focused());
             let results_mode = !d.query.trim().is_empty();
@@ -1481,6 +1481,10 @@ impl App {
             self.apply_colors_change();
         }
 
+        if d.ssh_hosts != self.config.ssh.hosts {
+            self.config.ssh.hosts = d.ssh_hosts;
+            let _ = self.config.save(&self.config_path);
+        }
         if let Some(action) = d.profile_action {
             self.handle_profile_action(action);
         }
@@ -1497,10 +1501,6 @@ impl App {
 mod tests {
     use super::*;
     use monkeyshell_ui::i18n::catalog;
-        if d.ssh_hosts != self.config.ssh.hosts {
-            self.config.ssh.hosts = d.ssh_hosts;
-            let _ = self.config.save(&self.config_path);
-        }
 
     #[test]
     fn every_search_entry_points_at_real_keys_in_both_languages() {

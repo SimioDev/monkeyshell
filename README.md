@@ -191,9 +191,18 @@ language = "auto"           # auto | en | es: interface language; auto follows L
 ```
 
 ### Completion
+
 The optional `[completion]` table controls the environment completion described in [docs/completion.md](docs/completion.md); nothing is written until you change it:
+
+```toml
 [completion]
+mode = "on-demand"          # off | on-demand | auto: auto opens the list after two typed characters and 250 ms of inactivity
+max_results = 12            # 8 to 50
+
 [completion.sources]
+git = true                  # also npm, make, cargo, ssh, kube and paths, each true or false
+```
+
 ### Language
 
 The whole interface (menus, dialogs, Ask AI, Preferences, notices and desktop notifications) is available in English and Spanish. Pick it in Preferences > Global > Language / Idioma; the change applies at once and is saved as `[ui] language`. `auto` (the default) follows the system locale: the first of `LC_ALL`, `LC_MESSAGES`, `LANGUAGE` and `LANG` that is set decides, and a value starting with `es` means Spanish, anything else English. Config keys, shortcuts, logs and `--help` stay in English. See `docs/i18n.md` for the glossary and how to add a language.

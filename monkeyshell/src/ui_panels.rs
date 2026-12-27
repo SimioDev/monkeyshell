@@ -236,7 +236,6 @@ impl App {
         let renderer = self.renderer.as_mut()?;
         let raw_input = renderer.egui_take_input(window);
         let ctx = renderer.egui_context();
-        let ppp = ctx.pixels_per_point();
         let mut toast_output = ToastOutput::default();
         let full_output = ctx.run_pass(raw_input, |ctx| {
             if let Some((rows, selected, anchor)) = completion.as_ref() {
