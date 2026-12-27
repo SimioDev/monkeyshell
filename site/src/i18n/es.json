@@ -1,10 +1,10 @@
 {
   "meta": {
     "title": "MonkeyShell, emulador de terminal con GPU para Linux Wayland",
-    "description": "MonkeyShell es un emulador de terminal con aceleración por GPU para Linux Wayland, escrito en Rust. Paneles divididos con barra de título, paleta de comandos, vista de cambios de git, plugins y un panel de Claude opcional.",
+    "description": "MonkeyShell es un emulador de terminal con aceleración por GPU para Linux Wayland, escrito en Rust. Paneles divididos con barra de título, paleta de comandos, hosts SSH, autocompletado de entorno, vista de cambios de git, plugins y un panel de Ask AI opcional.",
     "ogTitle": "MonkeyShell: paneles de terminal dibujados en la GPU",
     "ogAlt": "Logo de MonkeyShell junto al texto: paneles de terminal dibujados en la GPU.",
-    "appDescription": "Emulador de terminal con aceleración por GPU para Linux y Wayland, escrito en Rust, con paneles divididos y barras de título, paleta de comandos, vista de cambios de git, plugins y un panel de Claude opcional."
+    "appDescription": "Emulador de terminal con aceleración por GPU para Linux y Wayland, escrito en Rust, con paneles divididos y barras de título, paleta de comandos, vista de cambios de git, plugins y hosts SSH, autocompletado de entorno y un panel de Ask AI opcional."
   },
   "a11y": {
     "skip": "Saltar al contenido",
@@ -30,7 +30,7 @@
   },
   "hero": {
     "h1": "Paneles de terminal, dibujados en la&nbsp;GPU",
-    "lede": "MonkeyShell es un emulador de terminal para Linux, dibujado sobre wgpu. Paneles divididos con barra de título, paleta de comandos, vista de diferencias de git, plugins y un panel de Claude que no envía nada hasta que se lo pides. Un solo proceso, sin GTK.",
+    "lede": "MonkeyShell es un emulador de terminal para Linux, dibujado sobre wgpu. Paneles divididos con barra de título, paleta de comandos, hosts SSH, autocompletado de entorno, vista de diferencias de git, plugins y un panel de Ask AI que no envía nada hasta que se lo pides. Un solo proceso, sin GTK.",
     "build": "Compila en modo release, unos minutos.",
     "binary": "¿Prefieres un binario?",
     "download": "Descargar v0.8.0",
@@ -329,7 +329,7 @@
       {
         "small": "Última versión",
         "h": "v0.8.0",
-        "p": "Un comando <code>monkeyshell update</code> que busca la última release y la instala tras verificar su suma de control, el modelo visible antes de que Ask AI envíe nada, una descripción de una línea para 24 preferencias más y una bienvenida única en instalaciones nuevas, sobre los proveedores de Ask AI y los avisos por estado de agente de la 0.7.1."
+        "p": "Hosts SSH de tu <code>~/.ssh/config</code> y propios en la paleta, con <code>monkeyshell ssh</code>; autocompletado de entorno para ramas de git, scripts de npm, objetivos de make, cargo, hosts SSH y contextos de kubectl; recarga de la configuración en caliente con <code>monkeyshell config check</code>; y pegado de imágenes del portapapeles como ruta de archivo para agentes de código."
       },
       {
         "small": "Dirección",
@@ -337,9 +337,9 @@
         "p": "Estado del agente en la barra de título, bloques de comandos con OSC 133 y un socket de control para scripts, para que otras herramientas puedan observar y manejar los panes."
       },
       {
-        "small": "Más adelante, sin fecha",
-        "h": "Imágenes en línea",
-        "p": "Los gráficos de kitty y Sixel todavía no están implementados. Un multiplexor remoto persistente queda fuera del alcance del proyecto; para eso usa tmux."
+        "small": "En curso",
+        "h": "Windows y macOS",
+        "p": "Se preparan versiones experimentales y sin firmar para Windows y macOS, y Linux sigue siendo la plataforma principal. Las sesiones persistentes y los gráficos de kitty llegarán después, sin fecha."
       }
     ]
   },

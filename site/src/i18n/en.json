@@ -1,10 +1,10 @@
 {
   "meta": {
     "title": "MonkeyShell, a GPU terminal emulator for Linux Wayland",
-    "description": "MonkeyShell is a GPU-accelerated terminal emulator for Linux Wayland, written in Rust. Split panes with title bars, a command palette, a git changes view, plugins and an opt-in Claude panel.",
+    "description": "MonkeyShell is a GPU-accelerated terminal emulator for Linux Wayland, written in Rust. Split panes with title bars, a command palette, SSH hosts, environment completion, a git changes view, plugins and an opt-in Ask AI panel.",
     "ogTitle": "MonkeyShell: terminal panes, drawn on the GPU",
     "ogAlt": "MonkeyShell logo next to the text: terminal panes, drawn on the GPU.",
-    "appDescription": "GPU-accelerated terminal emulator for Linux and Wayland, written in Rust, with split panes and title bars, a command palette, a git changes view, plugins and an opt-in Claude panel."
+    "appDescription": "GPU-accelerated terminal emulator for Linux and Wayland, written in Rust, with split panes and title bars, a command palette, a git changes view, plugins and SSH hosts, environment completion and an opt-in Ask AI panel."
   },
   "a11y": {
     "skip": "Skip to content",
@@ -30,7 +30,7 @@
   },
   "hero": {
     "h1": "Terminal panes, drawn on the&nbsp;GPU",
-    "lede": "MonkeyShell is a terminal emulator for Linux, drawn on wgpu. Split panes with title bars, a command palette, a git diff view, plugins and a Claude panel that sends nothing until you ask. One process, no GTK.",
+    "lede": "MonkeyShell is a terminal emulator for Linux, drawn on wgpu. Split panes with title bars, a command palette, SSH hosts, environment completion, a git diff view, plugins and an Ask AI panel that sends nothing until you ask. One process, no GTK.",
     "build": "Builds in release mode, a few minutes.",
     "binary": "Prefer a binary?",
     "download": "Download v0.8.0",
@@ -329,7 +329,7 @@
       {
         "small": "Latest",
         "h": "v0.8.0",
-        "p": "A <code>monkeyshell update</code> command that checks the latest release and installs it after verifying its checksum, the model shown before Ask AI sends anything, a one-line description for 24 more preferences and a one-time welcome for new installs, on top of 0.7.1 Ask AI providers and per-state agent notifications."
+        "p": "SSH hosts from your <code>~/.ssh/config</code> and your own in the palette, with <code>monkeyshell ssh</code>; environment completion for git branches, npm scripts, make targets, cargo, SSH hosts and kube contexts; live config reload with <code>monkeyshell config check</code>; and pasting a clipboard image as a file path for coding agents."
       },
       {
         "small": "Direction",
@@ -337,9 +337,9 @@
         "p": "Agent status in the title bar, command blocks through OSC 133 and a control socket for scripts, so tools can watch and drive panes."
       },
       {
-        "small": "Later, no date",
-        "h": "Inline images",
-        "p": "Kitty graphics and Sixel are not implemented yet. A persistent remote multiplexer is outside the project's scope; use tmux for that."
+        "small": "In progress",
+        "h": "Windows and macOS",
+        "p": "Experimental, unsigned builds for Windows and macOS are being prepared, with Linux staying the main platform. Persistent sessions and Kitty graphics come after that, no date."
       }
     ]
   },
