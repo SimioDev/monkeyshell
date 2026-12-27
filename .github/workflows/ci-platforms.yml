@@ -44,12 +44,12 @@ jobs:
         run: cargo check --workspace --all-targets --locked
       - name: Tests
         if: matrix.run_tests
-        run: cargo test --workspace --exclude monkeyshell_renderer --locked
+        run: cargo test --workspace --exclude monkeyshell_renderer --locked --no-fail-fast
       - name: Build the binary (Windows)
-        if: runner.os == 'Windows'
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
         run: cargo build -p monkeyshell --locked
       - name: Smoke test the binary (Windows)
-        if: runner.os == 'Windows'
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
         shell: pwsh
         run: |
           $exe = "target\debug\monkeyshell.exe"
@@ -61,5 +61,5 @@ jobs:
           & $exe plugin list
           if ($LASTEXITCODE -ne 0) { throw "plugin list failed" }
       - name: ConPTY integration tests (Windows)
-        if: runner.os == 'Windows'
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
         run: cargo test -p monkeyshell_pty --test windows_conpty --locked -- --test-threads=1 --nocapture
