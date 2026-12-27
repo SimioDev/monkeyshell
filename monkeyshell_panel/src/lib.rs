@@ -1,5 +1,4 @@
 use std::io::{self, Read, Write};
-use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -329,10 +328,7 @@ pub fn sanitize_reply_language(raw: &str) -> Option<String> {
 }
 
 pub fn binary_is_available(binary: &str) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    let is_executable = |path: &std::path::Path| {
-        path.metadata().map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0).unwrap_or(false)
-    };
+    let is_executable = |path: &std::path::Path| monkeyshell_platform::fs_private::is_executable(path);
     if binary.is_empty() {
         return false;
     }
@@ -435,6 +431,10 @@ fn push_valid_utf8(pending: &mut Vec<u8>, tx: &Sender<AssistantEvent>) {
     }
 }
 
+fn kill_group(group: u32) {
+    let _ = monkeyshell_platform::process::kill_process_group(group);
+}
+
 fn spawn_with_retry(spec: &CommandSpec) -> io::Result<Child> {
     let mut attempt = 0;
     loop {
@@ -443,8 +443,8 @@ fn spawn_with_retry(spec: &CommandSpec) -> io::Result<Child> {
             .args(&spec.args)
             .stdin(if spec.stdin.is_some() { Stdio::piped() } else { Stdio::null() })
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .process_group(0);
+            .stderr(Stdio::piped());
+        monkeyshell_platform::process::configure_process_group(&mut command);
         if spec.clean_env {
             command.env_clear();
             command.envs(filtered_env(std::env::vars_os()));
@@ -512,7 +512,7 @@ impl AssistantRun {
         }
         let stdout = child.stdout.take();
         let stderr = child.stderr.take();
-        let group = child.id() as libc::pid_t;
+        let group = child.id();
         if let Ok(mut slot) = child_slot.lock() {
             *slot = Some(child);
         }
@@ -523,9 +523,7 @@ impl AssistantRun {
             thread::spawn(move || {
                 if let Err(RecvTimeoutError::Timeout) = done_rx.recv_timeout(limit) {
                     flag.store(true, Ordering::SeqCst);
-                    unsafe {
-                        libc::killpg(group, libc::SIGKILL);
-                    }
+                    kill_group(group);
                 }
             });
         }
@@ -560,9 +558,7 @@ impl AssistantRun {
                             }
                             if allowed < n {
                                 truncated = true;
-                                unsafe {
-                                    libc::killpg(group, libc::SIGKILL);
-                                }
+                                kill_group(group);
                                 break;
                             }
                         }
@@ -573,9 +569,7 @@ impl AssistantRun {
                             push_valid_utf8(&mut pending, &tx);
                             if allowed < n {
                                 truncated = true;
-                                unsafe {
-                                    libc::killpg(group, libc::SIGKILL);
-                                }
+                                kill_group(group);
                                 break;
                             }
                         }
@@ -617,10 +611,8 @@ impl AssistantRun {
         if let Ok(mut slot) = self.child.lock()
             && let Some(child) = slot.as_mut()
         {
-            let group = child.id() as libc::pid_t;
-            unsafe {
-                libc::killpg(group, libc::SIGKILL);
-            }
+            let group = child.id();
+            kill_group(group);
             let _ = child.kill();
         }
     }
@@ -635,9 +627,11 @@ impl Drop for AssistantRun {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;
     use std::time::{Duration, Instant};
 
+    #[cfg(unix)]
     fn fake_binary(tag: &str, script_body: &str) -> String {
         let dir = std::env::temp_dir().join(format!("monkeyshell_panel_{tag}_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -669,11 +663,13 @@ mod tests {
             .collect()
     }
 
+    #[cfg(unix)]
     const STREAM_OK: &str = "echo '{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-sonnet-5-5\"}'\n\
 echo '{\"type\":\"stream_event\",\"event\":{\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"hello \"}}}'\n\
 echo '{\"type\":\"stream_event\",\"event\":{\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"from claude\"}}}'\n\
 echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\"duration_ms\":900,\"total_cost_usd\":0.0026,\"usage\":{\"input_tokens\":2,\"cache_creation_input_tokens\":571,\"cache_read_input_tokens\":2350,\"output_tokens\":11},\"modelUsage\":{\"claude-sonnet-5-5\":{\"costUSD\":0.0026,\"contextWindow\":1000000}}}'";
 
+    #[cfg(unix)]
     #[test]
     fn streams_stream_json_and_reports_text_model_and_usage() {
         let bin = fake_binary("ok", STREAM_OK);
@@ -693,6 +689,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         assert_eq!(events.last(), Some(&AssistantEvent::Finished { success: true }));
     }
 
+    #[cfg(unix)]
     #[test]
     fn passes_the_prompt_and_the_hardening_flags_without_shell_interpretation() {
         let bin = fake_binary("args", "for a in \"$@\"; do printf '%s\\n' \"$a\"; done");
@@ -722,6 +719,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         assert!(!ask_args("p", None).iter().any(|a| a == "--model"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_stream_with_an_error_result_fails_with_its_message() {
         let bin = fake_binary(
@@ -734,6 +732,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         assert!(events.contains(&AssistantEvent::Failed("Not logged in".to_string())));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_failing_command_reports_stderr_as_the_failure() {
         let bin = fake_binary("fail", "echo \"not logged in\" >&2\nexit 1");
@@ -742,6 +741,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         assert_eq!(events.last(), Some(&AssistantEvent::Failed("not logged in".to_string())));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_failing_command_without_stderr_is_finished_unsuccessfully() {
         let bin = fake_binary("silent_fail", "exit 3");
@@ -760,6 +760,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn cancel_kills_a_long_running_process() {
         let bin = fake_binary("slow", "echo started\nsleep 30\necho never");
@@ -779,6 +780,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         assert!(!joined_text(&events).contains("never"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn multibyte_characters_split_across_reads_are_not_corrupted_in_plain_commands() {
         let bin = fake_binary("utf8", "printf 'caf\\303'\nsleep 0.2\nprintf '\\251 ok'");
@@ -904,6 +906,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         assert_eq!(exit_status_sentence(None), "Its exit status is unknown.");
     }
 
+    #[cfg(unix)]
     #[test]
     fn binary_availability_checks_paths_and_the_executable_bit() {
         let dir = std::env::temp_dir().join(format!("monkeyshell_panel_bin_{}", std::process::id()));
@@ -932,6 +935,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         assert!(prompt.chars().count() < MAX_BLOCK_CHARS + 1_000);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_command_receives_stdin_runs_in_its_cwd_and_sees_its_env() {
         let dir = std::env::temp_dir().join(format!("monkeyshell_panel_spec_{}", std::process::id()));
@@ -954,6 +958,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         assert!(text.contains("hello from the terminal"), "{text}");
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_command_that_ignores_a_large_stdin_does_not_deadlock() {
         let binary = fake_binary("ignorestdin", "echo done");
@@ -1113,10 +1118,12 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         assert_eq!(zero.context_percent(), None);
     }
 
+    #[cfg(unix)]
     fn sh(script: &str) -> CommandSpec {
         CommandSpec { program: "/bin/sh".to_string(), args: vec!["-c".to_string(), script.to_string()], ..CommandSpec::default() }
     }
 
+    #[cfg(target_os = "linux")]
     fn process_alive(pid: i32) -> bool {
         match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
             Ok(stat) => stat.rsplit(')').next().and_then(|rest| rest.trim().chars().next()).is_some_and(|state| state != 'Z'),
@@ -1147,6 +1154,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         assert_eq!(kept, ["PATH", "HOME", "LANG", "LC_ALL", "LC_TIME", "TERM", "USER", "XDG_CONFIG_HOME"]);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_clean_env_run_does_not_inherit_secrets_or_the_runtime_dir_but_keeps_the_contract() {
         unsafe {
@@ -1166,6 +1174,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         assert!(leaky.contains("secret=[hunter2]"), "{leaky}");
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_timeout_kills_the_whole_process_tree() {
         let dir = std::env::temp_dir().join(format!("monkeyshell_panel timeout {}", std::process::id()));
@@ -1186,6 +1195,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         std::fs::remove_dir_all(&dir).ok();
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_run_that_finishes_before_its_timeout_is_not_failed() {
         let mut spec = sh("echo quick");
@@ -1202,6 +1212,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         assert!(FAILURE_CLAUDE_ERROR.starts_with(FAILURE_CODE_PREFIX));
     }
 
+    #[cfg(unix)]
     #[test]
     fn output_over_the_cap_is_cut_and_the_run_is_stopped() {
         let mut spec = sh("yes");
@@ -1212,6 +1223,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         assert!(matches!(events.last(), Some(AssistantEvent::Failed(message)) if *message == failure_output_cap(1000)), "{events:?}");
     }
 
+    #[cfg(unix)]
     #[test]
     fn output_exactly_at_the_cap_is_not_truncated() {
         let mut spec = sh("printf aaaaaaaaaa");
@@ -1221,6 +1233,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         assert!(matches!(events.last(), Some(AssistantEvent::Finished { success: true })), "{events:?}");
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_plugin_folder_and_arguments_with_spaces_work() {
         let dir = std::env::temp_dir().join(format!("monkeyshell panel spaces {}", std::process::id()));

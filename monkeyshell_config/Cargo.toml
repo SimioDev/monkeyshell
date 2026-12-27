@@ -5,6 +5,7 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 
 [dependencies]
+monkeyshell_platform = { path = "../monkeyshell_platform" }
 monkeyshell_vt = { path = "../monkeyshell_vt" }
 serde = { version = "1", features = ["derive"] }
 toml = "1"

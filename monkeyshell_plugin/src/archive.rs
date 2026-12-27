@@ -2,7 +2,6 @@ use std::collections::HashSet;
 use std::fmt;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use zip::write::SimpleFileOptions;
@@ -147,7 +146,7 @@ pub fn extract(archive: &Path, dest: &Path) -> Result<(), ArchiveError> {
             return Err(ArchiveError::TooLarge);
         }
         let executable = entry.unix_mode().is_some_and(|mode| mode & 0o111 != 0);
-        fs::set_permissions(&target, fs::Permissions::from_mode(if executable { 0o755 } else { 0o644 }))?;
+        monkeyshell_platform::fs_private::set_mode(&target, if executable { 0o755 } else { 0o644 })?;
     }
     if !dest.join("plugin.toml").is_file() {
         return Err(ArchiveError::MissingManifest);
@@ -184,7 +183,8 @@ pub fn pack(plugin_dir: &Path, out: &Path) -> Result<(), ArchiveError> {
     let mut writer = ZipWriter::new(File::create(out)?);
     for relative in files {
         let source = plugin_dir.join(&relative);
-        let executable = fs::metadata(&source)?.permissions().mode() & 0o111 != 0;
+        fs::metadata(&source)?;
+        let executable = monkeyshell_platform::fs_private::is_executable(&source);
         let options = SimpleFileOptions::default()
             .compression_method(CompressionMethod::Deflated)
             .unix_permissions(if executable { 0o755 } else { 0o644 });
@@ -200,6 +200,8 @@ pub fn pack(plugin_dir: &Path, out: &Path) -> Result<(), ArchiveError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
+    use std::os::unix::fs::PermissionsExt;
     use tempfile::tempdir;
 
     fn make_zip(path: &Path, entries: &[(&str, &[u8], u32)]) {
@@ -290,6 +292,7 @@ mod tests {
         fs::write(path, body).unwrap();
     }
 
+    #[cfg(unix)]
     #[test]
     fn pack_then_extract_round_trips_files_and_the_executable_bit() {
         let tmp = tempdir().unwrap();
@@ -324,6 +327,7 @@ mod tests {
         assert!(out.join("run.sh").is_file());
     }
 
+    #[cfg(unix)]
     #[test]
     fn entries_that_escape_the_destination_are_rejected_and_write_nothing_outside() {
         let tmp = tempdir().unwrap();
@@ -343,6 +347,7 @@ mod tests {
         assert!(!tmp.path().join("up.txt").exists());
     }
 
+    #[cfg(unix)]
     #[test]
     fn symbolic_links_are_rejected() {
         let tmp = tempdir().unwrap();
@@ -390,6 +395,7 @@ mod tests {
         ));
     }
 
+    #[cfg(unix)]
     #[test]
     fn setuid_setgid_and_sticky_bits_are_never_preserved() {
         let tmp = tempdir().unwrap();

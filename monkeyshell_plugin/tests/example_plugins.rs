@@ -30,8 +30,10 @@ fn every_example_plugin_installs_from_a_folder_and_from_an_exported_archive() {
     assert!(found >= 6);
 }
 
+#[cfg(unix)]
 #[test]
 fn every_example_command_exists_and_is_executable_inside_its_folder() {
+    #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;
     for entry in fs::read_dir(examples_dir()).unwrap() {
         let dir = entry.unwrap().path();

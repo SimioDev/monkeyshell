@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 use std::io;
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
 use monkeyshell_vt::Rgb;
@@ -951,10 +950,8 @@ impl Config {
             .unwrap_or_else(|| "monkeyshell.toml".to_string());
         let tmp_path = dir.join(format!(".{file_name}.tmp-{}", std::process::id()));
 
-        let write_result = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
+        let mut options = std::fs::OpenOptions::new();
+        let write_result = monkeyshell_platform::fs_private::with_mode(options.write(true).create_new(true), 0o600)
             .open(&tmp_path)
             .and_then(|mut file| {
                 use std::io::Write;
