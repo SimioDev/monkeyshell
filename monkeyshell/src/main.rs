@@ -1,4 +1,3 @@
-mod config_cmd;
 mod agent_attention;
 mod agent_detect;
 mod agent_status_cmd;
@@ -9,11 +8,12 @@ mod agents;
 mod agents_panel;
 mod app;
 mod bell;
+mod cli;
 mod clipboard_image;
 mod config_cmd;
-mod cli;
 mod completion;
 mod completion_ui;
+mod config_reload;
 mod branch_cache;
 mod context_menu;
 mod control_socket;
@@ -855,12 +855,12 @@ fn run() -> i32 {
         agent_status_cmd::run(&args);
         return 0;
     }
-    if let Some(cli::Command::Update { check, yes }) = cli.command {
-        let config_path = config_path_from_env();
-        let (config, _) = Config::load_with_issue(&config_path);
     if let Some(cli::Command::Config { action }) = cli.command {
         return config_cmd::run(action, &config_path_from_env());
     }
+    if let Some(cli::Command::Update { check, yes }) = cli.command {
+        let config_path = config_path_from_env();
+        let (config, _) = Config::load_with_issue(&config_path);
         monkeyshell_ui::i18n::set_language(monkeyshell_ui::i18n::system_language(config.ui.language));
         return update_cmd::run(update_cmd::UpdateOptions { check, yes });
     }

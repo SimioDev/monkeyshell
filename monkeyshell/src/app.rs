@@ -1,6 +1,3 @@
-        config_on_disk_invalid: false,
-    pub(crate) config_watch: crate::config_reload::ConfigWatch,
-    pub(crate) config_on_disk_invalid: bool,
 use super::*;
 use monkeyshell_ui::toast::ToastKind;
 use monkeyshell_ui::{tr, tr_args};
@@ -106,6 +103,8 @@ impl BroadcastMode {
 pub(crate) struct App {
     pub(crate) config: Config,
     pub(crate) config_path: PathBuf,
+    pub(crate) config_watch: crate::config_reload::ConfigWatch,
+    pub(crate) config_on_disk_invalid: bool,
     pub(crate) profiles_dir: PathBuf,
     pub(crate) profile_new_name: String,
     pub(crate) profile_rename_target: Option<String>,
@@ -304,12 +303,12 @@ impl App {
 
         App {
             config,
+            config_watch: crate::config_reload::ConfigWatch::new(config_path.clone()),
             config_path,
             profiles_dir,
             profile_new_name: String::new(),
             profile_rename_target: None,
             profile_rename_name: String::new(),
-            config_watch: crate::config_reload::ConfigWatch::new(config_path.clone()),
             window: None,
             renderer: None,
             tabs: vec![tab],
@@ -383,6 +382,7 @@ preferences_focus_search: false,
             control_subscriptions: Vec::new(),
             activity_log: VecDeque::new(),
             config_notice: None,
+        config_on_disk_invalid: false,
             touch_tracker: TouchTracker::default(),
             touch_pressed: false,
             touch_scrolling: false,
