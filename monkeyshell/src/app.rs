@@ -2831,9 +2831,11 @@ close_dont_ask_again: false,
         let bar_width = self.window.as_ref().map_or(0.0, |window| window.inner_size().width as f32);
         let tab_bar = self.tab_bar_for(bar_width);
         let attention = if self.config.features.agent_status_indicator { self.agents_needing_attention() } else { 0 };
+        let scrollbar_draws = self.scrollbar_draws(Instant::now());
         let Some(renderer) = self.renderer.as_mut() else {
             return;
         };
+        renderer.set_scrollbars(scrollbar_draws);
         let Some(window) = self.window.as_ref() else {
             return;
         };

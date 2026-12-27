@@ -7,6 +7,7 @@ mod glyph_cache;
 mod ligatures;
 mod draw_context_menu;
 mod draw_pane_titles;
+mod draw_scrollbars;
 mod draw_panels;
 mod draw_tab_bar;
 mod pipeline;
@@ -358,6 +359,7 @@ pub struct Renderer<'window> {
     focus_border_color: monkeyshell_vt::Rgb,
     ui_accent: monkeyshell_vt::Rgb,
     title_colors: TitleColors,
+    scrollbars: Vec<monkeyshell_ui::scrollbar::ScrollbarDraw>,
     alpha_modes: Vec<wgpu::CompositeAlphaMode>,
     alpha_mode_basis_opaque: bool,
     egui_ctx: egui::Context,
@@ -557,6 +559,7 @@ impl<'window> Renderer<'window> {
             focus_border_color: config.colors.focus_border_color,
             ui_accent: monkeyshell_ui::UiTokens::derive(config).accent,
             title_colors: TitleColors::from_appearance(&config.appearance),
+            scrollbars: Vec::new(),
             alpha_modes,
             alpha_mode_basis_opaque,
             egui_ctx,
@@ -1057,6 +1060,16 @@ impl<'window> Renderer<'window> {
                 color: Self::rgb_to_color(agent_status_color(agent_status), 1.0, self.premultiplied_alpha),
                 shape: [0.0; 4],
             });
+        }
+        if !self.scrollbars.is_empty() && context_menu.is_none() {
+            bg_instances.extend(Self::scrollbar_quads(
+                &self.scrollbars,
+                self.default_bg,
+                self.default_fg,
+                self.focus_border_color,
+                self.premultiplied_alpha,
+                (self.surface_config.width as f32, self.surface_config.height as f32),
+            ));
         }
         let mut custom_glyphs = Self::collect_frame_glyphs(
             self.panel_caches.iter().flat_map(|cache| cache.rows.iter()),

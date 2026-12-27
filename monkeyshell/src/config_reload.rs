@@ -355,6 +355,17 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    fn the_scrollbar_mode_applies_on_reload_and_an_unknown_value_means_auto() {
+        let mut app = app_with_file("reload_scrollbar", "[terminal]\nscrollbar = \"never\"\n");
+        assert!(app.reload_config_from_disk());
+        assert_eq!(app.config.terminal.scrollbar, monkeyshell_config::ScrollbarMode::Never);
+        write(&app.config_path, "[terminal]\nscrollbar = \"sometimes\"\n");
+        assert!(app.reload_config_from_disk());
+        assert_eq!(app.config.terminal.scrollbar, monkeyshell_config::ScrollbarMode::Auto);
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn the_language_switches_without_restart() {
         let mut app = app_with_file("reload_language", "[ui]\nlanguage = \"es\"\n");
         let before = monkeyshell_ui::i18n::language();

@@ -57,6 +57,7 @@ pub(crate) const SETTINGS: &[SettingEntry] = &[
     entry(2, "prefs.pane_focus", Some("prefs.pane_focus_desc")),
     entry(2, "prefs.ime", Some("prefs.ime_desc")),
     entry(2, "prefs.paste_images", Some("prefs.paste_images_desc")),
+    entry(2, "prefs.scrollbar", Some("prefs.scrollbar_desc")),
     entry(2, "prefs.completion_mode", Some("prefs.completion_mode_desc")),
     entry(2, "prefs.session_restore", Some("prefs.session_restore_desc")),
     entry(2, "prefs.completion_max", Some("prefs.completion_max_desc")),
@@ -384,6 +385,19 @@ fn page_terminal(ui: &mut egui::Ui, d: &mut Draft) {
             "terminal_paste_images",
             &mut t.paste_images,
             &image_modes,
+            230.0,
+        );
+        let scrollbar_modes: Vec<(monkeyshell_config::ScrollbarMode, String)> = monkeyshell_config::ScrollbarMode::ALL
+            .iter()
+            .map(|mode| (*mode, crate::labels::scrollbar_mode_text(*mode).to_string()))
+            .collect();
+        prefs::select_row(
+            ui,
+            tr("prefs.scrollbar"),
+            Some(tr("prefs.scrollbar_desc")),
+            "terminal_scrollbar",
+            &mut t.scrollbar,
+            &scrollbar_modes,
             230.0,
         );
     });

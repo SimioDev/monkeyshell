@@ -67,6 +67,7 @@ pub struct Pane {
     pub restart_tracker: RestartTracker,
     pub exit_code: Option<i32>,
     pub launch: Option<PaneLaunch>,
+    pub scrollbar: monkeyshell_ui::scrollbar::ScrollbarState,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -187,6 +188,7 @@ impl Pane {
             font_zoom_accumulator: 0.0,
             scroll_accumulator: 0.0,
             autoscroll_accumulator: 0.0,
+            scrollbar: monkeyshell_ui::scrollbar::ScrollbarState::default(),
             mouse_button_down: false,
             broadcast_group_member: false,
             custom_title: None,

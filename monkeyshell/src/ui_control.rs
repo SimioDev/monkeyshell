@@ -588,6 +588,10 @@ impl App {
                 let drawn_title = crate::pane_titles::pane_title_text(pane);
                 let branch =
                     crate::pane_titles::pane_branch_text(&mut self.branch_cache, branch_enabled, cwd, now);
+                let scrollbar_terminal = rect.map(|rect| {
+                    let terminal = crate::pane_titles::terminal_rect_below_title(rect, title_height);
+                    monkeyshell_ui::scrollbar::Rect::new(terminal.x, terminal.y, terminal.width, terminal.height)
+                });
                 let content = rect.map(|rect| {
                     crate::layout::inset_rect(
                         crate::pane_titles::terminal_rect_below_title(rect, title_height),
@@ -620,6 +624,8 @@ impl App {
                     "has_selection": pane.vt.has_selection(),
                     "prompt_marks": pane.vt.has_prompt_marks(),
                     "editing_line": pane.vt.editing_line(),
+                    "scrollbar": scrollbar_terminal
+                        .map_or(Value::Null, |terminal| self.scrollbar_json(*pane_id, terminal, now)),
                 }));
             }
             tabs_json.push(json!({

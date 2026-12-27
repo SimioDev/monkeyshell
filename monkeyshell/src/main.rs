@@ -28,6 +28,7 @@ mod drop_paste;
 mod open_request;
 mod changes_panel;
 mod event_handler;
+mod scrollbar_ui;
 mod git_changes;
 mod ime;
 mod key_input;

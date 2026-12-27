@@ -315,7 +315,7 @@
             {
               "t": "ul",
               "items": [
-                "<strong>Applied live:</strong> <code>font_family</code>, <code>font_size</code> (a per-pane zoom is reset), <code>[colors]</code> including the palette, <code>[cursor]</code>, <code>[font] ligatures</code>, <code>[keybindings]</code>, <code>[ui]</code> including the language, <code>[features]</code> (except <code>control_socket</code>), <code>[assistant]</code>, <code>[agents]</code> and in <code>[terminal]</code>: <code>scrollback_lines</code> (existing panes), <code>word_chars</code>, <code>bell</code>, the copy and paste switches, <code>confirm_close_running</code>, <code>focus</code>, <code>ime</code> and <code>paste_images</code>.",
+                "<strong>Applied live:</strong> <code>font_family</code>, <code>font_size</code> (a per-pane zoom is reset), <code>[colors]</code> including the palette, <code>[cursor]</code>, <code>[font] ligatures</code>, <code>[keybindings]</code>, <code>[ui]</code> including the language, <code>[features]</code> (except <code>control_socket</code>), <code>[assistant]</code>, <code>[agents]</code> and in <code>[terminal]</code>: <code>scrollback_lines</code> (existing panes), <code>word_chars</code>, <code>bell</code>, the copy and paste switches, <code>confirm_close_running</code>, <code>focus</code>, <code>ime</code>, <code>paste_images</code> and <code>scrollbar</code>.",
                 "<strong>New panes only:</strong> <code>shell</code>, <code>login_shell</code>, <code>command</code>, <code>working_directory</code> and <code>exit_action</code> in <code>[terminal]</code>.",
                 "<strong>Needs a restart:</strong> <code>control_socket</code> and command line options. <code>active_profile</code> updates the name only; the values in the main file win over the profile files.",
                 "<strong>If the file is invalid</strong> the last valid settings stay active, an in-window notice gives the reason and the line when known, and the file is neither overwritten nor copied to <code>.broken</code>. Fix it and save again."
@@ -776,6 +776,41 @@
             {
               "t": "p",
               "html": "Two different things are called zoom. <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>X</kbd> maximizes the focused pane inside its tab and toggles back. <kbd>Ctrl</kbd><kbd>=</kbd>, <kbd>Ctrl</kbd><kbd>-</kbd> and <kbd>Ctrl</kbd><kbd>0</kbd> change the font size of the focused pane only, and <kbd>Ctrl</kbd> with the mouse wheel does the same on the pane under the pointer."
+            }
+          ]
+        },
+        {
+          "id": "scrollbar",
+          "h": "Scrollbar",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Each pane has a thin scrollbar on its right edge, drawn over the content (it takes no columns, so the grid never changes size). With <code>terminal.scrollbar = \"auto\"</code> (default) it appears when there is history and you scroll or move the pointer to the right edge (a 14 px capture zone), and fades after about 1.2 s; <code>\"always\"</code> keeps it visible and <code>\"never\"</code> hides it. It is not drawn on the alternate screen (vim, less) or without history, and a click on it never reaches a program that asks for mouse reports. If you start a text selection elsewhere, dragging along the edge does not touch the bar."
+            },
+            {
+              "t": "dl",
+              "items": [
+                {
+                  "dt": "Drag the thumb",
+                  "dd": "Moves through the whole history in proportion, even with 100,000 lines; the point you grabbed stays under the pointer."
+                },
+                {
+                  "dt": "Click the track",
+                  "dd": "Jumps one page toward the click. Hold the button to keep paging (350 ms delay, then about 16 pages a second) until the thumb reaches the pointer."
+                },
+                {
+                  "dt": "Click a mark",
+                  "dd": "Small ticks on the track show the prompts of the shell integration (OSC 133); a click on one scrolls to that prompt."
+                },
+                {
+                  "dt": "Back to the end",
+                  "dd": "Double-click the bottom end of the track or the thumb when it is at the bottom: you return to the latest output."
+                },
+                {
+                  "dt": "Wheel and keys",
+                  "dd": "The mouse wheel and <kbd>Shift</kbd><kbd>PageUp</kbd> / <kbd>PageDown</kbd> work as before and move the thumb."
+                }
+              ]
             }
           ]
         },
@@ -1391,6 +1426,10 @@
       "paste_images": {
         "range": "\"path\" or \"off\"",
         "d": "When the clipboard has an image and no text, Paste saves it under $XDG_RUNTIME_DIR/monkeyshell/images (directory 0700, file 0600, at most 20 MiB, removed after 24 hours) and types its quoted path so an agent CLI can read it. Needs wl-paste (Wayland) or xclip. PNG is saved as .png; other common formats keep their own extension. An unknown value equals \"path\"."
+      },
+      "scrollbar": {
+        "range": "\"auto\", \"always\" or \"never\"",
+        "d": "Pane scrollbar. \"auto\" shows it while scrolling, hovering the right edge or dragging and fades it after about 1.2 s; \"always\" keeps it whenever there is history; \"never\" hides it and gives no mouse capture. It is never drawn on the alternate screen. Unknown values mean \"auto\". Applied live; selector in Preferences, Terminal."
       }
     },
     "features": {

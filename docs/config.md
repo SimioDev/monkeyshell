@@ -26,7 +26,7 @@ How it works:
 | `[keybindings]` | Yes. |
 | `[ui]` | Yes: language, accent, toolbar icons, in-window notices. |
 | `[features]` | Yes for every switch except `control_socket`, which is read once at startup. |
-| `[terminal]` | Live: `scrollback_lines` (existing panes; lowering it drops the oldest lines beyond the new limit), `word_chars`, `bell`, `copy_on_selection`, `smart_copy`, `disable_mouse_paste`, `confirm_close_running`, `focus`, `ime`, `paste_images`. |
+| `[terminal]` | Live: `scrollback_lines` (existing panes; lowering it drops the oldest lines beyond the new limit), `word_chars`, `bell`, `copy_on_selection`, `smart_copy`, `disable_mouse_paste`, `confirm_close_running`, `focus`, `ime`, `paste_images`, `scrollbar`. |
 | `[assistant]`, `[agents]` | Yes. |
 | `active_profile` | The name is updated. The profile files are not applied again: the values written in the main file win. |
 
@@ -55,6 +55,7 @@ Ctrl+Shift+V (and Paste in the context menu) pastes text as before. When the cli
 - Limit: 20 MiB. A bigger image is not saved and a notice says so.
 - Formats: `image/png` is preferred. If only another common type is offered (JPEG, WebP, GIF, BMP) the bytes are saved untouched with the matching extension (`.jpg`, `.webp`, `.gif`, `.bmp`), because MonkeyShell has no image decoder. The first bytes are checked against the advertised type.
 - Cleanup: files older than 24 hours are removed at startup and every hour. Only files with a name of this form are touched.
+- `[terminal] scrollbar = "auto"` (default), `"always"` or `"never"`: the pane scrollbar; an unknown value means `auto`. Applied live; selector in Preferences, Terminal.
 - `[terminal] paste_images = "path"` (default) or `"off"`; selector in Preferences, Terminal.
 
 How the clipboard is read: text goes through `arboard` as before. `arboard` is built without its image support (that would add the `image` crate), so images are read by running `wl-paste` (Wayland, from `wl-clipboard`) or `xclip` (X11) without a shell, only when installed, with a 2 second timeout and in a separate thread, so the interface never waits for it. Without either tool, pasting an image does nothing. The reading is behind the `ClipboardImageSource` trait in `monkeyshell/src/clipboard_image.rs`.

@@ -10,6 +10,7 @@ pub mod overlay;
 pub mod prefs;
 pub mod surfaces;
 
+pub mod scrollbar;
 pub mod since;
 pub mod theme;
 pub mod toast;

@@ -64,6 +64,27 @@ impl PasteImages {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ScrollbarMode {
+    #[default]
+    Auto,
+    Always,
+    Never,
+}
+
+impl ScrollbarMode {
+    pub const ALL: [ScrollbarMode; 3] = [ScrollbarMode::Auto, ScrollbarMode::Always, ScrollbarMode::Never];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            ScrollbarMode::Auto => "Show when scrolling or hovering",
+            ScrollbarMode::Always => "Always show",
+            ScrollbarMode::Never => "Never show",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct BellSettings {
     pub visual: bool,
@@ -128,6 +149,7 @@ pub struct TerminalSettings {
     pub focus: FocusMode,
     pub ime: bool,
     pub paste_images: PasteImages,
+    pub scrollbar: ScrollbarMode,
 }
 
 impl Default for TerminalSettings {
@@ -150,6 +172,7 @@ impl Default for TerminalSettings {
             focus: FocusMode::Click,
             ime: true,
             paste_images: PasteImages::Path,
+            scrollbar: ScrollbarMode::Auto,
         }
     }
 }
@@ -270,6 +293,8 @@ pub(crate) struct RawTerminal {
     ime: Option<bool>,
     #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
     paste_images: Option<PasteImages>,
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    scrollbar: Option<ScrollbarMode>,
 }
 
 impl RawTerminal {
@@ -297,6 +322,7 @@ impl RawTerminal {
             focus: self.focus.unwrap_or(defaults.focus),
             ime: self.ime.unwrap_or(defaults.ime),
             paste_images: self.paste_images.unwrap_or(defaults.paste_images),
+            scrollbar: self.scrollbar.unwrap_or(defaults.scrollbar),
         }
         .sanitized()
     }
@@ -320,6 +346,7 @@ impl RawTerminal {
             focus: Some(settings.focus),
             ime: Some(settings.ime),
             paste_images: Some(settings.paste_images),
+            scrollbar: Some(settings.scrollbar),
         }
     }
 }
@@ -394,6 +421,26 @@ mod tests {
         let settings = TerminalSettings { paste_images: PasteImages::Off, ..TerminalSettings::default() };
         let text = toml::to_string(&RawTerminal::from_settings(&settings)).unwrap();
         assert_eq!(parse(&format!("[terminal]\n{text}")), settings);
+    }
+
+    #[test]
+    fn scrollbar_defaults_to_auto_and_ignores_unknown_values() {
+        assert_eq!(parse("").scrollbar, ScrollbarMode::Auto);
+        assert_eq!(parse("[terminal]\nscrollbar = \"always\"").scrollbar, ScrollbarMode::Always);
+        assert_eq!(parse("[terminal]\nscrollbar = \"never\"").scrollbar, ScrollbarMode::Never);
+        assert_eq!(parse("[terminal]\nscrollbar = \"auto\"").scrollbar, ScrollbarMode::Auto);
+        assert_eq!(parse("[terminal]\nscrollbar = \"sometimes\"").scrollbar, ScrollbarMode::Auto);
+        assert_eq!(parse("[terminal]\nscrollbar = 7").scrollbar, ScrollbarMode::Auto);
+        assert_eq!(parse("[terminal]\nscrollbar = true").scrollbar, ScrollbarMode::Auto);
+    }
+
+    #[test]
+    fn scrollbar_round_trips_through_the_raw_form() {
+        for mode in ScrollbarMode::ALL {
+            let settings = TerminalSettings { scrollbar: mode, ..TerminalSettings::default() };
+            let text = toml::to_string(&RawTerminal::from_settings(&settings)).unwrap();
+            assert_eq!(parse(&format!("[terminal]\n{text}")), settings);
+        }
     }
 
     #[test]

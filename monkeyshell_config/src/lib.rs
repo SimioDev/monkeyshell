@@ -60,7 +60,7 @@ pub use agents::{AgentProfile, AgentsSettings, MAX_AGENT_KEYS_LEN, default_known
 use agents::RawAgents;
 use appearance::{RawAppearanceColors, RawCursor};
 pub use terminal::{
-    BellSettings, DEFAULT_SCROLLBACK_LINES, PasteImages, DEFAULT_WORD_CHARS, ExitAction, FocusMode, MAX_SCROLLBACK_LINES, TerminalSettings,
+    BellSettings, DEFAULT_SCROLLBACK_LINES, PasteImages, ScrollbarMode, DEFAULT_WORD_CHARS, ExitAction, FocusMode, MAX_SCROLLBACK_LINES, TerminalSettings,
     clamp_scrollback_lines,
 };
 use terminal::RawTerminal;
