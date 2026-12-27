@@ -2,6 +2,12 @@
 
 All notable changes to MonkeyShell are listed here. The project follows semantic versioning while it is below 1.0: minor versions may change behavior.
 
+## Unreleased
+
+- Added: live config reload. `[features] config_hot_reload` (default `true`, switch in Preferences, Features) makes a running window apply edits to the config file within about a second: fonts, colors and palette, cursor, ligatures, shortcuts, language and `[ui]`, `[features]`, terminal behaviour (scrollback for existing panes, bell, copy and paste, focus, IME), `[assistant]` and `[agents]`. Shell, command, working directory and exit action apply to new panes; `control_socket` and command line options need a restart. A file that is invalid keeps the last valid settings, shows a notice with the reason and the line, and is never overwritten or moved to `.broken` by a reload. Saves made by the app itself are ignored, editors that save by rename are detected and a half written file is not read. See `docs/config.md`.
+- Added: `monkeyshell config check [PATH]` validates the config file without opening a window or touching a running instance. Problems are printed with their key and line in the interface language, unknown keys are warnings, and the exit code is 0 (clean), 1 (warnings) or 2 (errors).
+- Added: paste images into agents. When the clipboard has an image and no text, Ctrl+Shift+V (or Paste in the menu) saves it to `$XDG_RUNTIME_DIR/monkeyshell/images/<id>.png` (directory 0700, file 0600, 20 MiB at most, removed after 24 hours, cleaned at startup and hourly) and types its single-quoted path through the hardened bracketed paste, so Claude Code, Codex or OpenCode can read it. `[terminal] paste_images = "path" | "off"`, selector in Preferences, Terminal. Images are read with `wl-paste` or `xclip` when installed (no new dependency, 2 second timeout, off the UI thread); PNG is preferred and other common formats keep their own extension. Linux only for now.
+
 ## 0.7.2 - 2026-12-21
 
 - Added: `monkeyshell update` checks the latest GitHub release and installs it: it downloads the tarball and its `.sha256`, verifies the checksum before extracting and runs the bundled `install.sh`. `monkeyshell update --check` only reports, `-y` skips the question. Only assets from the official repository are accepted, drafts and prereleases are ignored, and a copy installed under `/usr` (the `.deb`) is never overwritten.

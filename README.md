@@ -34,6 +34,8 @@ GPU-accelerated terminal emulator for Linux/GNOME/Wayland, built in Rust on top 
 - Prompt jumping and last-output actions built on OSC 133: scroll to the previous or next prompt, copy or select the output of the last finished command without its prompt.
 - Desktop notification when a long command finishes while the window or pane is not in front (`long_command_notifications`, `long_command_seconds`, default 15 s, 3 to 3600), with the command, exit status and duration. Needs the shell integration and `notify-send`.
 - Git branch at the end of each pane title (`pane_branch`, on by default; detached HEAD shows the short hash, agent worktrees are marked). It is read with a hardened read-only `git` call in a background thread and cached for a few seconds, so drawing never waits for git. When the title is too long the branch is kept and the shell title is shortened first.
+- Live config reload (`[features] config_hot_reload`, on by default): edits to the config file are applied to the running window within about a second (fonts, colors, cursor, shortcuts, language, features, terminal behaviour, assistant and agents). An invalid file keeps the last valid settings and shows a notice with the line. `monkeyshell config check [PATH]` validates a file without opening a window. See [docs/config.md](docs/config.md) for exactly what applies live.
+- Paste an image into an agent: with an image and no text on the clipboard, `Ctrl+Shift+V` saves it under `$XDG_RUNTIME_DIR/monkeyshell/images` (private, 20 MiB at most, removed after 24 hours) and types its quoted path so Claude Code, Codex or OpenCode can read it (`[terminal] paste_images = "path" | "off"`; needs `wl-paste` or `xclip`).
 
 ## Why MonkeyShell
 
@@ -125,6 +127,10 @@ Exit codes: 0 success, 1 the window could not start, 2 usage error or unknown pr
 
 `./install.sh --set-default` runs `gsettings set org.gnome.desktop.default-applications.terminal exec <path>` and `exec-arg -e`, which is what `Ctrl+Alt+T` on Ubuntu and applications that read that key use. It needs no `sudo` and is never done unless you pass the option. `x-terminal-emulator` (Debian and Ubuntu alternatives) does need `sudo`, so the installer only prints the two `sudo update-alternatives` commands for you to run. Applications that use `xdg-terminal-exec` read `~/.config/xdg-terminals.list`, which the installer does not touch.
 
+### Checking the config
+
+`monkeyshell config check [PATH]` validates the active config file, or `PATH`, without opening a window or touching a running instance. Each problem is printed as `file:line: error|warning: message` in the interface language; unknown keys are warnings. Exit codes: 0 clean, 1 warnings only, 2 errors.
+
 ### Dropping files on a pane
 
 Dropping files on a pane types their paths at the cursor of the pane under the pointer: each path in single quotes (an embedded `'` becomes `'\''`), separated by spaces, with no Enter, and inside bracketed paste when the program asked for it. A name with control characters (a newline, ESC) or bytes that are not UTF-8 is refused as a whole with a notice. With Preferences open a dropped file is imported as a plugin instead. Limit: the windowing library MonkeyShell uses (winit 0.30) does not implement drag and drop on Wayland, so on GNOME/Wayland the compositor never delivers the event and nothing happens; it works only when running under X11/XWayland.
@@ -157,6 +163,7 @@ word_chars = "-,./?%&#:_=+@~"  # kept inside a word on double-click
 confirm_close_running = true # ask before closing a pane or tab with a running command
 focus = "click"             # click | sloppy: with sloppy, the pane under the pointer takes the focus when the pointer moves over it
 ime = true                  # input methods and dead keys through the compositor; false uses only the keyboard text
+paste_images = "path"      # "path" saves a clipboard image and types its path; "off" pastes nothing for images
 ```
 
 `focus = "sloppy"` never changes the focus while a mouse button is held (selecting, dragging a divider or a title), while a menu, dialog or overlay is open or while a pane is zoomed. With `ime = true` the text of an input method is typed when it is committed, the text being composed is shown underlined at the cursor (it reaches the program only when committed) and the candidate window is placed at the cursor. Accents and `ñ` from a Spanish keyboard behave the same with the setting on or off; if an input method ever types a character twice, set `ime = false`.

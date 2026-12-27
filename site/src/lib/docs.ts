@@ -64,6 +64,7 @@ export const CONFIG: CfgSection[] = [
       { k: 'confirm_close_running', type: 'bool', def: 'true' },
       { k: 'focus', type: 'string', def: '"click"' },
       { k: 'ime', type: 'bool', def: 'true' },
+      { k: 'paste_images', type: 'string', def: '"path"' },
     ],
   },
   {
@@ -83,6 +84,7 @@ export const CONFIG: CfgSection[] = [
       { k: 'pane_branch', type: 'bool', def: 'true' },
       { k: 'long_command_notifications', type: 'bool', def: 'true' },
       { k: 'long_command_seconds', type: 'integer', def: '15' },
+      { k: 'config_hot_reload', type: 'bool', def: 'true' },
     ],
   },
   {

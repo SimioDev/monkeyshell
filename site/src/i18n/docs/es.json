@@ -268,6 +268,33 @@
             },
             {
               "t": "h3",
+              "id": "live",
+              "text": "Recarga en vivo"
+            },
+            {
+              "t": "p",
+              "html": "Con <code>[features] config_hot_reload</code> activado (el valor por defecto), MonkeyShell comprueba el archivo una vez por segundo y aplica lo que guardaste. Un cambio solo se lee cuando se mantiene estable en dos comprobaciones, se detectan los editores que guardan renombrando un archivo temporal y los guardados de la propia app desde Preferencias nunca provocan una recarga."
+            },
+            {
+              "t": "ul",
+              "items": [
+                "<strong>Se aplica en vivo:</strong> <code>font_family</code>, <code>font_size</code> (se restablece el zoom por panel), <code>[colors]</code> con la paleta, <code>[cursor]</code>, <code>[font] ligatures</code>, <code>[keybindings]</code>, <code>[ui]</code> con el idioma, <code>[features]</code> (salvo <code>control_socket</code>), <code>[assistant]</code>, <code>[agents]</code> y, en <code>[terminal]</code>: <code>scrollback_lines</code> (paneles existentes), <code>word_chars</code>, <code>bell</code>, los interruptores de copiar y pegar, <code>confirm_close_running</code>, <code>focus</code>, <code>ime</code> y <code>paste_images</code>.",
+                "<strong>Solo paneles nuevos:</strong> <code>shell</code>, <code>login_shell</code>, <code>command</code>, <code>working_directory</code> y <code>exit_action</code> de <code>[terminal]</code>.",
+                "<strong>Requiere reiniciar:</strong> <code>control_socket</code> y las opciones de la línea de comandos. <code>active_profile</code> solo actualiza el nombre; los valores del archivo principal mandan sobre los archivos de perfil.",
+                "<strong>Si el archivo no es válido</strong> siguen activos los últimos ajustes válidos, un aviso en la ventana da el motivo y la línea cuando se conoce, y el archivo ni se sobrescribe ni se copia a <code>.broken</code>. Corrígelo y vuelve a guardar."
+              ]
+            },
+            {
+              "t": "h3",
+              "id": "check",
+              "text": "Comprobar el archivo"
+            },
+            {
+              "t": "p",
+              "html": "<code>monkeyshell config check [RUTA]</code> valida un archivo de configuración sin abrir ventana ni tocar la instancia en marcha. Imprime cada problema como <code>archivo:línea: error|aviso: mensaje</code> en el idioma de la interfaz, las claves desconocidas como avisos con su ruta completa, y sale con <code>0</code> si todo está bien, <code>1</code> con solo avisos y <code>2</code> con errores."
+            },
+            {
+              "t": "h3",
               "id": "profiles",
               "text": "Perfiles y layouts"
             },
@@ -1097,6 +1124,10 @@
       "ime": {
         "range": "true o false",
         "d": "Usa el método de entrada del sistema y las teclas muertas a través del compositor. El texto en composición se muestra subrayado en el cursor y se envía al confirmarlo. false usa solo el texto del teclado."
+      },
+      "paste_images": {
+        "range": "\"path\" o \"off\"",
+        "d": "Si el portapapeles tiene una imagen y no texto, Pegar la guarda en $XDG_RUNTIME_DIR/monkeyshell/images (directorio 0700, archivo 0600, hasta 20 MiB, se borra a las 24 horas) y escribe su ruta entre comillas para que un agente CLI pueda leerla. Necesita wl-paste (Wayland) o xclip. El PNG se guarda como .png; otros formatos comunes conservan su extensión. Un valor desconocido equivale a \"path\"."
       }
     },
     "features": {
@@ -1139,6 +1170,10 @@
       "long_command_seconds": {
         "range": "3 a 3600",
         "d": "Umbral en segundos. Se ajusta al rango; un valor que no es un número vuelve a 15."
+      },
+      "config_hot_reload": {
+        "range": "true o false",
+        "d": "Aplica los cambios del archivo de configuración con el terminal en marcha. Un archivo no válido mantiene los últimos ajustes válidos y muestra un aviso. Ver Recarga en vivo."
       },
       "agent_notify_done": {
         "range": "true o false",

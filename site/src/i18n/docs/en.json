@@ -268,6 +268,33 @@
             },
             {
               "t": "h3",
+              "id": "live",
+              "text": "Live reload"
+            },
+            {
+              "t": "p",
+              "html": "With <code>[features] config_hot_reload</code> on (the default) a running MonkeyShell checks the file once a second and applies what you saved. A change is read only after it has been stable for two checks, editors that save by renaming a temporary file are detected, and the app's own saves from Preferences never trigger a reload."
+            },
+            {
+              "t": "ul",
+              "items": [
+                "<strong>Applied live:</strong> <code>font_family</code>, <code>font_size</code> (a per-pane zoom is reset), <code>[colors]</code> including the palette, <code>[cursor]</code>, <code>[font] ligatures</code>, <code>[keybindings]</code>, <code>[ui]</code> including the language, <code>[features]</code> (except <code>control_socket</code>), <code>[assistant]</code>, <code>[agents]</code> and in <code>[terminal]</code>: <code>scrollback_lines</code> (existing panes), <code>word_chars</code>, <code>bell</code>, the copy and paste switches, <code>confirm_close_running</code>, <code>focus</code>, <code>ime</code> and <code>paste_images</code>.",
+                "<strong>New panes only:</strong> <code>shell</code>, <code>login_shell</code>, <code>command</code>, <code>working_directory</code> and <code>exit_action</code> in <code>[terminal]</code>.",
+                "<strong>Needs a restart:</strong> <code>control_socket</code> and command line options. <code>active_profile</code> updates the name only; the values in the main file win over the profile files.",
+                "<strong>If the file is invalid</strong> the last valid settings stay active, an in-window notice gives the reason and the line when known, and the file is neither overwritten nor copied to <code>.broken</code>. Fix it and save again."
+              ]
+            },
+            {
+              "t": "h3",
+              "id": "check",
+              "text": "Checking the file"
+            },
+            {
+              "t": "p",
+              "html": "<code>monkeyshell config check [PATH]</code> validates a config file without opening a window or touching the running instance. It prints each problem as <code>file:line: error|warning: message</code> in the interface language, unknown keys as warnings with their full path, and exits <code>0</code> when clean, <code>1</code> with warnings only and <code>2</code> with errors."
+            },
+            {
+              "t": "h3",
               "id": "profiles",
               "text": "Profiles and layouts"
             },
@@ -1097,6 +1124,10 @@
       "ime": {
         "range": "true or false",
         "d": "Use the system input method and dead keys through the compositor. The text being composed is shown underlined at the cursor and sent when it is committed. false uses only the text of the keyboard."
+      },
+      "paste_images": {
+        "range": "\"path\" or \"off\"",
+        "d": "When the clipboard has an image and no text, Paste saves it under $XDG_RUNTIME_DIR/monkeyshell/images (directory 0700, file 0600, at most 20 MiB, removed after 24 hours) and types its quoted path so an agent CLI can read it. Needs wl-paste (Wayland) or xclip. PNG is saved as .png; other common formats keep their own extension. An unknown value equals \"path\"."
       }
     },
     "features": {
@@ -1139,6 +1170,10 @@
       "long_command_seconds": {
         "range": "3 to 3600",
         "d": "Threshold in seconds. Clamped to the range; a value that is not a number resets to 15."
+      },
+      "config_hot_reload": {
+        "range": "true or false",
+        "d": "Apply edits to the config file while the terminal is running. An invalid file keeps the last valid settings and shows a notice. See Live reload."
       },
       "agent_notify_done": {
         "range": "true or false",
