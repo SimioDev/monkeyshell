@@ -14,6 +14,12 @@ mod font;
 pub use font::FontSettings;
 mod ui;
 pub use ui::{UiLanguage, UiSettings};
+mod ssh;
+pub use ssh::{
+    Destination, MAX_EXTRA_ARGS, MAX_SSH_HOSTS, SshHost, SshIssue, SshSettings, check_extra_args_structure,
+    dangerous_extra_args, format_extra_args_line, parse_destination, parse_extra_args_line, parse_port, sort_hosts,
+    valid_host, valid_identity_path, valid_jump, valid_user, validate_host,
+};
 
 mod completion;
 pub use completion::{
@@ -641,6 +647,7 @@ pub struct Config {
     pub terminal: TerminalSettings,
     pub appearance: Appearance,
     pub ui: UiSettings,
+    pub ssh: SshSettings,
 }
 
 impl Default for Config {
@@ -659,6 +666,7 @@ impl Default for Config {
             terminal: TerminalSettings::default(),
             appearance: Appearance::default(),
             ui: UiSettings::default(),
+            ssh: SshSettings::default(),
         }
     }
 }
@@ -695,6 +703,8 @@ struct RawConfig {
     cursor: Option<RawCursor>,
     #[serde(default, deserialize_with = "terminal::lenient", skip_serializing_if = "Option::is_none")]
     ui: Option<RawUi>,
+    #[serde(default, deserialize_with = "terminal::lenient", skip_serializing_if = "Option::is_none")]
+    ssh: Option<ssh::RawSsh>,
 }
 
 fn default_font_family() -> String {
@@ -841,6 +851,7 @@ impl TryFrom<RawConfig> for Config {
             terminal,
             appearance,
             ui: UiSettings::resolve(raw.ui),
+            ssh: SshSettings::resolve(raw.ssh),
         })
     }
 }
@@ -919,6 +930,7 @@ impl Config {
             terminal: RawTerminal::from_settings(&self.terminal),
             cursor,
             ui: self.ui.raw_form(),
+            ssh: self.ssh.to_raw(),
         }
     }
 
