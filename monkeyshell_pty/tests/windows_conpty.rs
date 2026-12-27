@@ -30,13 +30,28 @@ fn wait_until(mut condition: impl FnMut() -> bool) -> bool {
     condition()
 }
 
+const CURSOR_QUERY: &[u8] = b"\x1b[6n";
+const CURSOR_REPLY: &[u8] = b"\x1b[1;1R";
+
+fn pump(pty: &mut Pty, out: &mut Vec<u8>) {
+    let mut buf = [0u8; 4096];
+    if let Ok(n) = pty.read(&mut buf)
+        && n > 0
+    {
+        let before = out.len();
+        out.extend_from_slice(&buf[..n]);
+        let from = before.saturating_sub(CURSOR_QUERY.len() - 1);
+        let queries = out[from..].windows(CURSOR_QUERY.len()).filter(|w| *w == CURSOR_QUERY).count();
+        for _ in 0..queries {
+            let _ = pty.write(CURSOR_REPLY);
+        }
+    }
+}
+
 fn read_until(pty: &mut Pty, marker: &str) -> (bool, String) {
     let mut out = Vec::new();
-    let mut buf = [0u8; 4096];
     let seen = wait_until(|| {
-        if let Ok(n) = pty.read(&mut buf) {
-            out.extend_from_slice(&buf[..n]);
-        }
+        pump(pty, &mut out);
         String::from_utf8_lossy(&out).contains(marker)
     });
     (seen, String::from_utf8_lossy(&out).into_owned())
@@ -66,21 +81,19 @@ fn an_interactive_cmd_accepts_input_and_reports_its_exit_code() {
     let mut pty = Pty::spawn_spec(24, 80, &spec("cmd.exe", &["/d", "/q"])).unwrap();
     let mut pending: &[u8] = b"echo monkeyshell-typed\r\n";
     let mut out = Vec::new();
-    let mut buf = [0u8; 4096];
     assert!(wait_until(|| {
         if !pending.is_empty() {
             let n = pty.write(pending).unwrap();
             pending = &pending[n..];
         }
-        if let Ok(n) = pty.read(&mut buf) {
-            out.extend_from_slice(&buf[..n]);
-        }
+        pump(&mut pty, &mut out);
         String::from_utf8_lossy(&out).contains("monkeyshell-typed")
     }));
     pty.write(b"exit 3\r\n").unwrap();
     let mut status = None;
+    let mut sink = Vec::new();
     assert!(wait_until(|| {
-        let _ = pty.read(&mut buf);
+        pump(&mut pty, &mut sink);
         status = pty.try_wait();
         status.is_some()
     }));
@@ -145,8 +158,10 @@ fn output_from_a_child_wakes_the_watcher() {
     let mut pty = Pty::spawn_spec(24, 80, &spec("cmd.exe", &["/d", "/c", "echo watch-ok"])).unwrap();
     watch.set_fds(vec![pty.raw_fd()]);
     assert!(wait_until(|| count.load(Ordering::SeqCst) > 0), "the watcher never fired");
-    let mut buf = [0u8; 4096];
-    while pty.read(&mut buf).is_ok_and(|n| n > 0) {}
+    let mut sink = Vec::new();
+    for _ in 0..50 {
+        pump(&mut pty, &mut sink);
+    }
     watch.drained();
 }
 
