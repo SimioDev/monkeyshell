@@ -75,6 +75,7 @@ fn the_official_plugins_declare_only_the_permissions_they_need() {
     }
 }
 
+#[cfg(unix)]
 #[test]
 fn the_python_checks_of_the_official_plugins_pass() {
     let tests = examples_dir().join("../plugin-tests");
