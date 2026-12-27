@@ -199,6 +199,28 @@
           ]
         },
         {
+          "id": "completion",
+          "h": "[completion]",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Sugerencias de tu directorio de trabajo mientras escribes, junto al autocompletado de tu shell y nunca en su lugar: ramas de git, scripts de paquete, objetivos de make, objetivos de cargo, hosts ssh, contextos de kubectl, carpetas y ficheros. Necesita las marcas OSC 133 del prompt y solo actúa en el prompt; mira docs/completion.md en el repositorio para saber qué reconoce y sus límites."
+            },
+            {
+              "t": "cfg",
+              "section": "completion"
+            },
+            {
+              "t": "p",
+              "html": "Un interruptor por fuente. Una fuente en false no ofrece nada para sus comandos."
+            },
+            {
+              "t": "cfg",
+              "section": "completion_sources"
+            }
+          ]
+        },
+        {
           "id": "interface",
           "h": "[ui]",
           "blocks": [
@@ -1273,6 +1295,46 @@
         "range": "auto, en o es",
         "d": "Idioma de la interfaz: menús, diálogos, Preferencias, avisos y notificaciones de escritorio. auto sigue al sistema (LC_ALL, LC_MESSAGES, LANGUAGE y luego LANG; un valor que empiece por es significa español y cualquier otro inglés). Al cambiarlo en Preferencias se aplica al instante. Las claves de configuración, los atajos y la salida de --help siguen en inglés. Un valor desconocido se trata como auto."
       }
+    },
+    "completion": {
+      "mode": {
+        "range": "off, on-demand o auto",
+        "d": "Off lo desactiva. on-demand abre la lista con el atajo complete_env (Ctrl+Shift+I por defecto). auto además la abre tras dos caracteres escritos y 250 ms sin teclear, solo cuando algo coincide. Un valor desconocido equivale a on-demand."
+      },
+      "max_results": {
+        "range": "Entero de 8 a 50",
+        "d": "El máximo de sugerencias a la vez. Un valor fuera del rango pasa al extremo más cercano."
+      }
+    },
+    "completion_sources": {
+      "git": {
+        "range": "true o false",
+        "d": "Ramas, ramas remotas, etiquetas y remotos tras git checkout, switch, merge, rebase, branch, push, pull, fetch, diff, log, cherry-pick y reset."
+      },
+      "npm": {
+        "range": "true o false",
+        "d": "Scripts del package.json más cercano tras npm run, pnpm run, yarn o bun run."
+      },
+      "make": {
+        "range": "true o false",
+        "d": "Objetivos del Makefile o recetas del justfile tras make o just, leídos como texto y nunca ejecutados."
+      },
+      "cargo": {
+        "range": "true o false",
+        "d": "Subcomandos de cargo y los nombres tras --bin, --example, --package, --test y --bench, leídos de Cargo.toml y de los miembros del workspace."
+      },
+      "ssh": {
+        "range": "true o false",
+        "d": "Hosts de la config de ssh y de known_hosts (nombres sin hash) tras ssh, scp, sftp y rsync."
+      },
+      "kube": {
+        "range": "true o false",
+        "d": "Contextos del kubeconfig tras kubectl --context, kubectl config use-context y kubectx."
+      },
+      "paths": {
+        "range": "true o false",
+        "d": "Carpetas tras cd y carpetas y ficheros tras cualquier otro comando, con ~ y variables $VAR simples."
+      }
     }
   },
   "keys": {
@@ -1331,7 +1393,8 @@
       "scroll_ends": "Ir al principio o al final del historial",
       "wheel_zoom": "Zoom de fuente en el pane bajo el puntero",
       "open_url": "Abrir un enlace",
-      "plugin": "Atajo de una acción de plugin"
+      "plugin": "Atajo de una acción de plugin",
+      "complete_env": "Completar desde el entorno"
     },
     "how": {
       "fixed": "Fijo",

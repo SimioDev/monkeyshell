@@ -199,6 +199,28 @@
           ]
         },
         {
+          "id": "completion",
+          "h": "[completion]",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Suggestions from your working directory while you type, next to the completion of your shell and never in its place: git branches, package scripts, make targets, cargo targets, ssh hosts, kubectl contexts, folders and files. It needs OSC 133 prompt marks and only acts at the prompt; see docs/completion.md in the repository for what it recognises and its limits."
+            },
+            {
+              "t": "cfg",
+              "section": "completion"
+            },
+            {
+              "t": "p",
+              "html": "One switch per source. A source set to false offers nothing for its commands."
+            },
+            {
+              "t": "cfg",
+              "section": "completion_sources"
+            }
+          ]
+        },
+        {
           "id": "interface",
           "h": "[ui]",
           "blocks": [
@@ -1273,6 +1295,46 @@
         "range": "auto, en or es",
         "d": "Language of the interface: menus, dialogs, Preferences, notices and desktop notifications. auto follows the system (LC_ALL, LC_MESSAGES, LANGUAGE, then LANG; a value starting with es means Spanish, anything else English). Changing it in Preferences applies at once. Config keys, shortcuts and the --help output stay in English. An unknown value is treated as auto."
       }
+    },
+    "completion": {
+      "mode": {
+        "range": "off, on-demand or auto",
+        "d": "Off disables it. on-demand opens the list with the complete_env shortcut (Ctrl+Shift+I by default). auto also opens it after two typed characters and 250 ms without typing, only when something matches. An unknown value means on-demand."
+      },
+      "max_results": {
+        "range": "Integer from 8 to 50",
+        "d": "The most suggestions listed at once. A value outside the range is moved to the nearest end."
+      }
+    },
+    "completion_sources": {
+      "git": {
+        "range": "true or false",
+        "d": "Branches, remote branches, tags and remotes after git checkout, switch, merge, rebase, branch, push, pull, fetch, diff, log, cherry-pick and reset."
+      },
+      "npm": {
+        "range": "true or false",
+        "d": "Scripts of the nearest package.json after npm run, pnpm run, yarn or bun run."
+      },
+      "make": {
+        "range": "true or false",
+        "d": "Targets of the Makefile or recipes of the justfile after make or just, read as text and never run."
+      },
+      "cargo": {
+        "range": "true or false",
+        "d": "Cargo subcommands and the names after --bin, --example, --package, --test and --bench, read from Cargo.toml and the workspace members."
+      },
+      "ssh": {
+        "range": "true or false",
+        "d": "Hosts from the ssh config and the known_hosts file (names that are not hashed) after ssh, scp, sftp and rsync."
+      },
+      "kube": {
+        "range": "true or false",
+        "d": "Contexts from the kubeconfig after kubectl --context, kubectl config use-context and kubectx."
+      },
+      "paths": {
+        "range": "true or false",
+        "d": "Folders after cd and folders and files after any other command, with ~ and simple $VAR variables."
+      }
     }
   },
   "keys": {
@@ -1331,7 +1393,8 @@
       "scroll_ends": "Scroll to the top or bottom",
       "wheel_zoom": "Font zoom on the pane under the pointer",
       "open_url": "Open a link",
-      "plugin": "Plugin action shortcut"
+      "plugin": "Plugin action shortcut",
+      "complete_env": "Complete from the environment"
     },
     "how": {
       "fixed": "Fixed",
