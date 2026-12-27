@@ -2,7 +2,7 @@
 
 All notable changes to MonkeyShell are listed here. The project follows semantic versioning while it is below 1.0: minor versions may change behavior.
 
-## Unreleased
+## 0.8.0 - 2026-12-26
 
 - Added: live config reload. `[features] config_hot_reload` (default `true`, switch in Preferences, Features) makes a running window apply edits to the config file within about a second: fonts, colors and palette, cursor, ligatures, shortcuts, language and `[ui]`, `[features]`, terminal behaviour (scrollback for existing panes, bell, copy and paste, focus, IME), `[assistant]` and `[agents]`. Shell, command, working directory and exit action apply to new panes; `control_socket` and command line options need a restart. A file that is invalid keeps the last valid settings, shows a notice with the reason and the line, and is never overwritten or moved to `.broken` by a reload. Saves made by the app itself are ignored, editors that save by rename are detected and a half written file is not read. See `docs/config.md`.
 - Added: `monkeyshell config check [PATH]` validates the config file without opening a window or touching a running instance. Problems are printed with their key and line in the interface language, unknown keys are warnings, and the exit code is 0 (clean), 1 (warnings) or 2 (errors).
