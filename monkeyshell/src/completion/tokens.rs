@@ -58,6 +58,7 @@ impl Tokens {
         self.words.get(start..).unwrap_or(&[])
     }
 
+    #[cfg(test)]
     pub(crate) fn at_command_position(&self) -> bool {
         self.command_words().is_empty() && !self.redirect
     }

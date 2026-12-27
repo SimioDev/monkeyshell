@@ -439,8 +439,7 @@ mod tests {
     }
 
     fn repo_with_branches(tag: &str) -> TestDir {
-        let repo = crate::completion::fixtures::temp_repo(tag);
-        repo
+        crate::completion::fixtures::temp_repo(tag)
     }
 
     fn prime(app: &mut App, pane_id: PaneId, cwd: &Path, line: &str) {

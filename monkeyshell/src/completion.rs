@@ -51,6 +51,7 @@ impl Kind {
         }
     }
 
+    #[cfg(test)]
     pub(crate) const ALL: [Kind; 11] = [
         Kind::Branch,
         Kind::RemoteBranch,
