@@ -237,6 +237,11 @@ pub(crate) close_dont_ask_again: bool,
     pub(crate) ime_allowed_applied: Option<bool>,
     pub(crate) ime_area_applied: Option<((i32, i32), (u32, u32))>,
     pub(crate) preedit_drawn: bool,
+    pub(crate) session_path: Option<PathBuf>,
+    pub(crate) session_owner: bool,
+    pub(crate) session_gate: crate::session_state::SaveGate,
+    pub(crate) session_writer: crate::session_state::SessionWriter,
+    pub(crate) pending_restore: Option<crate::session_state::Session>,
 }
 
 type TitleRenderData = (PixelRect, String, Option<String>, bool, bool, Option<AgentStatus>, PaneId);
@@ -446,6 +451,11 @@ close_dont_ask_again: false,
             ime_allowed_applied: None,
             ime_area_applied: None,
             preedit_drawn: false,
+            session_path: None,
+            session_owner: false,
+            session_gate: crate::session_state::SaveGate::new(crate::session_state::SAVE_INTERVAL, Instant::now()),
+            session_writer: crate::session_state::SessionWriter::default(),
+            pending_restore: None,
         }
     }
 
@@ -2184,6 +2194,18 @@ close_dont_ask_again: false,
         let Ok(saved) = saved_layouts::load_layout(&dir, name) else {
             return Err(());
         };
+        match self.spawn_saved_tabs(&saved.tabs) {
+            Some(first_new_index) => {
+                self.active_tab = first_new_index;
+                self.layout_dirty = true;
+                self.relayout_active_tab_to_window();
+                Ok(first_new_index)
+            }
+            None => Err(()),
+        }
+    }
+
+    pub(crate) fn spawn_saved_tabs(&mut self, saved: &[saved_layouts::SavedTab]) -> Option<usize> {
         let (rows, cols) = self
             .tabs
             .get(self.active_tab)
@@ -2193,7 +2215,7 @@ close_dont_ask_again: false,
             .unwrap_or((24, 80));
         let pre_existing_pane_ids: std::collections::HashSet<PaneId> = self.panes.keys().copied().collect();
         let first_new_index = self.tabs.len();
-        for saved_tab in &saved.tabs {
+        for saved_tab in saved {
             let Ok(tab) = saved_layouts::spawn_tab(
                 saved_tab,
                 rows,
@@ -2213,13 +2235,7 @@ close_dont_ask_again: false,
                 pane.cell_size = default_cell_size;
             }
         }
-        if self.tabs.len() > first_new_index {
-            self.active_tab = first_new_index;
-            self.layout_dirty = true;
-            self.relayout_active_tab_to_window();
-            return Ok(first_new_index);
-        }
-        Err(())
+        (self.tabs.len() > first_new_index).then_some(first_new_index)
     }
 
     pub(crate) fn open_agent_worktrees(&mut self) {

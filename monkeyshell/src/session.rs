@@ -52,6 +52,7 @@ pub struct Pane {
     pub mouse_button_down: bool,
     pub broadcast_group_member: bool,
     pub custom_title: Option<String>,
+    pub restore_hint: Option<String>,
     pub sync_update_was_held: bool,
     pub reporting_mouse_button: Option<u16>,
     pub last_reported_mouse_cell: Option<(u16, u16)>,
@@ -189,6 +190,7 @@ impl Pane {
             mouse_button_down: false,
             broadcast_group_member: false,
             custom_title: None,
+            restore_hint: None,
             sync_update_was_held: false,
             reporting_mouse_button: None,
             last_reported_mouse_cell: None,
@@ -315,6 +317,7 @@ impl Pane {
             return;
         }
         self.vt.note_user_input();
+        self.restore_hint = None;
         if self.pending_write.is_empty() {
             match self.pty.write(bytes) {
                 Ok(n) if n < bytes.len() => self.queue_remainder(&bytes[n..]),

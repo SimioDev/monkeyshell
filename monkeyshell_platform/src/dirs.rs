@@ -24,6 +24,28 @@ fn config_dir_from(_home: Option<PathBuf>, appdata: Option<OsString>) -> Option<
     Some(PathBuf::from(appdata?).join("monkeyshell"))
 }
 
+pub fn state_dir() -> Option<PathBuf> {
+    state_dir_from(
+        std::env::var_os("XDG_STATE_HOME"),
+        std::env::var_os("LOCALAPPDATA"),
+        home_dir(),
+    )
+}
+
+#[cfg(unix)]
+fn state_dir_from(xdg: Option<OsString>, _local: Option<OsString>, home: Option<PathBuf>) -> Option<PathBuf> {
+    let base = match xdg.filter(|dir| PathBuf::from(dir).is_absolute()) {
+        Some(dir) => PathBuf::from(dir),
+        None => home?.join(".local").join("state"),
+    };
+    Some(base.join("monkeyshell"))
+}
+
+#[cfg(not(unix))]
+fn state_dir_from(_xdg: Option<OsString>, local: Option<OsString>, _home: Option<PathBuf>) -> Option<PathBuf> {
+    Some(PathBuf::from(local?).join("monkeyshell"))
+}
+
 pub fn runtime_base_dir() -> PathBuf {
     runtime_base_dir_from(
         std::env::var_os("XDG_RUNTIME_DIR"),
@@ -59,6 +81,21 @@ mod tests {
             Some(PathBuf::from("/home/u/.config/monkeyshell"))
         );
         assert_eq!(config_dir_from(None, None), None);
+    }
+
+    #[test]
+    fn state_dir_prefers_an_absolute_xdg_state_home_then_home_local_state() {
+        let home = Some(PathBuf::from("/home/u"));
+        assert_eq!(
+            state_dir_from(Some(OsString::from("/var/st")), None, home.clone()),
+            Some(PathBuf::from("/var/st/monkeyshell"))
+        );
+        assert_eq!(
+            state_dir_from(Some(OsString::from("relative")), None, home.clone()),
+            Some(PathBuf::from("/home/u/.local/state/monkeyshell"))
+        );
+        assert_eq!(state_dir_from(None, None, home), Some(PathBuf::from("/home/u/.local/state/monkeyshell")));
+        assert_eq!(state_dir_from(None, None, None), None);
     }
 
     #[test]

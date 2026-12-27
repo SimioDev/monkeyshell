@@ -120,3 +120,5 @@ set is in `docs/design/after-step3/`, the starting point in `docs/design/before/
   (focus handling, key repeat, IME, real clipboard).
 - Headless GNOME Shell renders with the machine's GPU through EGL; the
   application itself uses wgpu/Vulkan on the same adapter.
+
+`ui_state` reports `toasts` (`title`, `body`, `actions` and the `rect` in pixels) and `session` (`restore`, `owner`, `pending_restore` with `tabs` and `panes` while the question of `restore = "ask"` is open, and the `path` of the session file). To test restoring, start every instance with `--new-instance` and a private `XDG_RUNTIME_DIR` and `XDG_STATE_HOME`, build the tabs, `ui_quit`, and start another instance with the same `XDG_STATE_HOME` and `[session] restore = "on"` in its config.

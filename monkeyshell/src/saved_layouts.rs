@@ -161,26 +161,7 @@ pub fn save_layout(dir: &Path, layout: &SavedLayout) -> io::Result<()> {
     let text = toml::to_string_pretty(layout)
         .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))?;
 
-    std::fs::create_dir_all(dir)?;
-    let path = layout_path(dir, &layout.name);
-    let file_name = path
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "layout.toml".to_string());
-    let tmp_path = dir.join(format!(".{file_name}.tmp-{}", std::process::id()));
-
-    let mut options = std::fs::OpenOptions::new();
-    let write_result = monkeyshell_platform::fs_private::with_mode(options.write(true).create_new(true), 0o600)
-        .open(&tmp_path)
-        .and_then(|mut file| {
-            use std::io::Write;
-            file.write_all(text.as_bytes())
-        });
-    if let Err(err) = write_result {
-        let _ = std::fs::remove_file(&tmp_path);
-        return Err(err);
-    }
-    std::fs::rename(&tmp_path, &path)
+    monkeyshell_platform::fs_private::write_atomic_private(&layout_path(dir, &layout.name), text.as_bytes())
 }
 
 pub fn list_layout_names(dir: &Path) -> Vec<String> {

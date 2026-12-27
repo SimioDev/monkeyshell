@@ -93,6 +93,16 @@ impl ToastQueue {
         id
     }
 
+    pub fn pin(&mut self, id: u64) -> bool {
+        match self.toasts.iter_mut().find(|toast| toast.id == id) {
+            Some(toast) => {
+                toast.remaining = None;
+                true
+            }
+            None => false,
+        }
+    }
+
     pub fn tick(&mut self, now: f64, hovered: Option<u64>) -> bool {
         let dt = self.last_tick.map_or(0.0, |last| (now - last).max(0.0));
         self.last_tick = Some(now);
@@ -345,6 +355,19 @@ pub fn show(ctx: &egui::Context, toasts: &[Toast]) -> ToastOutput {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pinned_toast_never_expires_until_dismissed() {
+        let mut queue = ToastQueue::new();
+        let id = queue.push_with_actions(0.0, ToastKind::Info, "ask", None, &[("Yes", "yes"), ("No", "no")]);
+        assert!(queue.pin(id));
+        queue.tick(1000.0, None);
+        assert_eq!(queue.toasts().len(), 1);
+        assert_eq!(queue.toasts()[0].remaining(), None);
+        assert!(!queue.pin(id + 1));
+        assert!(queue.dismiss(id));
+        assert!(queue.is_empty());
+    }
 
     #[test]
     fn a_toast_expires_after_its_kind_duration() {

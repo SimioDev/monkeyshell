@@ -222,6 +222,20 @@
           ]
         },
         {
+          "id": "session",
+          "h": "[session]",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "Restores the arrangement of your last session when MonkeyShell starts: tabs and their names, the tree of splits with its proportions, the folder of every pane, the focused pane, the active tab, the zoomed pane and the broadcast group. Only the layout returns: every pane starts a new shell, and screen contents, environment variables and the clipboard are never saved. The last command of a pane is shown as a hint in its title and never run. Only the first instance saves and restores, and a launch with arguments such as -e, --working-directory, -l or ssh never restores. See docs/session.md in the repository, and use <code>monkeyshell session show</code> or <code>monkeyshell session clear</code> from a shell."
+            },
+            {
+              "t": "cfg",
+              "section": "session"
+            }
+          ]
+        },
+        {
           "id": "interface",
           "h": "[ui]",
           "blocks": [
@@ -1605,6 +1619,12 @@
       "allow_remember": {
         "range": "true or false",
         "d": "Offers Allow for this session in permission dialogs. Grants live in memory and end when the pane closes. When false only Allow once is offered."
+      }
+    },
+    "session": {
+      "restore": {
+        "range": "off, ask or on",
+        "d": "Off (the default) saves and restores nothing. ask shows Restore previous session with the buttons Restore and Start clean and saves nothing while the question is open; it needs [ui] toasts. on restores without asking. The file is $XDG_STATE_HOME/monkeyshell/session.json, private, written when the last window closes and every 10 seconds if the arrangement changed. An unknown value means off."
       }
     }
   },

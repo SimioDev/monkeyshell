@@ -31,6 +31,14 @@ pub(crate) fn completion_mode_text(mode: monkeyshell_config::CompletionMode) -> 
     })
 }
 
+pub(crate) fn restore_mode_text(mode: monkeyshell_config::RestoreMode) -> &'static str {
+    tr(match mode {
+        monkeyshell_config::RestoreMode::Off => "prefs.session_restore_off",
+        monkeyshell_config::RestoreMode::Ask => "prefs.session_restore_ask",
+        monkeyshell_config::RestoreMode::On => "prefs.session_restore_on",
+    })
+}
+
 pub(crate) fn cursor_shape_text(shape: CursorShapeSetting) -> &'static str {
     tr(match shape {
         CursorShapeSetting::Block => "cursor_shape.block",
