@@ -229,7 +229,7 @@ impl App {
                     success(json!({"answer": options[index], "kind": "option", "index": index}))
                 }
                 PromptChoice::Text(text) => {
-                    let answer = tail_chars(&sanitize(&text), MAX_ANSWER_CHARS).0;
+                    let answer = tail_chars(sanitize(&text).trim(), MAX_ANSWER_CHARS).0;
                     self.record_mcp_activity(requester, "mcp_ask", &client, "text");
                     success(json!({"answer": answer, "kind": "text"}))
                 }
@@ -475,5 +475,407 @@ impl App {
             "queued": self.mcp.prompts.len(),
             "detail": detail,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::layout::PaneId;
+    use crate::test_support::{test_app, test_app_with, test_config};
+    use std::sync::mpsc::{self, Receiver};
+
+    fn call(app: &mut App, pane: u64, tool: &str, arguments: Value) -> Receiver<Value> {
+        let (tx, rx) = mpsc::channel();
+        app.handle_mcp_call(
+            McpOp { pane, client: "test-agent".into(), tool: tool.into(), arguments },
+            Arc::new(AtomicBool::new(false)),
+            tx,
+        );
+        rx
+    }
+
+    fn first_pane(app: &App) -> u64 {
+        app.tabs[0].focused.raw()
+    }
+
+    fn open_second_pane(app: &mut App) -> u64 {
+        app.new_tab();
+        let id = app.tabs.last().unwrap().focused.raw();
+        app.active_tab = 0;
+        id
+    }
+
+    fn feed(app: &mut App, pane: u64, text: &str) {
+        app.panes.get_mut(&PaneId::new(pane)).unwrap().vt.feed(text.as_bytes());
+    }
+
+    fn code(reply: &Value) -> &str {
+        reply["code"].as_str().unwrap_or("")
+    }
+
+    #[test]
+    fn the_server_answers_disabled_when_the_user_turned_it_off() {
+        let mut config = test_config();
+        config.mcp.enabled = false;
+        let mut app = test_app_with("mcp-off", config);
+        let pane = first_pane(&app);
+        let reply = call(&mut app, pane, "terminal_list_panes", json!({})).try_recv().unwrap();
+        assert_eq!(reply["ok"], false);
+        assert_eq!(code(&reply), "disabled");
+        assert!(reply["error"].as_str().unwrap().contains("disabled by the user"));
+    }
+
+    #[test]
+    fn an_unknown_or_closed_requesting_pane_is_rejected() {
+        let mut app = test_app("mcp-nopane");
+        let reply = call(&mut app, 999_999, "terminal_list_panes", json!({})).try_recv().unwrap();
+        assert_eq!(code(&reply), "pane_not_found");
+    }
+
+    #[test]
+    fn listing_shows_only_the_agents_own_pane_by_default() {
+        let mut app = test_app("mcp-list-own");
+        let first = first_pane(&app);
+        let second = open_second_pane(&mut app);
+        let reply = call(&mut app, first, "terminal_list_panes", json!({})).try_recv().unwrap();
+        let panes = reply["result"]["panes"].as_array().unwrap();
+        assert_eq!(panes.len(), 1);
+        assert_eq!(panes[0]["pane_id"], first);
+        assert_eq!(panes[0]["is_you"], true);
+        assert!(!reply.to_string().contains(&format!("\"pane_id\":{second}")));
+        assert!(app.mcp.prompts.is_empty());
+    }
+
+    #[test]
+    fn listing_everything_asks_first_and_denial_reveals_nothing() {
+        let mut app = test_app("mcp-list-all");
+        let first = first_pane(&app);
+        open_second_pane(&mut app);
+        let rx = call(&mut app, first, "terminal_list_panes", json!({"all": true}));
+        assert!(rx.try_recv().is_err());
+        assert_eq!(app.mcp_prompt_state_json()["kind"], "list_all");
+        app.resolve_mcp_prompt(PromptChoice::Permission(Choice::Deny));
+        let reply = rx.try_recv().unwrap();
+        assert_eq!(code(&reply), "denied");
+        assert!(reply.get("result").is_none());
+    }
+
+    #[test]
+    fn listing_everything_after_a_session_grant_shows_every_pane() {
+        let mut app = test_app("mcp-list-all-grant");
+        let first = first_pane(&app);
+        let second = open_second_pane(&mut app);
+        let rx = call(&mut app, first, "terminal_list_panes", json!({"all": true}));
+        app.resolve_mcp_prompt(PromptChoice::Permission(Choice::AllowSession));
+        let reply = rx.try_recv().unwrap();
+        assert_eq!(reply["result"]["panes"].as_array().unwrap().len(), 2);
+        let again = call(&mut app, first, "terminal_list_panes", json!({"all": true})).try_recv().unwrap();
+        assert!(again["result"]["panes"].as_array().unwrap().iter().any(|pane| pane["pane_id"] == second));
+        assert!(app.mcp.prompts.is_empty());
+    }
+
+    #[test]
+    fn reading_your_own_pane_needs_no_permission_and_strips_control_sequences() {
+        let mut app = test_app("mcp-read-own");
+        let first = first_pane(&app);
+        feed(&mut app, first, "visible \u{1b}[31mred\u{1b}[0m \u{1b}]0;evil\u{7}text\r\n");
+        let reply = call(&mut app, first, "terminal_read", json!({"lines": 50})).try_recv().unwrap();
+        assert_eq!(reply["ok"], true, "{reply}");
+        let text = reply["result"]["text"].as_str().unwrap();
+        assert!(text.contains("visible red text"), "{text}");
+        assert!(!text.contains('\u{1b}') && !text.contains("evil"));
+        assert!(app.mcp.prompts.is_empty());
+    }
+
+    #[test]
+    fn reads_are_capped_to_max_chars_keeping_the_most_recent_text() {
+        let mut app = test_app("mcp-read-cap");
+        let first = first_pane(&app);
+        feed(&mut app, first, "AAAAAAAAAAAAAAAAAAAA\r\nBBBBB\r\n");
+        let reply = call(&mut app, first, "terminal_read", json!({"max_chars": 5})).try_recv().unwrap();
+        assert_eq!(reply["result"]["text"], "BBBBB");
+        assert_eq!(reply["result"]["truncated"], true);
+    }
+
+    #[test]
+    fn reading_another_pane_is_denied_by_default_and_the_text_never_leaves() {
+        let mut app = test_app("mcp-read-other");
+        let first = first_pane(&app);
+        let second = open_second_pane(&mut app);
+        feed(&mut app, second, "TOP-SECRET-TOKEN\r\n");
+        let rx = call(&mut app, first, "terminal_read", json!({"pane_id": second}));
+        assert!(rx.try_recv().is_err());
+        assert_eq!(app.mcp_prompt_state_json()["kind"], "read_pane");
+        app.resolve_mcp_prompt(PromptChoice::Permission(Choice::Deny));
+        let reply = rx.try_recv().unwrap();
+        assert_eq!(code(&reply), "denied");
+        assert!(!reply.to_string().contains("TOP-SECRET"));
+        assert_eq!(app.activity_log.back().unwrap().kind, "mcp_read_denied");
+    }
+
+    #[test]
+    fn allow_once_reads_one_time_and_the_next_read_asks_again() {
+        let mut app = test_app("mcp-read-once");
+        let first = first_pane(&app);
+        let second = open_second_pane(&mut app);
+        feed(&mut app, second, "payload-one\r\n");
+        let rx = call(&mut app, first, "terminal_read", json!({"pane_id": second}));
+        app.resolve_mcp_prompt(PromptChoice::Permission(Choice::AllowOnce));
+        assert!(rx.try_recv().unwrap()["result"]["text"].as_str().unwrap().contains("payload-one"));
+        let rx = call(&mut app, first, "terminal_read", json!({"pane_id": second}));
+        assert!(rx.try_recv().is_err());
+        assert_eq!(app.mcp.prompts.len(), 1);
+    }
+
+    #[test]
+    fn a_session_grant_lasts_until_the_requesting_pane_closes() {
+        let mut app = test_app("mcp-read-session");
+        let first = first_pane(&app);
+        let second = open_second_pane(&mut app);
+        feed(&mut app, second, "payload\r\n");
+        let rx = call(&mut app, first, "terminal_read", json!({"pane_id": second}));
+        app.resolve_mcp_prompt(PromptChoice::Permission(Choice::AllowSession));
+        assert_eq!(rx.try_recv().unwrap()["ok"], true);
+        let direct = call(&mut app, first, "terminal_read", json!({"pane_id": second})).try_recv().unwrap();
+        assert_eq!(direct["ok"], true);
+        assert!(app.mcp.prompts.is_empty());
+        assert!(app.mcp.policy.grant_count() > 0);
+        app.panes.remove(&PaneId::new(first));
+        app.tick_mcp(Instant::now());
+        assert_eq!(app.mcp.policy.grant_count(), 0);
+    }
+
+    #[test]
+    fn a_session_grant_is_not_stored_when_remembering_is_disabled() {
+        let mut config = test_config();
+        config.mcp.allow_remember = false;
+        let mut app = test_app_with("mcp-no-remember", config);
+        let first = first_pane(&app);
+        let second = open_second_pane(&mut app);
+        let rx = call(&mut app, first, "terminal_read", json!({"pane_id": second}));
+        app.resolve_mcp_prompt(PromptChoice::Permission(Choice::AllowSession));
+        assert_eq!(rx.try_recv().unwrap()["ok"], true);
+        assert_eq!(app.mcp.policy.grant_count(), 0);
+        let rx = call(&mut app, first, "terminal_read", json!({"pane_id": second}));
+        assert!(rx.try_recv().is_err());
+    }
+
+    #[test]
+    fn reading_a_missing_pane_is_a_clear_error_without_a_dialog() {
+        let mut app = test_app("mcp-read-missing");
+        let first = first_pane(&app);
+        let reply = call(&mut app, first, "terminal_read", json!({"pane_id": 424242})).try_recv().unwrap();
+        assert_eq!(code(&reply), "pane_not_found");
+        assert!(app.mcp.prompts.is_empty());
+    }
+
+    #[test]
+    fn invalid_arguments_are_rejected_by_the_app_too() {
+        let mut app = test_app("mcp-invalid");
+        let first = first_pane(&app);
+        let reply = call(&mut app, first, "terminal_read", json!({"lines": 99999999})).try_recv().unwrap();
+        assert_eq!(code(&reply), "invalid");
+        let reply = call(&mut app, first, "terminal_nuke", json!({})).try_recv().unwrap();
+        assert_eq!(code(&reply), "unknown_tool");
+        let reply = call(&mut app, first, "terminal_run", json!({"command": "x".repeat(5000)})).try_recv().unwrap();
+        assert_eq!(code(&reply), "invalid");
+        assert!(app.mcp.prompts.is_empty());
+        assert_eq!(app.tabs.len(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn running_a_command_shows_the_full_command_and_nothing_runs_until_allowed() {
+        let mut app = test_app("mcp-run-deny");
+        let first = first_pane(&app);
+        let rx = call(&mut app, first, "terminal_run", json!({"command": "echo hello-from-agent > /tmp/ms-mcp-should-not-exist-1"}));
+        assert!(rx.try_recv().is_err());
+        let state = app.mcp_prompt_state_json();
+        assert_eq!(state["kind"], "run");
+        assert_eq!(state["detail"]["command"], "echo hello-from-agent > /tmp/ms-mcp-should-not-exist-1");
+        assert_eq!(state["client"], "test-agent");
+        assert_eq!(app.tabs.len(), 1);
+        app.resolve_mcp_prompt(PromptChoice::Permission(Choice::Deny));
+        let reply = rx.try_recv().unwrap();
+        assert_eq!(code(&reply), "denied");
+        assert_eq!(app.tabs.len(), 1);
+        assert!(!std::path::Path::new("/tmp/ms-mcp-should-not-exist-1").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn allowing_a_run_opens_a_new_background_tab_and_the_agent_may_read_its_output() {
+        let mut app = test_app("mcp-run-allow");
+        let first = first_pane(&app);
+        let rx = call(&mut app, first, "terminal_run", json!({"command": "echo agent-ran-$((20+22))", "title": "agent job"}));
+        app.resolve_mcp_prompt(PromptChoice::Permission(Choice::AllowOnce));
+        let reply = rx.try_recv().unwrap();
+        assert_eq!(reply["ok"], true, "{reply}");
+        let new_pane = reply["result"]["pane_id"].as_u64().unwrap();
+        assert_ne!(new_pane, first);
+        assert_eq!(app.tabs.len(), 2);
+        assert_eq!(app.active_tab, 0);
+        assert_eq!(app.tabs[1].name, "agent job");
+        assert_eq!(app.tabs[0].panes.len(), 1);
+        assert!(crate::test_support::read_until_contains(&mut app, PaneId::new(new_pane), "agent-ran-42"));
+        let read = call(&mut app, first, "terminal_read", json!({"pane_id": new_pane})).try_recv().unwrap();
+        assert_eq!(read["ok"], true);
+        assert!(read["result"]["text"].as_str().unwrap().contains("agent-ran-42"));
+        let list = call(&mut app, first, "terminal_list_panes", json!({})).try_recv().unwrap();
+        let panes = list["result"]["panes"].as_array().unwrap();
+        assert!(panes.iter().any(|pane| pane["pane_id"] == new_pane && pane["opened_by_you"] == true));
+        assert_eq!(app.activity_log.iter().filter(|entry| entry.kind == "mcp_run").count(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_pane_opened_by_one_agent_is_not_readable_by_another_without_asking() {
+        let mut app = test_app("mcp-run-isolation");
+        let first = first_pane(&app);
+        let other = open_second_pane(&mut app);
+        let rx = call(&mut app, first, "terminal_run", json!({"command": "echo mine"}));
+        app.resolve_mcp_prompt(PromptChoice::Permission(Choice::AllowOnce));
+        let spawned = rx.try_recv().unwrap()["result"]["pane_id"].as_u64().unwrap();
+        let rx = call(&mut app, other, "terminal_read", json!({"pane_id": spawned}));
+        assert!(rx.try_recv().is_err());
+        assert_eq!(app.mcp.prompts.len(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_run_session_grant_skips_the_dialog_for_the_next_run_but_not_for_other_panes() {
+        let mut app = test_app("mcp-run-session");
+        let first = first_pane(&app);
+        let other = open_second_pane(&mut app);
+        let rx = call(&mut app, first, "terminal_run", json!({"command": "true"}));
+        app.resolve_mcp_prompt(PromptChoice::Permission(Choice::AllowSession));
+        assert_eq!(rx.try_recv().unwrap()["ok"], true);
+        let direct = call(&mut app, first, "terminal_run", json!({"command": "true"})).try_recv().unwrap();
+        assert_eq!(direct["ok"], true);
+        let rx = call(&mut app, other, "terminal_run", json!({"command": "true"}));
+        assert!(rx.try_recv().is_err());
+    }
+
+    #[test]
+    fn a_dialog_that_nobody_answers_times_out_with_a_clear_error() {
+        let mut app = test_app("mcp-timeout");
+        let first = first_pane(&app);
+        let rx = call(&mut app, first, "terminal_run", json!({"command": "true"}));
+        app.tick_mcp(Instant::now());
+        assert!(rx.try_recv().is_err());
+        app.tick_mcp(Instant::now() + PERMISSION_TIMEOUT + Duration::from_secs(1));
+        let reply = rx.try_recv().unwrap();
+        assert_eq!(code(&reply), "timeout");
+        assert!(app.mcp.prompts.is_empty());
+    }
+
+    #[test]
+    fn a_cancelled_request_or_a_closed_requesting_pane_drops_its_dialog() {
+        let mut app = test_app("mcp-cancel");
+        let first = first_pane(&app);
+        let second = open_second_pane(&mut app);
+        let (tx, rx) = mpsc::channel();
+        let cancel = Arc::new(AtomicBool::new(false));
+        app.handle_mcp_call(
+            McpOp { pane: first, client: String::new(), tool: "terminal_ask_user".into(), arguments: json!({"question": "ok?"}) },
+            cancel.clone(),
+            tx,
+        );
+        assert_eq!(app.mcp.prompts.len(), 1);
+        cancel.store(true, Ordering::SeqCst);
+        app.tick_mcp(Instant::now());
+        assert_eq!(code(&rx.try_recv().unwrap()), "cancelled");
+        assert!(app.mcp.prompts.is_empty());
+
+        let rx = call(&mut app, second, "terminal_ask_user", json!({"question": "still there?"}));
+        app.panes.remove(&PaneId::new(second));
+        app.tick_mcp(Instant::now());
+        assert_eq!(code(&rx.try_recv().unwrap()), "pane_not_found");
+    }
+
+    #[test]
+    fn asking_the_user_returns_the_chosen_option_or_the_typed_text() {
+        let mut app = test_app("mcp-ask");
+        let first = first_pane(&app);
+        let rx = call(&mut app, first, "terminal_ask_user", json!({"question": "Which?", "options": ["red", "blue"]}));
+        assert_eq!(app.mcp_prompt_state_json()["kind"], "ask");
+        app.resolve_mcp_prompt(PromptChoice::Option(1));
+        let reply = rx.try_recv().unwrap();
+        assert_eq!(reply["result"]["answer"], "blue");
+        assert_eq!(reply["result"]["kind"], "option");
+
+        let rx = call(&mut app, first, "terminal_ask_user", json!({"question": "Name?"}));
+        app.resolve_mcp_prompt(PromptChoice::Text("  \u{1b}[31mAda\u{1b}[0m ".into()));
+        assert_eq!(rx.try_recv().unwrap()["result"]["answer"], "Ada");
+    }
+
+    #[test]
+    fn dismissing_a_question_with_esc_or_an_out_of_range_option_cancels_it() {
+        let mut app = test_app("mcp-ask-esc");
+        let first = first_pane(&app);
+        let rx = call(&mut app, first, "terminal_ask_user", json!({"question": "Which?", "options": ["a"]}));
+        app.resolve_mcp_prompt(PromptChoice::Permission(Choice::Deny));
+        assert_eq!(code(&rx.try_recv().unwrap()), "cancelled");
+        let rx = call(&mut app, first, "terminal_ask_user", json!({"question": "Which?", "options": ["a"]}));
+        app.resolve_mcp_prompt(PromptChoice::Option(9));
+        assert_eq!(code(&rx.try_recv().unwrap()), "cancelled");
+    }
+
+    #[test]
+    fn a_permission_dialog_answered_with_a_question_answer_is_treated_as_deny() {
+        let mut app = test_app("mcp-confused");
+        let first = first_pane(&app);
+        let rx = call(&mut app, first, "terminal_run", json!({"command": "true"}));
+        app.resolve_mcp_prompt(PromptChoice::Option(0));
+        assert_eq!(code(&rx.try_recv().unwrap()), "denied");
+        assert_eq!(app.tabs.len(), 1);
+    }
+
+    #[test]
+    fn too_many_waiting_dialogs_get_a_busy_error() {
+        let mut app = test_app("mcp-busy");
+        let first = first_pane(&app);
+        let mut receivers = Vec::new();
+        for _ in 0..MAX_PENDING_PROMPTS {
+            receivers.push(call(&mut app, first, "terminal_ask_user", json!({"question": "q"})));
+        }
+        let overflow = call(&mut app, first, "terminal_ask_user", json!({"question": "q"})).try_recv().unwrap();
+        assert_eq!(code(&overflow), "busy");
+        assert_eq!(app.mcp.prompts.len(), MAX_PENDING_PROMPTS);
+    }
+
+    #[test]
+    fn notices_are_shown_sanitized_and_rate_limited() {
+        let mut app = test_app("mcp-notify");
+        let first = first_pane(&app);
+        let reply = call(&mut app, first, "terminal_notify", json!({"message": "build \u{1b}[31mdone\u{1b}[0m", "title": "CI"})).try_recv().unwrap();
+        assert_eq!(reply["ok"], true);
+        assert_eq!(app.activity_log.back().unwrap().kind, "mcp_notify");
+        assert_eq!(app.activity_log.back().unwrap().detail, "build done");
+        let second = call(&mut app, first, "terminal_notify", json!({"message": "again"})).try_recv().unwrap();
+        assert_eq!(code(&second), "rate_limited");
+    }
+
+    #[test]
+    fn while_a_dialog_is_open_the_terminal_counts_as_modal() {
+        let mut app = test_app("mcp-modal");
+        let first = first_pane(&app);
+        assert!(!app.another_modal_is_open());
+        let _rx = call(&mut app, first, "terminal_ask_user", json!({"question": "q"}));
+        assert!(app.mcp_prompt_open());
+        assert!(app.another_modal_is_open());
+    }
+
+    #[test]
+    fn dialog_queue_is_answered_in_arrival_order() {
+        let mut app = test_app("mcp-order");
+        let first = first_pane(&app);
+        let a = call(&mut app, first, "terminal_ask_user", json!({"question": "a", "options": ["x"]}));
+        let b = call(&mut app, first, "terminal_ask_user", json!({"question": "b", "options": ["y"]}));
+        app.resolve_mcp_prompt(PromptChoice::Option(0));
+        assert_eq!(a.try_recv().unwrap()["result"]["answer"], "x");
+        assert!(b.try_recv().is_err());
+        assert_eq!(app.mcp_prompt_state_json()["detail"]["question"], "b");
     }
 }

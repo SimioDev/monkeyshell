@@ -452,4 +452,57 @@ mod tests {
         drop(server);
         let _ = std::fs::remove_dir_all(&dir);
     }
+    #[cfg(unix)]
+    #[test]
+    fn an_mcp_call_travels_over_the_socket_and_the_reply_comes_back() {
+        let dir = std::env::temp_dir().join(format!("monkeyshell-control-socket-mcp-test-{}", std::process::id()));
+        let socket_path = dir.join("control.sock");
+        let _ = std::fs::remove_dir_all(&dir);
+        let server = bind_and_serve(socket_path.clone()).unwrap();
+        let mut client = UnixStream::connect(&socket_path).unwrap();
+        client
+            .write_all(br#"{"op":"mcp_call","pane":4,"client":"c","tool":"terminal_read","arguments":{"lines":2},"id":11}"#)
+            .unwrap();
+        client.write_all(b"\n").unwrap();
+        let request = server.requests.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
+        let ControlRequest::Mcp { op, reply, .. } = request else { panic!("expected Mcp") };
+        assert_eq!(op.pane, 4);
+        assert_eq!(op.tool, "terminal_read");
+        assert_eq!(op.arguments["lines"], 2);
+        reply.send(json!({"ok": true, "result": {"text": "hi"}})).unwrap();
+        let mut line = String::new();
+        BufReader::new(client).read_line(&mut line).unwrap();
+        assert!(line.contains("\"text\":\"hi\"") && line.contains("\"id\":11"), "{line}");
+        drop(server);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_malformed_mcp_call_is_an_invalid_error_and_a_vanished_client_raises_the_cancel_flag() {
+        let dir = std::env::temp_dir().join(format!("monkeyshell-control-socket-mcp-cancel-{}", std::process::id()));
+        let socket_path = dir.join("control.sock");
+        let _ = std::fs::remove_dir_all(&dir);
+        let server = bind_and_serve(socket_path.clone()).unwrap();
+        let mut client = UnixStream::connect(&socket_path).unwrap();
+        client.write_all(b"{\"op\":\"mcp_call\",\"pane\":\"x\"}\n").unwrap();
+        let mut reader = BufReader::new(client.try_clone().unwrap());
+        let mut line = String::new();
+        reader.read_line(&mut line).unwrap();
+        assert!(line.contains("\"code\":\"invalid\""), "{line}");
+
+        client.write_all(b"{\"op\":\"mcp_call\",\"pane\":1,\"tool\":\"terminal_ask_user\",\"arguments\":{\"question\":\"q\"}}\n").unwrap();
+        let request = server.requests.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
+        let ControlRequest::Mcp { cancel, .. } = request else { panic!("expected Mcp") };
+        assert!(!cancel.load(Ordering::SeqCst));
+        drop(reader);
+        drop(client);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !cancel.load(Ordering::SeqCst) && std::time::Instant::now() < deadline {
+            thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(cancel.load(Ordering::SeqCst));
+        drop(server);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
