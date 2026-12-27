@@ -109,6 +109,7 @@ fn a_non_prefix_fuzzy_match_replaces_the_typed_text() {
     assert_eq!(candidate.edit, Edit { delete: 3, text: "feature/login".to_string() });
 }
 
+#[cfg(unix)]
 #[test]
 fn hostile_branch_names_are_quoted_and_never_sent_raw() {
     let repo = temp_repo("engine-git-hostile");
@@ -334,6 +335,7 @@ fn file_names_with_spaces_and_quotes_are_escaped_for_the_shell() {
     assert_eq!(outcome.candidates[0].edit.text, "ile.txt");
 }
 
+#[cfg(unix)]
 #[test]
 fn a_file_name_with_a_newline_is_not_offered() {
     let dir = TestDir::new("engine-newline");

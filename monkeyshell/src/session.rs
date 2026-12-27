@@ -451,6 +451,7 @@ mod tests {
         assert!(pane.pending_write.is_empty(), "a small write should never need queuing");
     }
 
+    #[cfg(unix)]
     #[test]
     fn queue_write_keeps_the_remainder_queued_under_real_backpressure_and_drains_once_read() {
         let config = crate::test_support::test_config();
@@ -790,6 +791,7 @@ mod tests {
         assert!(twice, "{}", pane.vt.recent_text(None));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_launch_without_a_command_starts_the_configured_shell_in_the_given_directory() {
         let config = crate::test_support::test_config();

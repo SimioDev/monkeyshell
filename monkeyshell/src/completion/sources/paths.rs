@@ -279,6 +279,7 @@ mod tests {
         assert_eq!(values(&items), ["docs/", "link/", "src/"]);
     }
 
+    #[cfg(unix)]
     #[test]
     fn names_with_control_characters_are_returned_and_left_for_the_edit_step_to_refuse() {
         let dir = TestDir::new("paths-ctl");

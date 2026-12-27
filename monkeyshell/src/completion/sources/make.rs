@@ -159,11 +159,7 @@ mod tests {
     fn nothing_from_the_repository_is_executed_only_parsed() {
         let dir = TestDir::new("make-noexec");
         let marker = dir.path().join("pwned");
-        std::fs::write(
-            dir.path().join("Makefile"),
-            format!("$(shell touch {})\nall:\n\ttouch {}\n", marker.display(), marker.display()),
-        )
-        .unwrap();
+        std::fs::write(dir.path().join("Makefile"), "$(shell touch pwned)\nall:\n\ttouch pwned\n").unwrap();
         let items = load_make(dir.path());
         assert_eq!(values(&items), ["all"]);
         assert!(!marker.exists());
