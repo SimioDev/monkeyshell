@@ -124,6 +124,9 @@ pub fn parse_port(text: &str) -> Option<u16> {
 }
 
 pub fn parse_destination(text: &str) -> Result<Destination, SshIssue> {
+    if text.chars().any(|c| c.is_control()) {
+        return Err(SshIssue::InvalidHost);
+    }
     let text = text.trim();
     if text.is_empty() || text.len() > MAX_HOST_LEN + MAX_USER_LEN + 8 {
         return Err(SshIssue::InvalidHost);
@@ -193,7 +196,8 @@ pub fn dangerous_extra_args(args: &[String]) -> Vec<String> {
                 continue;
             }
             let attached = &cluster[offset + letter.len_utf8()..];
-            let value = if attached.is_empty() {
+            let detached = attached.is_empty();
+            let value = if detached {
                 let next = args.get(index).cloned().unwrap_or_default();
                 index += 1;
                 next
@@ -201,7 +205,7 @@ pub fn dangerous_extra_args(args: &[String]) -> Vec<String> {
                 attached.to_string()
             };
             if letter == 'F' || (letter == 'o' && is_dangerous_option_value(&value)) {
-                found.push(arg.clone());
+                found.push(if detached { format!("{arg} {value}") } else { arg.clone() });
             }
             break;
         }
