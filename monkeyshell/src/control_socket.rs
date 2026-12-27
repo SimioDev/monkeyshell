@@ -78,7 +78,7 @@ fn bind_and_serve(socket_path: PathBuf) -> std::io::Result<ControlSocketServer> 
     Ok(ControlSocketServer { requests: requests_rx, socket_path })
 }
 
-fn default_socket_path() -> PathBuf {
+pub(crate) fn default_socket_path() -> PathBuf {
     monkeyshell_platform::dirs::runtime_base_dir().join("monkeyshell").join(format!("control-{}.sock", std::process::id()))
 }
 

@@ -100,22 +100,20 @@ fn spawn_node(
     rows: u16,
     cols: u16,
     config: &Config,
-    next_pane_id: &mut u64,
     panes: &mut HashMap<PaneId, Pane>,
 ) -> io::Result<SplitNode> {
     match node {
         SavedNode::Leaf { cwd } => {
             let cwd_path = cwd.as_deref().map(Path::new);
             let pane = Pane::spawn_in(rows, cols, config, cwd_path)?;
-            *next_pane_id += 1;
-            let id = PaneId::new(*next_pane_id);
+            let id = PaneId::new(pane.id);
             panes.insert(id, pane);
             Ok(SplitNode::Leaf(id))
         }
         SavedNode::Split { orientation, children } => {
             let mut built = Vec::with_capacity(children.len());
             for child in children {
-                let child_node = spawn_node(&child.node, rows, cols, config, next_pane_id, panes)?;
+                let child_node = spawn_node(&child.node, rows, cols, config, panes)?;
                 built.push((child_node, child.ratio));
             }
             Ok(SplitNode::Split { orientation: (*orientation).into(), children: built })
@@ -128,10 +126,9 @@ pub fn spawn_tab(
     rows: u16,
     cols: u16,
     config: &Config,
-    next_pane_id: &mut u64,
     panes: &mut HashMap<PaneId, Pane>,
 ) -> io::Result<Tab> {
-    let mut root = spawn_node(&saved.root, rows, cols, config, next_pane_id, panes)?;
+    let mut root = spawn_node(&saved.root, rows, cols, config, panes)?;
     root.sanitize();
     let pane_ids = root.panes();
     let Some(&focused) = pane_ids.first() else {
@@ -302,10 +299,9 @@ mod tests {
     fn spawn_node_for_a_leaf_with_an_invalid_cwd_falls_back_instead_of_failing() {
         let config = crate::test_support::test_config();
         let saved = SavedNode::Leaf { cwd: Some("/this/path/does/not/exist/monkeyshell".to_string()) };
-        let mut next_pane_id = 0u64;
         let mut panes = HashMap::new();
 
-        let node = spawn_node(&saved, 24, 80, &config, &mut next_pane_id, &mut panes)
+        let node = spawn_node(&saved, 24, 80, &config, &mut panes)
             .expect("spawning with an invalid cwd must fall back, not fail");
         assert_eq!(panes.len(), 1);
         assert!(matches!(node, SplitNode::Leaf(_)));
@@ -382,10 +378,9 @@ kind = "leaf"
                 ],
             },
         };
-        let mut next_pane_id = 0u64;
         let mut panes = HashMap::new();
 
-        let tab = spawn_tab(&saved, 24, 80, &config, &mut next_pane_id, &mut panes)
+        let tab = spawn_tab(&saved, 24, 80, &config, &mut panes)
             .expect("spawning a nested split should succeed");
         assert_eq!(tab.name, "restored");
         assert_eq!(tab.panes.len(), 2);
@@ -400,10 +395,9 @@ kind = "leaf"
             custom_name: false,
             root: SavedNode::Split { orientation: SavedOrientation::Vertical, children: vec![] },
         };
-        let mut next_pane_id = 0u64;
         let mut panes = HashMap::new();
 
-        let result = spawn_tab(&saved, 24, 80, &config, &mut next_pane_id, &mut panes);
+        let result = spawn_tab(&saved, 24, 80, &config, &mut panes);
         assert!(result.is_err());
     }
 

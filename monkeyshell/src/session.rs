@@ -1,5 +1,6 @@
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
 use monkeyshell_config::{AgentsSettings, Config, ExitAction, TerminalSettings};
@@ -20,7 +21,25 @@ pub enum PaneExit {
     Restarted,
 }
 
+static NEXT_PANE_ID: AtomicU64 = AtomicU64::new(1);
+
+pub fn reserve_pane_id() -> u64 {
+    NEXT_PANE_ID.fetch_add(1, Ordering::Relaxed)
+}
+
+pub const ENV_PANE_ID: &str = "MONKEYSHELL_PANE_ID";
+pub const ENV_CONTROL_SOCKET: &str = "MONKEYSHELL_CONTROL_SOCKET";
+
+pub fn with_pane_env(spec: SpawnSpec, pane_id: u64) -> SpawnSpec {
+    let mut env = spec.env.clone();
+    env.retain(|(key, _)| key != ENV_PANE_ID && key != ENV_CONTROL_SOCKET);
+    env.push((ENV_PANE_ID.into(), pane_id.to_string().into()));
+    env.push((ENV_CONTROL_SOCKET.into(), crate::control_socket::default_socket_path().into_os_string()));
+    spec.with_env(env)
+}
+
 pub struct Pane {
+    pub id: u64,
     pub vt: Vt,
     pub pty: Pty,
     pub rows: u16,
@@ -128,8 +147,9 @@ impl Pane {
             }
             return Ok(pane);
         };
-        let pty = Pty::spawn_spec(rows, cols, spec)?;
-        let mut pane = Pane::from_pty(rows, cols, config, pty, None);
+        let id = reserve_pane_id();
+        let pty = Pty::spawn_spec(rows, cols, &with_pane_env(spec.clone(), id))?;
+        let mut pane = Pane::from_pty(id, rows, cols, config, pty, None);
         pane.launch = Some(launch.clone());
         Ok(pane)
     }
@@ -141,11 +161,12 @@ impl Pane {
         cwd: Option<&Path>,
         env_shell: Option<&str>,
     ) -> io::Result<Pane> {
-        let (pty, notice) = spawn_pty(rows, cols, &config.terminal, cwd, env_shell)?;
-        Ok(Pane::from_pty(rows, cols, config, pty, notice))
+        let id = reserve_pane_id();
+        let (pty, notice) = spawn_pty(id, rows, cols, &config.terminal, cwd, env_shell)?;
+        Ok(Pane::from_pty(id, rows, cols, config, pty, notice))
     }
 
-    fn from_pty(rows: u16, cols: u16, config: &Config, pty: Pty, notice: Option<String>) -> Pane {
+    fn from_pty(id: u64, rows: u16, cols: u16, config: &Config, pty: Pty, notice: Option<String>) -> Pane {
         let mut vt = Vt::new(rows, cols, config.colors.foreground, config.colors.background);
         vt.set_scrollback_lines(config.terminal.scrollback_lines as usize);
         vt.set_word_chars(&config.terminal.word_chars);
@@ -155,6 +176,7 @@ impl Pane {
         }
         let cell_size = Renderer::measure_cell_size(&config.font_family, config.font_size);
         Pane {
+            id,
             vt,
             pty,
             rows,
@@ -254,10 +276,10 @@ impl Pane {
             }
             ExitDecision::Restart => {
                 let respawned = match self.launch.as_ref().and_then(|launch| launch.spec.as_ref()) {
-                    Some(spec) => Pty::spawn_spec(self.rows, self.cols, spec).map(|pty| (pty, None)),
+                    Some(spec) => Pty::spawn_spec(self.rows, self.cols, &with_pane_env(spec.clone(), self.id)).map(|pty| (pty, None)),
                     None => {
                         let cwd = self.vt.cwd().map(PathBuf::from).or_else(|| configured_working_directory(&config.terminal));
-                        spawn_pty(self.rows, self.cols, &config.terminal, cwd.as_deref(), std::env::var("SHELL").ok().as_deref())
+                        spawn_pty(self.id, self.rows, self.cols, &config.terminal, cwd.as_deref(), std::env::var("SHELL").ok().as_deref())
                     }
                 };
                 match respawned {
@@ -336,18 +358,19 @@ pub fn launch_spec(terminal: &TerminalSettings, env_shell: Option<&str>, cwd: Op
 }
 
 fn spawn_pty(
+    pane_id: u64,
     rows: u16,
     cols: u16,
     terminal: &TerminalSettings,
     cwd: Option<&Path>,
     env_shell: Option<&str>,
 ) -> io::Result<(Pty, Option<String>)> {
-    let spec = launch_spec(terminal, env_shell, cwd);
+    let spec = with_pane_env(launch_spec(terminal, env_shell, cwd), pane_id);
     match Pty::spawn_spec(rows, cols, &spec) {
         Ok(pty) => Ok((pty, None)),
         Err(err) => {
             let fallback_shell = resolve_shell("", env_shell);
-            let fallback = shell_spec(&fallback_shell, false, "").with_cwd(cwd.map(Path::to_path_buf));
+            let fallback = with_pane_env(shell_spec(&fallback_shell, false, "").with_cwd(cwd.map(Path::to_path_buf)), pane_id);
             let pty = Pty::spawn_spec(rows, cols, &fallback)?;
             let notice = format!(
                 "\x1b[31m{}\x1b[0m\r\n{}\r\n",
@@ -834,5 +857,28 @@ mod tests {
         }
         let req = request(|r| r.shell_command = Some("  ".into()));
         assert!(PaneLaunch::from_request(&req, &config, None, None).is_err());
+    }
+    #[cfg(unix)]
+    #[test]
+    fn a_command_pane_sees_its_own_pane_id_and_the_control_socket_in_the_environment() {
+        let config = crate::test_support::test_config();
+        let launch = sh_launch(
+            "echo id-$MONKEYSHELL_PANE_ID-end; echo sock-$MONKEYSHELL_CONTROL_SOCKET-end",
+            Some(monkeyshell_config::ExitAction::Close),
+        );
+        let mut pane = Pane::spawn_with(24, 80, &config, &launch).unwrap();
+        assert_eq!(wait_for_exit(&mut pane), Some(0));
+        let text = pane.vt.recent_text(None);
+        assert!(text.contains(&format!("id-{}-end", pane.id)), "{text}");
+        assert!(text.contains(&crate::control_socket::default_socket_path().display().to_string()), "{text}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn every_spawned_pane_gets_a_distinct_id() {
+        let config = crate::test_support::test_config();
+        let first = Pane::spawn(24, 80, &config).unwrap();
+        let second = Pane::spawn(24, 80, &config).unwrap();
+        assert_ne!(first.id, second.id);
     }
 }

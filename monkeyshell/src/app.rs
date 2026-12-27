@@ -131,8 +131,7 @@ pub(crate) struct App {
     pub(crate) tab_rename_request_focus: bool,
     pub(crate) tab_rename_dirty: bool,
     pub(crate) panes: HashMap<PaneId, Pane>,
-    pub(crate) next_pane_id: u64,
-    pub(crate) next_tab_number: u64,
+        pub(crate) next_tab_number: u64,
     pub(crate) broadcast_mode: BroadcastMode,
     pub(crate) cell_size: (f32, f32),
     pub(crate) chrome_cell_size: (f32, f32),
@@ -300,7 +299,7 @@ impl App {
         // Default starting grid before we have a real window size; the
         // first Resized event (always delivered before first draw on
         // winit/Wayland) corrects this to the window's actual size.
-        let pane_id = PaneId::new(0);
+        let pane_id = PaneId::new(pane.id);
         let mut panes = HashMap::new();
         panes.insert(pane_id, pane);
         let tab = Tab::single_pane("1", pane_id);
@@ -331,7 +330,6 @@ impl App {
             tab_rename_request_focus: false,
             tab_rename_dirty: false,
             panes,
-            next_pane_id: 0,
             next_tab_number: 1,
             broadcast_mode: BroadcastMode::Off,
             cell_size,
@@ -1257,11 +1255,6 @@ close_dont_ask_again: false,
         }
     }
 
-    pub(crate) fn alloc_pane_id(&mut self) -> PaneId {
-        self.next_pane_id += 1;
-        PaneId::new(self.next_pane_id)
-    }
-
     pub(crate) fn next_tab_label(&mut self) -> String {
         self.next_tab_number += 1;
         self.next_tab_number.to_string()
@@ -1646,7 +1639,7 @@ close_dont_ask_again: false,
         };
         new_pane.font_size = self.config.font_size;
         new_pane.cell_size = self.cell_size;
-        let new_id = self.alloc_pane_id();
+        let new_id = PaneId::new(new_pane.id);
         self.panes.insert(new_id, new_pane);
         let Some(tab) = self.tabs.get_mut(self.active_tab) else {
             self.panes.remove(&new_id);
@@ -2151,7 +2144,7 @@ close_dont_ask_again: false,
         let mut new_pane = Pane::spawn_with(rows, cols, &self.config, launch)?;
         new_pane.font_size = self.config.font_size;
         new_pane.cell_size = self.cell_size;
-        let pane_id = self.alloc_pane_id();
+        let pane_id = PaneId::new(new_pane.id);
         self.panes.insert(pane_id, new_pane);
         let mut tab = match title.and_then(clean_tab_title) {
             Some(name) => {
@@ -2204,7 +2197,6 @@ close_dont_ask_again: false,
                 rows,
                 cols,
                 &self.config,
-                &mut self.next_pane_id,
                 &mut self.panes,
             ) else {
                 break;
@@ -2286,7 +2278,7 @@ close_dont_ask_again: false,
                 }
             }
         }
-        let pane_id = self.alloc_pane_id();
+        let pane_id = PaneId::new(new_pane.id);
         self.panes.insert(pane_id, new_pane);
         let name = self.next_tab_label();
         self.tabs.push(Tab::single_pane(name, pane_id));
