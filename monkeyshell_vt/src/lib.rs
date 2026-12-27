@@ -553,6 +553,8 @@ pub fn prompt_jump_target(blocks: &[Block], top_line: i64, direction: PromptDire
 }
 
 const MAX_PENDING_FINISHED_BLOCKS: usize = 64;
+const MAX_EDITING_LINE_ROWS: i64 = 200;
+const MAX_EDITING_LINE_CHARS: usize = 8192;
 
 const BLOCK_MARK_OSC_CODE: &[u8] = b"133";
 const BLOCK_MARK_SCAN_CODE_CAP: usize = 16;
@@ -1694,6 +1696,60 @@ impl Vt {
 
     pub fn blocks(&self) -> &[Block] {
         &self.blocks
+    }
+
+    pub fn has_prompt_marks(&self) -> bool {
+        !self.blocks.is_empty()
+    }
+
+    pub fn editing_line(&self) -> Option<String> {
+        if self.alt_screen_active() {
+            return None;
+        }
+        let block = self.blocks.last().filter(|block| block.in_progress && block.output_start_line.is_none())?;
+        let (start_line, start_col) = block.command_start?;
+        let grid = self.term.grid();
+        let cursor_line = self.current_absolute_cursor_line();
+        if cursor_line < start_line || cursor_line - start_line > MAX_EDITING_LINE_ROWS {
+            return None;
+        }
+        let history_size = grid.history_size() as i64;
+        let top_native = grid.topmost_line().0 as i64;
+        let cols = grid.columns();
+        if cols == 0 || start_line - history_size < top_native {
+            return None;
+        }
+        let cursor_col = grid.cursor.point.column.0.min(cols);
+        let mut text = String::new();
+        for absolute in start_line..=cursor_line {
+            let line = Line((absolute - history_size) as i32);
+            let first = if absolute == start_line { (start_col as usize).min(cols) } else { 0 };
+            let last = if absolute == cursor_line { cursor_col } else { cols };
+            let mut wrapped = false;
+            let mut row = String::new();
+            for col in first..last.max(first) {
+                let cell = &grid[Point::new(line, Column(col))];
+                if col + 1 == cols && cell.flags.contains(term::cell::Flags::WRAPLINE) {
+                    wrapped = true;
+                }
+                if !cell.flags.intersects(
+                    term::cell::Flags::WIDE_CHAR_SPACER | term::cell::Flags::LEADING_WIDE_CHAR_SPACER,
+                ) {
+                    row.push(cell.c);
+                }
+            }
+            if absolute != cursor_line && !wrapped {
+                row.truncate(row.trim_end().len());
+                text.push_str(&row);
+                text.push('\n');
+            } else {
+                text.push_str(&row);
+            }
+            if text.chars().count() > MAX_EDITING_LINE_CHARS {
+                return None;
+            }
+        }
+        Some(text)
     }
 
     pub fn block_viewport_line(&self, absolute_line: i64) -> Option<u16> {
