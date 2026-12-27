@@ -135,6 +135,7 @@ fn a_branch_with_a_newline_is_never_offered() {
     let result = std::process::Command::new("git")
         .current_dir(repo.path())
         .args(["update-ref", "refs/heads/bad\nname", &head])
+        .stderr(std::process::Stdio::null())
         .status();
     let _ = result;
     let outcome = run(&request("git checkout ba", repo.path()));
