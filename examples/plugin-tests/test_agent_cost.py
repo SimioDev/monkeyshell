@@ -15,7 +15,9 @@ spec.loader.exec_module(cost)
 
 
 def stamp(days_ago):
-    moment = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=days_ago, minutes=1)
+    moment = datetime.datetime.now(datetime.timezone.utc)
+    if days_ago:
+        moment -= datetime.timedelta(days=days_ago, minutes=1)
     return moment.strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
 
