@@ -341,6 +341,32 @@ mod tests {
     }
 
     #[test]
+    fn a_held_ssh_pane_that_failed_offers_a_reconnect_in_a_new_tab_and_a_clean_one_does_not() {
+        let mut app = test_app("sshreconnect");
+        let launch = ssh_pane_launch(&["ssh".into(), "-p".into(), "22".into(), "--".into(), "h.example".into()], None);
+        let launch = PaneLaunch { spec: launch.spec.map(|spec| SpawnSpec { program: "/bin/true".into(), ..spec }), ..launch };
+        let index = app.new_tab_with(&launch, Some("h.example")).unwrap();
+        let pane_id = app.tabs[index].focused;
+        app.panes.get_mut(&pane_id).unwrap().launch = Some(ssh_pane_launch(&["ssh".into(), "-p".into(), "22".into(), "--".into(), "h.example".into()], None));
+        assert_eq!(app.reconnect_plan(pane_id), None);
+        app.panes.get_mut(&pane_id).unwrap().exit_code = Some(0);
+        assert_eq!(app.reconnect_plan(pane_id), None);
+        app.panes.get_mut(&pane_id).unwrap().exit_code = Some(255);
+        assert_eq!(
+            app.reconnect_plan(pane_id),
+            Some(ReconnectPlan::NewTab(vec!["ssh".into(), "-p".into(), "22".into(), "--".into(), "h.example".into()]))
+        );
+    }
+
+    #[test]
+    fn a_shell_pane_offers_to_type_the_last_ssh_line_only_after_a_failed_command() {
+        let mut app = test_app("sshreconnect2");
+        let pane_id = app.tabs[0].focused;
+        assert_eq!(app.reconnect_plan(pane_id), None);
+        assert!(app.pane_ssh_menu_actions(pane_id).is_empty());
+    }
+
+    #[test]
     fn the_cli_request_carries_the_argv_the_title_and_hold() {
         let mut request = crate::cli::LaunchRequest { shell_command: Some("x".into()), ..Default::default() };
         let launch = quick_connect("me@h.example:2200").unwrap();
