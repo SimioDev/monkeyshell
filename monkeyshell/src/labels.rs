@@ -23,6 +23,14 @@ pub(crate) fn paste_images_text(mode: monkeyshell_config::PasteImages) -> &'stat
     })
 }
 
+pub(crate) fn scrollbar_mode_text(mode: monkeyshell_config::ScrollbarMode) -> &'static str {
+    tr(match mode {
+        monkeyshell_config::ScrollbarMode::Auto => "prefs.scrollbar_auto",
+        monkeyshell_config::ScrollbarMode::Always => "prefs.scrollbar_always",
+        monkeyshell_config::ScrollbarMode::Never => "prefs.scrollbar_never",
+    })
+}
+
 pub(crate) fn completion_mode_text(mode: monkeyshell_config::CompletionMode) -> &'static str {
     tr(match mode {
         monkeyshell_config::CompletionMode::Off => "prefs.completion_mode_off",
@@ -82,6 +90,9 @@ mod tests {
         }
         for mode in monkeyshell_config::PasteImages::ALL {
             assert_eq!(paste_images_text(mode), mode.label());
+        }
+        for mode in monkeyshell_config::ScrollbarMode::ALL {
+            assert_eq!(scrollbar_mode_text(mode), mode.label());
         }
         for shape in CursorShapeSetting::ALL {
             assert_eq!(cursor_shape_text(shape), shape.label());

@@ -123,8 +123,9 @@ impl ApplicationHandler<crate::wake::AppEvent> for App {
             }
         }
         let autoscrolled = self.tick_selection_autoscroll();
+        let (scrollbar_dirty, scrollbar_wake) = self.tick_scrollbars(Instant::now());
         let resize_dirty = std::mem::take(&mut self.resize_dirty);
-        let scroll_dirty = std::mem::take(&mut self.scroll_dirty);
+        let scroll_dirty = std::mem::take(&mut self.scroll_dirty) || scrollbar_dirty;
         let selection_dirty = std::mem::take(&mut self.selection_dirty) || autoscrolled;
         let context_menu_dirty = std::mem::take(&mut self.context_menu_dirty);
         let preferences_dirty = std::mem::take(&mut self.preferences_dirty);
@@ -186,6 +187,9 @@ impl ApplicationHandler<crate::wake::AppEvent> for App {
         }
         if blink_active {
             wake = wake.min(self.cursor_blink.next_wake(blink_now, blink_interval));
+        }
+        if let Some(next) = scrollbar_wake {
+            wake = wake.min(next);
         }
         event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + wake));
     }
@@ -490,6 +494,7 @@ impl App {
                 }
             }
             WindowEvent::CursorLeft { .. } => {
+                self.scrollbar_clear_hover();
                 if self.tab_hover != monkeyshell_renderer::TabHover::None || self.title_hover.is_some() {
                     self.tab_hover = monkeyshell_renderer::TabHover::None;
                     self.title_hover = None;
@@ -498,6 +503,9 @@ impl App {
             }
             WindowEvent::CursorMoved { position, .. } => {
                 self.mouse_pos = (position.x, position.y);
+                if self.scrollbar_motion(position.x, position.y) {
+                    return;
+                }
                 self.update_hovered_url(position.x, position.y);
                 self.update_divider_cursor(position.x, position.y);
                 self.update_chrome_hover(position.x, position.y);
@@ -567,6 +575,9 @@ impl App {
                 let over_chrome =
                     self.context_menu.is_some() || y < tab_bar_height(self.chrome_cell_size.1) as f64;
                 if button == MouseButton::Left {
+                    if state == ElementState::Released && self.scrollbar_release() {
+                        return;
+                    }
                     if state == ElementState::Released && self.finish_title_drag(x, y) {
                         return;
                     }
@@ -581,6 +592,14 @@ impl App {
                         return;
                     }
                     if state == ElementState::Pressed && !over_chrome && self.begin_divider_drag(x, y) {
+                        return;
+                    }
+                    if state == ElementState::Pressed
+                        && !over_chrome
+                        && !self.modifiers.shift_key()
+                        && !self.modifiers.control_key()
+                        && self.scrollbar_press(x, y)
+                    {
                         return;
                     }
                 }
