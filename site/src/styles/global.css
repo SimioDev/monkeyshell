@@ -857,3 +857,75 @@
     .hero-meta dd { margin-top: 0.3rem; font-family: var(--font-mono); font-size: 0.9rem; color: var(--color-fg); }
   }
 }
+
+@layer components {
+  .cmd .blk { display: block; }
+  .dl { min-width: 0; }
+  .dl-detect { margin-bottom: 1rem; font-family: var(--font-mono); font-size: 0.82rem; color: var(--color-fg-2); }
+  .dl-note { margin-top: 0; margin-bottom: 1rem; }
+  .dl-note p { margin-bottom: 0.75rem; }
+  .dl-tabs { display: none; }
+  .js .dl-tabs { display: inline-flex; flex-wrap: wrap; max-width: 100%; padding: 0.25rem; gap: 0.25rem; background: var(--color-slab); border: 1px solid var(--color-edge-2); border-radius: 999px; margin-bottom: 1.75rem; }
+  .dl-tabs button { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 1.1rem; border-radius: 999px; border: 0; background: transparent; color: var(--color-fg-2); font-family: var(--font-display); font-weight: 650; font-size: 0.92rem; cursor: pointer; transition: background 0.25s, color 0.25s; }
+  .dl-tabs button[aria-selected="true"] { background: var(--color-glow); color: var(--color-pit); }
+  .dl-tabs button:hover:not([aria-selected="true"]) { color: var(--color-fg); }
+  .dl-dot { display: none; width: 0.45rem; height: 0.45rem; margin-left: 0.5rem; border-radius: 50%; background: var(--color-glow); }
+  .dl-tabs button[data-detected] .dl-dot { display: inline-block; }
+  .dl-tabs button[aria-selected="true"] .dl-dot { background: var(--color-pit); }
+  .dl-panel { display: grid; gap: 2rem; min-width: 0; }
+  .dl-panel + .dl-panel { margin-top: 3.5rem; padding-top: 3rem; border-top: 1px solid var(--color-edge-2); }
+  .js .dl-panel + .dl-panel { margin-top: 0; padding-top: 0; border-top: 0; }
+  .js .dl-panel:not(.is-on) { display: none; }
+  @media (min-width: 64rem) { .dl-panel { grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 3rem; } }
+  .dl-main, .dl-side { min-width: 0; }
+  .dl-main h3 { font-family: var(--font-display); font-size: clamp(1.4rem, 1.1rem + 1.2vw, 1.9rem); font-weight: 650; letter-spacing: -0.02em; margin-top: 0.75rem; }
+  .dl-lede { margin-top: 0.75rem; color: var(--color-fg-2); max-width: 44rem; }
+  .dl-files-h { margin: 1.5rem 0 0.75rem; font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-fg-3); }
+  .dl-files { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.25rem; }
+  .dl-main .dl-files { margin-top: 1.25rem; }
+  .dl-files-h + .dl-files { margin-top: 0; }
+  .dl-cmd { margin-top: 1.25rem; }
+  .dl-cmd-h { margin-bottom: 0.4rem; font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.06em; color: var(--color-fg-3); }
+  .dl-badge { display: inline-block; max-width: 100%; padding: 0.2rem 0.7rem; border-radius: 999px; border: 1px solid var(--color-edge-3); font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-fg-2); }
+  .dl-badge[data-status="stable"] { color: var(--color-glow); border-color: var(--color-glow-deep); background: rgb(60 244 126 / 0.08); }
+  .dl-badge[data-status="experimental"] { color: var(--color-amber); border-color: rgb(255 198 92 / 0.4); background: rgb(255 198 92 / 0.08); }
+  .dl-badge[data-status="planned"] { color: var(--color-ice); border-color: rgb(127 220 255 / 0.35); background: rgb(127 220 255 / 0.07); }
+  .dl-soon { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+  .dl-soon li { display: inline-flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.85rem; border: 1px dashed var(--color-edge-3); border-radius: 10px; color: var(--color-fg-2); font-family: var(--font-mono); font-size: 0.82rem; }
+  .dl-soon em { font-style: normal; font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-amber); }
+  .dl-expect { display: grid; gap: 0.75rem; margin-bottom: 0.5rem; }
+  .dl-expect li { position: relative; padding-left: 1.25rem; color: var(--color-fg-2); }
+  .dl-expect li::before { content: ""; position: absolute; left: 0; top: 0.7em; width: 0.5rem; height: 2px; background: var(--color-glow); }
+
+  .plat-wrap { min-width: 0; }
+  .plat { width: 100%; border-collapse: collapse; }
+  .plat th, .plat td { text-align: left; vertical-align: top; padding: 1rem 0.9rem; border-bottom: 1px solid var(--color-edge); color: var(--color-fg-2); font-size: 0.94rem; overflow-wrap: anywhere; }
+  .plat thead th { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-fg-3); font-weight: 500; border-bottom: 1px solid var(--color-edge-2); }
+  .plat tbody th { color: var(--color-fg); font-weight: 650; white-space: nowrap; }
+  .plat-legend { margin-top: 2.5rem; max-width: 56rem; }
+  .plat-legend dl { display: grid; gap: 1rem; }
+  .plat-legend dt { font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-glow); }
+  .plat-legend dd { margin-top: 0.25rem; color: var(--color-fg-2); }
+  .plat-legend .dl-files { margin-top: 1.25rem; }
+  @media (max-width: 63.99rem) {
+    .plat, .plat thead, .plat tbody, .plat tr, .plat th, .plat td { display: block; }
+    .plat thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .plat tbody { display: grid; gap: 0.9rem; }
+    .plat tr { padding: 1rem 1.1rem; border: 1px solid var(--color-edge-2); border-radius: 14px; background: linear-gradient(180deg, var(--color-slab), var(--color-deep)); }
+    .plat th, .plat td { padding: 0.45rem 0; border: 0; }
+    .plat tbody th { white-space: normal; font-size: 1.1rem; }
+    .plat td::before { content: attr(data-l); display: block; margin-bottom: 0.15rem; font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-fg-3); }
+    .plat td:nth-child(2)::before { content: none; }
+  }
+}
+
+@layer components {
+  .dl-side .req { grid-template-columns: minmax(0, 1fr); }
+  .dl-side .req li:last-child { grid-column: auto; }
+}
+
+@layer components {
+  .plat th, .plat td { overflow-wrap: break-word; }
+  .plat td .dl-badge { overflow-wrap: normal; border-radius: 12px; line-height: 1.5; }
+  .plat td:nth-child(2) { min-width: 9.5rem; }
+}

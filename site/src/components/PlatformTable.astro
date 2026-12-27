@@ -1,0 +1,48 @@
+---
+import { useT, type Lang } from '../i18n';
+import { PLATFORMS, PLATFORMS_DOC, TESTER_ISSUE } from '../lib/platforms';
+
+const { lang } = Astro.props as { lang: Lang };
+const { t, raw } = useT(lang);
+type Row = { name: string; install: string; min: string; today: string };
+const rows = raw<Record<string, Row>>('platforms.rows');
+const legend = raw<{ k: string; v: string }[]>('platforms.legend');
+const cols = raw<Record<string, string>>('platforms.cols');
+const status = raw<Record<string, string>>('platforms.status');
+---
+<div class="plat-wrap reveal">
+  <table class="plat">
+    <caption class="vh">{t('platforms.tableLabel')}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{cols.platform}</th>
+        <th scope="col">{cols.status}</th>
+        <th scope="col">{cols.install}</th>
+        <th scope="col">{cols.min}</th>
+        <th scope="col">{cols.today}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {PLATFORMS.map((p) => (
+        <tr>
+          <th scope="row" data-l={cols.platform}>{rows[p.id].name}</th>
+          <td data-l={cols.status}><span class="dl-badge" data-status={p.status}>{status[p.status]}</span></td>
+          <td data-l={cols.install} set:html={rows[p.id].install} />
+          <td data-l={cols.min}>{rows[p.id].min}</td>
+          <td data-l={cols.today}>{rows[p.id].today}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>
+<div class="plat-legend reveal">
+  <h3 class="req-h">{t('platforms.legendTitle')}</h3>
+  <dl>
+    {legend.map((l) => <div><dt>{l.k}</dt><dd>{l.v}</dd></div>)}
+  </dl>
+  <p class="fine">{t('platforms.ldNote')}</p>
+  <p class="dl-files">
+    <a class="btn btn-ghost btn-sm" href={PLATFORMS_DOC}>{t('platforms.progress')}</a>
+    <a class="btn btn-ghost btn-sm" href={TESTER_ISSUE}>{t('platforms.tester')}</a>
+  </p>
+</div>

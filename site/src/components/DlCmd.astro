@@ -1,0 +1,18 @@
+---
+import CopyButton from './CopyButton';
+
+interface Props {
+  title: string;
+  lines: string[];
+  label: string;
+  copyUi: { copy: string; copied: string; announce: string };
+}
+const { title, lines, label, copyUi } = Astro.props;
+---
+<div class="dl-cmd">
+  <p class="dl-cmd-h">{title}</p>
+  <div class="cmd">
+    <pre><code>{lines.map((l) => <span class="blk"><span class="pr">$</span>{l}</span>)}</code></pre>
+    <CopyButton client:visible={{ rootMargin: '900px' }} text={lines.join('\n')} label={label} ui={copyUi} />
+  </div>
+</div>

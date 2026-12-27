@@ -1,0 +1,225 @@
+---
+import DlCmd from './DlCmd.astro';
+import PlatformTable from './PlatformTable.astro';
+import { useT, type Lang } from '../i18n';
+import { OS_FAMILIES, PLATFORMS_DOC, TESTER_ISSUE, assetLinks, REPO } from '../lib/platforms';
+import { latestRelease } from '../lib/changelog';
+
+interface Props {
+  lang: Lang;
+  copyUi: { copy: string; copied: string; announce: string };
+}
+const { lang, copyUi } = Astro.props;
+const { t, raw } = useT(lang);
+const tag = latestRelease().tag!;
+const a = assetLinks(tag);
+const dirName = a.tarName.replace(/\.tar\.gz$/, '');
+const tarLines = [`sha256sum -c ${a.tarName}.sha256`, `tar xzf ${a.tarName}`, `cd ${dirName}`, './install.sh'];
+const debLines = [`sha256sum -c ${a.debName}.sha256`, `sudo apt install ./${a.debName}`];
+const srcLines = [`git clone ${REPO}.git`, 'cd monkeyshell', './install.sh'];
+type Req = { b: string; s: string }[];
+type Soon = { status: string; title: string; lede: string; packagesTitle: string; packages: string[]; expectTitle: string; expect: string[]; follow: string; test: string; testNote: string; req: Req };
+const soon = { windows: raw<Soon>('install.windows'), macos: raw<Soon>('install.macos') };
+const linuxReq = raw<Req>('install.linux.req');
+const names = raw<Record<string, string>>('install.detect.os');
+const archNames = raw<Record<string, string>>('install.detect.arch');
+const tabs = raw<Record<string, string>>('install.tabs');
+---
+<section class="sec band" id="install" aria-labelledby="h-inst">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <p class="eyebrow"><span class="n">07</span> <i>/</i> {t('install.eyebrow')}</p>
+      <h2 id="h-inst">{t('install.h2')}</h2>
+      <p class="sec-lede">{t('install.lede')}</p>
+    </header>
+
+    <div class="dl" data-dl data-line={t('install.detect.line')} data-names={JSON.stringify(names)} data-arch={JSON.stringify(archNames)} data-copied={t('install.detect.linkCopied')} data-copy={t('install.detect.copyLink')}>
+      <p class="dl-detect" data-detect role="status" aria-live="polite" hidden></p>
+      <div class="warn dl-note" data-note="mobile" hidden>
+        <p>{t('install.detect.mobile')}</p>
+        <button class="btn btn-ghost btn-sm" type="button" data-copy-link>{t('install.detect.copyLink')}</button>
+      </div>
+      <p class="warn dl-note" data-note="chromeos" hidden>{t('install.detect.chromeos')}</p>
+      <p class="warn dl-note" data-note="linuxArm" hidden>{t('install.detect.linuxArm')}</p>
+      <p class="warn dl-note" data-note="windowsArm" hidden>{t('install.detect.windowsArm')}</p>
+
+      <div class="dl-tabs" role="tablist" aria-label={t('install.tabsLabel')}>
+        {OS_FAMILIES.map((os, i) => (
+          <button type="button" role="tab" id={`dl-tab-${os}`} aria-controls={`dl-panel-${os}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-os={os}>{tabs[os]}<span class="dl-dot" aria-hidden="true"></span></button>
+        ))}
+      </div>
+
+      <div class="dl-panel is-on" role="tabpanel" id="dl-panel-linux" aria-labelledby="dl-tab-linux" data-os="linux" tabindex="0">
+        <div class="dl-main">
+          <p class="dl-badge" data-status="stable">{t('install.linux.status')}</p>
+          <h3>{t('install.linux.title')}</h3>
+          <p class="dl-lede">{t('install.linux.lede')}</p>
+          <p class="dl-files-h">{t('install.linux.files', { v: tag })}</p>
+          <div class="dl-files">
+            <a class="btn btn-solid" href={a.tar}>{t('install.linux.tar')}</a>
+            <a class="btn btn-ghost" href={a.deb}>{t('install.linux.deb')}</a>
+          </div>
+          <p class="fine"><a href={a.tarSum}>{t('install.linux.sum')}</a> <i>/</i> <a href={a.debSum}>{t('install.linux.debSum')}</a></p>
+          <p class="fine" set:html={t('install.linux.verify')} />
+          <DlCmd title={t('install.linux.cmdTar')} lines={tarLines} label={t('install.linux.copyTar')} copyUi={copyUi} />
+          <DlCmd title={t('install.linux.cmdDeb')} lines={debLines} label={t('install.linux.copyDeb')} copyUi={copyUi} />
+          <DlCmd title={t('install.linux.cmdUpdate')} lines={['monkeyshell update']} label={t('install.linux.copyUpdate')} copyUi={copyUi} />
+          <DlCmd title={t('install.linux.cmdSrc')} lines={srcLines} label={t('install.linux.copySrc')} copyUi={copyUi} />
+          <p class="fine" set:html={t('install.linux.after')} />
+          <p class="fine" set:html={t('install.linux.aur')} />
+        </div>
+        <div class="dl-side">
+          <h3 class="req-h">{t('install.reqTitle')}</h3>
+          <ul class="req">
+            {linuxReq.map((r) => <li><b>{r.b}</b><span set:html={r.s} /></li>)}
+          </ul>
+        </div>
+      </div>
+
+      {(['windows', 'macos'] as const).map((os) => (
+        <div class="dl-panel" role="tabpanel" id={`dl-panel-${os}`} aria-labelledby={`dl-tab-${os}`} data-os={os} tabindex="0">
+          <div class="dl-main">
+            <p class="dl-badge" data-status="experimental">{soon[os].status}</p>
+            <h3>{soon[os].title}</h3>
+            <p class="dl-lede">{soon[os].lede}</p>
+            <p class="dl-files-h">{soon[os].packagesTitle}</p>
+            <ul class="dl-soon">
+              {soon[os].packages.map((p) => <li><span>{p}</span><em>{t('install.soon')}</em></li>)}
+            </ul>
+            <p class="dl-files-h">{soon[os].expectTitle}</p>
+            <ul class="dl-expect">
+              {soon[os].expect.map((e) => <li set:html={e} />)}
+            </ul>
+            <div class="dl-files">
+              <a class="btn btn-solid" href={PLATFORMS_DOC}>{soon[os].follow}</a>
+              <a class="btn btn-ghost" href={TESTER_ISSUE}>{soon[os].test}</a>
+            </div>
+            <p class="fine">{soon[os].testNote}</p>
+          </div>
+          <div class="dl-side">
+            <h3 class="req-h">{t('install.reqTitle')}</h3>
+            <ul class="req">
+              {soon[os].req.map((r) => <li><b>{r.b}</b><span set:html={r.s} /></li>)}
+            </ul>
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="platforms" aria-labelledby="h-plat">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <p class="eyebrow"><span class="n">08</span> <i>/</i> {t('platforms.eyebrow')}</p>
+      <h2 id="h-plat">{t('platforms.h2')}</h2>
+      <p class="sec-lede">{t('platforms.lede')}</p>
+    </header>
+    <PlatformTable lang={lang} />
+  </div>
+</section>
+
+<script>
+  import { detect, hintsFromNavigator, refineWithHints, type Detected } from '../lib/detect-os.ts';
+
+  const root = document.querySelector<HTMLElement>('[data-dl]');
+  if (root) {
+    const KEY = 'monkeyshell-os';
+    const OS = ['linux', 'windows', 'macos'];
+    const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const panels = Array.from(root.querySelectorAll<HTMLElement>('[role="tabpanel"]'));
+    const line = root.querySelector<HTMLElement>('[data-detect]');
+    const notes = Array.from(root.querySelectorAll<HTMLElement>('[data-note]'));
+    const names = JSON.parse(root.dataset.names ?? '{}') as Record<string, string>;
+    const archNames = JSON.parse(root.dataset.arch ?? '{}') as Record<string, string>;
+
+    const select = (os: string, focus = false) => {
+      tabs.forEach((tab) => {
+        const on = tab.dataset.os === os;
+        tab.setAttribute('aria-selected', String(on));
+        tab.tabIndex = on ? 0 : -1;
+        if (on && focus) tab.focus();
+      });
+      panels.forEach((p) => p.classList.toggle('is-on', p.dataset.os === os));
+    };
+
+    const read = (k: string): string | null => {
+      try {
+        return localStorage.getItem(k);
+      } catch {
+        return null;
+      }
+    };
+    const write = (k: string, v: string) => {
+      try {
+        localStorage.setItem(k, v);
+      } catch {}
+    };
+
+    tabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => {
+        select(tab.dataset.os!);
+        write(KEY, tab.dataset.os!);
+      });
+      tab.addEventListener('keydown', (e) => {
+        const move = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        let next = -1;
+        if (move) next = (i + move + tabs.length) % tabs.length;
+        else if (e.key === 'Home') next = 0;
+        else if (e.key === 'End') next = tabs.length - 1;
+        if (next < 0) return;
+        e.preventDefault();
+        const os = tabs[next].dataset.os!;
+        select(os, true);
+        write(KEY, os);
+      });
+    });
+
+    const show = (d: Detected) => {
+      const os = d.os === 'mobile' ? null : d.os;
+      tabs.forEach((tab) => {
+        if (tab.dataset.os === os && !d.guessed) tab.setAttribute('data-detected', '');
+        else tab.removeAttribute('data-detected');
+      });
+      const flags: Record<string, boolean> = {
+        mobile: d.os === 'mobile',
+        chromeos: d.flavor === 'chromeos',
+        linuxArm: d.os === 'linux' && d.flavor !== 'chromeos' && d.arch === 'arm64',
+        windowsArm: d.os === 'windows' && d.arch === 'arm64',
+      };
+      notes.forEach((n) => (n.hidden = !flags[n.dataset.note!]));
+      if (line && os && !d.guessed) {
+        const label = d.flavor === 'chromeos' ? names.chromeos : names[os];
+        const arch = d.arch ? ` (${archNames[d.arch]})` : '';
+        line.textContent = (root.dataset.line ?? '').replace('{os}', label + arch);
+        line.hidden = false;
+      } else if (line) {
+        line.hidden = true;
+      }
+    };
+
+    const forced = new URLSearchParams(location.search).get('os');
+    const stored = read(KEY);
+    const hints = hintsFromNavigator(navigator);
+    const first = detect(hints);
+    const pick = [forced, stored].find((v) => v && OS.includes(v)) ?? (first.os === 'mobile' ? 'linux' : first.os);
+    select(pick);
+    show(first);
+    refineWithHints(navigator, hints).then((h) => {
+      const refined = detect(h);
+      if (refined.arch !== first.arch) show(refined);
+    });
+
+    const copyBtn = root.querySelector<HTMLButtonElement>('[data-copy-link]');
+    let timer = 0;
+    copyBtn?.addEventListener('click', async () => {
+      const url = location.href.split('#')[0].split('?')[0];
+      try {
+        await navigator.clipboard.writeText(url);
+        copyBtn.textContent = root.dataset.copied ?? '';
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => (copyBtn.textContent = root.dataset.copy ?? ''), 1800);
+      } catch {}
+    });
+  }
+</script>

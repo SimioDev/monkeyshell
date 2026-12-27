@@ -7,11 +7,12 @@ import CopyButton from './CopyButton';
 import AskDemo from './AskDemo';
 import PluginImport from './PluginImport';
 import KeyFilter from './KeyFilter';
-import InstallTabs from './InstallTabs';
+import Download from './Download.astro';
 import CrateMap from './CrateMap';
 import { KEYS } from '../lib/data';
 import { useT, useDocs, localePath, type Lang } from '../i18n';
 import { latestRelease } from '../lib/changelog';
+import { operatingSystemLd } from '../lib/platforms';
 
 const { lang } = Astro.props as { lang: Lang };
 const { t, raw } = useT(lang);
@@ -28,9 +29,6 @@ const demoUi = { ...raw<Record<string, string>>('demo'), illus };
 const askUi = { ...raw<Record<string, string>>('ask'), illus };
 const impUi = { ...raw<Record<string, string>>('imp'), illus };
 const keysUi = raw<Record<string, string>>('keys');
-const installUi = Object.fromEntries(
-  Object.entries(raw<Record<string, string>>('install')).filter(([, v]) => typeof v === 'string').map(([k, v]) => [k, (v as string).replaceAll('{repo}', repo)]),
-);
 const keyRows = KEYS.map((k) => ({ ...k, action: t(`keys.rows.${k.id}`) }));
 type FaqItem = { q: string; a: string[] };
 const faq = raw<FaqItem[]>('faq.items');
@@ -40,7 +38,6 @@ const crates = raw<{ name: string; note: string; detail: string }[]>('internals.
 const faqAside = raw<{ title: string; rows: { k: string; v: string }[]; notTitle: string; not: string[]; issues: string; security: string }>('faq.aside');
 const heroMeta = raw<{ k: string; v: string }[]>('hero.meta');
 const big = raw<{ n: string; l: string }[]>('perf.big');
-const req = raw<{ b: string; s: string }[]>('install.req');
 const road = raw<{ small: string; h: string; p: string }[]>('road.items');
 
 const jsonld = [
@@ -51,8 +48,8 @@ const jsonld = [
     description: t('meta.appDescription'),
     inLanguage: lang,
     applicationCategory: 'DeveloperApplication',
-    operatingSystem: 'Linux',
-    softwareVersion: '0.8.0',
+    operatingSystem: operatingSystemLd(),
+    softwareVersion: latest.version!,
     url: home,
     downloadUrl: `${repo}/releases`,
     codeRepository: repo,
@@ -75,6 +72,7 @@ const navItems: [string, string][] = [
   ['plugins', t('nav.plugins')],
   ['internals', t('nav.internals')],
   ['performance', t('nav.performance')],
+  ['platforms', t('nav.platforms')],
   ['faq', t('nav.faq')],
 ];
 ---
@@ -111,7 +109,7 @@ const navItems: [string, string][] = [
       <div class="hero-glow" aria-hidden="true"></div>
       <div class="wrap hero-grid">
         <div>
-          <p class="eyebrow stag" style="--i:0"><span class="live" aria-hidden="true"></span>v0.8.0 <i>/</i> Linux <i>/</i> Wayland <i>/</i> Rust</p>
+          <p class="eyebrow stag" style="--i:0"><span class="live" aria-hidden="true"></span>{latest.tag} <i>/</i> Linux <i>/</i> Wayland <i>/</i> Rust</p>
           <h1 id="h-hero" class="stag" style="--i:1"><Fragment set:html={t('hero.h1')} /><span class="caret" aria-hidden="true"></span></h1>
           <p class="lede stag" style="--i:2">{t('hero.lede')}</p>
           <div class="stag mt-8" style="--i:3">
@@ -124,7 +122,7 @@ const navItems: [string, string][] = [
             <p class="fine whats-new"><a href={`${homePath}changelog/${latest.slug}/`}>{docs.t('ui.whatsNew', { v: latest.tag! })}</a></p>
           </div>
           <div class="stag mt-6 flex flex-wrap gap-3" style="--i:4">
-            <a class="btn btn-solid" href={`${repo}/releases`}>{t('hero.download')}</a>
+            <a class="btn btn-solid" href="#install">{t('hero.download', { v: latest.tag! })}</a>
             <a class="btn btn-ghost" href={repo}>{t('hero.source')}</a>
           </div>
           <dl class="hero-meta stag" style="--i:5">
@@ -274,32 +272,12 @@ const navItems: [string, string][] = [
       </div>
     </section>
 
-    <section class="sec band" id="install" aria-labelledby="h-inst">
-      <div class="wrap">
-        <header class="sec-head reveal">
-          <p class="eyebrow"><span class="n">07</span> <i>/</i> {t('install.eyebrow')}</p>
-          <h2 id="h-inst" set:html={t('install.h2')} />
-        </header>
-        <div class="split">
-          <div class="reveal">
-            <InstallTabs client:visible={{ rootMargin: '900px' }} ui={installUi} copyUi={copyUi} />
-            <p class="fine" set:html={t('install.after')} />
-            <p class="fine" set:html={t('install.packages')} />
-          </div>
-          <div class="reveal">
-            <h3 class="req-h">{t('install.reqTitle')}</h3>
-            <ul class="req">
-              {req.map((r) => <li><b>{r.b}</b><span set:html={r.s} /></li>)}
-            </ul>
-          </div>
-        </div>
-      </div>
-    </section>
+    <Download lang={lang} copyUi={copyUi} />
 
     <section class="sec" id="roadmap" aria-labelledby="h-road">
       <div class="wrap">
         <header class="sec-head reveal">
-          <p class="eyebrow"><span class="n">08</span> <i>/</i> {t('road.eyebrow')}</p>
+          <p class="eyebrow"><span class="n">09</span> <i>/</i> {t('road.eyebrow')}</p>
           <h2 id="h-road">{t('road.h2')}</h2>
           <p class="sec-lede">{t('road.lede')}</p>
         </header>
@@ -312,7 +290,7 @@ const navItems: [string, string][] = [
     <section class="sec" id="faq" aria-labelledby="h-faq">
       <div class="wrap">
         <header class="sec-head reveal">
-          <p class="eyebrow"><span class="n">09</span> <i>/</i> {t('faq.eyebrow')}</p>
+          <p class="eyebrow"><span class="n">10</span> <i>/</i> {t('faq.eyebrow')}</p>
           <h2 id="h-faq">{t('faq.h2')}</h2>
         </header>
         <div class="faq-grid">

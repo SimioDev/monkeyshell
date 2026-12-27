@@ -35,7 +35,8 @@
     "lede": "Reference pages written against the source code, not the marketing. If a page and the code ever disagree, the code is right and the page is a bug: please open an issue.",
     "versionLine": "Written for v0.8.0.",
     "open": "Read the guide",
-    "changelogCard": "Every release, newest first, with its own page, a feed you can subscribe to and links to the downloads."
+    "changelogCard": "Every release, newest first, with its own page, a feed you can subscribe to and links to the downloads.",
+    "platformsLine": "Which systems run it, and how far along each one is: <a href=\"{href}\">the platform table</a>."
   },
   "guides": {
     "configuration": {
