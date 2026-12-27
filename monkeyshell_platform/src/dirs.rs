@@ -1,0 +1,74 @@
+use std::ffi::OsString;
+use std::path::PathBuf;
+
+#[cfg(unix)]
+const HOME_VAR: &str = "HOME";
+#[cfg(not(unix))]
+const HOME_VAR: &str = "USERPROFILE";
+
+pub fn home_dir() -> Option<PathBuf> {
+    std::env::var_os(HOME_VAR).map(PathBuf::from)
+}
+
+pub fn config_dir() -> Option<PathBuf> {
+    config_dir_from(home_dir(), std::env::var_os("APPDATA"))
+}
+
+#[cfg(unix)]
+fn config_dir_from(home: Option<PathBuf>, _appdata: Option<OsString>) -> Option<PathBuf> {
+    Some(home?.join(".config").join("monkeyshell"))
+}
+
+#[cfg(not(unix))]
+fn config_dir_from(_home: Option<PathBuf>, appdata: Option<OsString>) -> Option<PathBuf> {
+    Some(PathBuf::from(appdata?).join("monkeyshell"))
+}
+
+pub fn runtime_base_dir() -> PathBuf {
+    runtime_base_dir_from(
+        std::env::var_os("XDG_RUNTIME_DIR"),
+        std::env::var_os("LOCALAPPDATA"),
+        home_dir(),
+    )
+}
+
+#[cfg(unix)]
+fn runtime_base_dir_from(xdg: Option<OsString>, _local: Option<OsString>, home: Option<PathBuf>) -> PathBuf {
+    if let Some(dir) = xdg {
+        return PathBuf::from(dir);
+    }
+    home.unwrap_or_else(|| PathBuf::from("/tmp")).join(".local/state")
+}
+
+#[cfg(not(unix))]
+fn runtime_base_dir_from(_xdg: Option<OsString>, local: Option<OsString>, home: Option<PathBuf>) -> PathBuf {
+    match local {
+        Some(dir) => PathBuf::from(dir),
+        None => home.unwrap_or_else(std::env::temp_dir),
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn config_dir_lives_under_home_dot_config() {
+        assert_eq!(
+            config_dir_from(Some(PathBuf::from("/home/u")), None),
+            Some(PathBuf::from("/home/u/.config/monkeyshell"))
+        );
+        assert_eq!(config_dir_from(None, None), None);
+    }
+
+    #[test]
+    fn runtime_dir_prefers_xdg_then_home_state_then_tmp() {
+        let home = Some(PathBuf::from("/home/u"));
+        assert_eq!(
+            runtime_base_dir_from(Some(OsString::from("/run/user/1")), None, home.clone()),
+            PathBuf::from("/run/user/1")
+        );
+        assert_eq!(runtime_base_dir_from(None, None, home), PathBuf::from("/home/u/.local/state"));
+        assert_eq!(runtime_base_dir_from(None, None, None), PathBuf::from("/tmp/.local/state"));
+    }
+}

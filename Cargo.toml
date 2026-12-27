@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "monkeyshell_platform",
     "monkeyshell_vt",
     "monkeyshell_pty",
     "monkeyshell_renderer",

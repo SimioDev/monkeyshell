@@ -1684,6 +1684,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "monkeyshell_platform"
+version = "0.8.0"
+dependencies = [
+ "libc",
+ "nix",
+ "tempfile",
+]
+
+[[package]]
 name = "monkeyshell_plugin"
 version = "0.8.0"
 dependencies = [

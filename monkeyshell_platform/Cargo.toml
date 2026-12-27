@@ -1,0 +1,13 @@
+[package]
+name = "monkeyshell_platform"
+version = "0.8.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Operating system abstraction layer for MonkeyShell"
+
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.31", default-features = false, features = ["socket", "user", "fs", "signal"] }
+libc = "0.2"
+
+[dev-dependencies]
+tempfile = "3"
