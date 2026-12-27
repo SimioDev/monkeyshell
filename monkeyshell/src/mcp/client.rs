@@ -24,6 +24,8 @@ pub enum TransportError {
     Oversize,
 }
 
+type InFlight = Arc<Mutex<Vec<(String, Arc<AtomicBool>)>>>;
+
 pub trait Backend: Send + Sync {
     fn disabled(&self) -> bool;
     fn pane_id(&self) -> Option<u64>;
@@ -174,7 +176,7 @@ where
             }
         }
     });
-    let inflight: Arc<Mutex<Vec<(String, Arc<AtomicBool>)>>> = Arc::new(Mutex::new(Vec::new()));
+    let inflight: InFlight = Arc::new(Mutex::new(Vec::new()));
     let mut session = Session::default();
     let mut workers: Vec<thread::JoinHandle<()>> = Vec::new();
     while let Ok(line) = lines_rx.recv() {
@@ -318,10 +320,12 @@ mod tests {
     use std::io::Cursor;
     use std::sync::atomic::AtomicUsize;
 
+    type ReplyFn = Box<dyn FnMut(&Value, &AtomicBool) -> Result<Value, TransportError> + Send>;
+
     struct Mock {
         disabled: bool,
         pane: Option<u64>,
-        reply: Mutex<Box<dyn FnMut(&Value, &AtomicBool) -> Result<Value, TransportError> + Send>>,
+        reply: Mutex<ReplyFn>,
         calls: AtomicUsize,
     }
 
