@@ -81,6 +81,11 @@ pub enum Command {
         #[command(subcommand)]
         action: PluginCommand,
     },
+    #[command(name = "config", about = "Inspect the configuration file without opening a window")]
+    Config {
+        #[command(subcommand)]
+        action: ConfigCommand,
+    },
     #[command(
         name = "ssh",
         about = "Open an SSH session in a new tab of the running window",
@@ -98,6 +103,15 @@ pub enum Command {
         check: bool,
         #[arg(short = 'y', long, help = "Install without asking")]
         yes: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ConfigCommand {
+    #[command(about = "Validate the configuration file; exits 0 when clean, 1 with warnings and 2 with errors")]
+    Check {
+        #[arg(value_name = "PATH", help = "File to check; defaults to the active configuration file")]
+        path: Option<std::path::PathBuf>,
     },
 }
 
@@ -237,7 +251,7 @@ fn split_command_line(args: &[OsString]) -> (Vec<OsString>, Option<Vec<OsString>
         match text {
             "--" => return (args[..index].to_vec(), Some(args[index + 1..].to_vec()), false),
             "-e" | "-x" | "--execute" => return (args[..index].to_vec(), Some(args[index + 1..].to_vec()), true),
-            "agent-status" | "plugin" | "ssh" => break,
+            "agent-status" | "plugin" | "config" | "ssh" => break,
             option if VALUE_OPTIONS.contains(&option) => index += 2,
             _ => index += 1,
         }
@@ -507,6 +521,23 @@ mod tests {
     fn unknown_arguments_are_usage_errors() {
         assert_eq!(exit_code_for_clap_error(&parse(&["--whatever"]).unwrap_err()), 2);
         assert_eq!(exit_code_for_clap_error(&parse(&["file:///tmp/x"]).unwrap_err()), 2);
+    }
+
+    #[test]
+    fn config_check_takes_an_optional_path() {
+        assert!(matches!(
+            parse(&["config", "check"]).unwrap().command,
+            Some(Command::Config { action: ConfigCommand::Check { path: None } })
+        ));
+        let cli = parse(&["config", "check", "./x.toml"]).unwrap();
+        let Some(Command::Config { action: ConfigCommand::Check { path } }) = cli.command else {
+            panic!("expected config check");
+        };
+        assert_eq!(path, Some(std::path::PathBuf::from("./x.toml")));
+        for args in [&["config"][..], &["config", "bogus"], &["config", "check", "a", "b"]] {
+            assert_eq!(exit_code_for_clap_error(&parse(args).unwrap_err()), 2, "{args:?}");
+        }
+        assert!(parse(&["--help"]).unwrap_err().to_string().contains("config"));
     }
 
     #[test]

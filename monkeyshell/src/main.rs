@@ -1,3 +1,4 @@
+mod config_cmd;
 mod agent_attention;
 mod agent_detect;
 mod agent_status_cmd;
@@ -855,6 +856,9 @@ fn run() -> i32 {
     if let Some(cli::Command::Update { check, yes }) = cli.command {
         let config_path = config_path_from_env();
         let (config, _) = Config::load_with_issue(&config_path);
+    if let Some(cli::Command::Config { action }) = cli.command {
+        return config_cmd::run(action, &config_path_from_env());
+    }
         monkeyshell_ui::i18n::set_language(monkeyshell_ui::i18n::system_language(config.ui.language));
         return update_cmd::run(update_cmd::UpdateOptions { check, yes });
     }

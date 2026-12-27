@@ -1,3 +1,14 @@
+config_check.label_error = error
+config_check.label_warning = warning
+config_check.syntax = invalid TOML: {detail}
+config_check.unreadable = could not read the file: {error}
+config_check.invalid_color = {key}: "{value}" is not a valid color, use #rrggbb
+config_check.unknown_key = unknown key {key}, it is ignored
+config_check.unknown_action = {key}: no such action, the binding is ignored
+config_check.invalid_combo = {key}: "{value}" is not a valid key combination, the binding is ignored
+config_check.ok = {path}: no problems found
+config_check.missing_default = {path}: no config file yet, the defaults are in use
+config_check.summary = errors: {errors}, warnings: {warnings}
 # Keys: lowercase, dots, digits, underscores. Values may contain {name} markers and \n.
 i18n.test.hello = Hello
 i18n.test.greet = Hello, {name}

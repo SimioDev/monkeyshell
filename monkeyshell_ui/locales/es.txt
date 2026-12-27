@@ -1,3 +1,14 @@
+config_check.label_error = error
+config_check.label_warning = aviso
+config_check.syntax = TOML no válido: {detail}
+config_check.unreadable = no se pudo leer el archivo: {error}
+config_check.invalid_color = {key}: "{value}" no es un color válido, usa #rrggbb
+config_check.unknown_key = clave desconocida {key}, se ignora
+config_check.unknown_action = {key}: esa acción no existe, el atajo se ignora
+config_check.invalid_combo = {key}: "{value}" no es una combinación de teclas válida, el atajo se ignora
+config_check.ok = {path}: no se encontraron problemas
+config_check.missing_default = {path}: todavía no hay archivo de configuración, se usan los valores por defecto
+config_check.summary = errores: {errors}, avisos: {warnings}
 # Keys: lowercase, dots, digits, underscores. Values may contain {name} markers and \n.
 i18n.test.hello = Hola
 i18n.test.greet = Hola, {name}
