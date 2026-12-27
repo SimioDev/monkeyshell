@@ -79,6 +79,8 @@ pub(crate) const SETTINGS: &[SettingEntry] = &[
     entry(3, "prefs.git_branch_in_the_pane_title", Some("prefs.git_branch_in_the_pane_title_desc")),
     entry(3, "prefs.control_socket", Some("prefs.lets_other_processes_running_as_you")),
     entry(3, "prefs.config_hot_reload", Some("prefs.config_hot_reload_desc")),
+    entry(3, "prefs.mcp_enabled", Some("prefs.mcp_enabled_desc")),
+    entry(3, "prefs.mcp_remember", Some("prefs.mcp_remember_desc")),
     entry(3, "prefs.enable_ask_claude", Some("prefs.sends_the_last_command_and_its")),
     entry(3, "prefs.assistant_provider", Some("prefs.assistant_provider_desc")),
     entry(3, "prefs.allow_tool_access", Some("prefs.allow_tool_access_hint")),
@@ -182,6 +184,7 @@ struct Draft {
     features: monkeyshell_config::Features,
     terminal: monkeyshell_config::TerminalSettings,
     completion: monkeyshell_config::CompletionSettings,
+    mcp: monkeyshell_config::McpSettings,
     appearance: monkeyshell_config::Appearance,
     palette_preset_selected: usize,
     assistant_model_text: String,
@@ -444,6 +447,10 @@ fn page_features(ui: &mut egui::Ui, d: &mut Draft) {
     prefs::group(ui, Some(tr("prefs.group_advanced")), |ui| {
         prefs::switch_row(ui, tr("prefs.control_socket"), Some(tr("prefs.lets_other_processes_running_as_you")), &mut f.control_socket);
         prefs::switch_row(ui, tr("prefs.config_hot_reload"), Some(tr("prefs.config_hot_reload_desc")), &mut f.config_hot_reload);
+    });
+    prefs::group(ui, Some(tr("prefs.group_mcp")), |ui| {
+        prefs::switch_row(ui, tr("prefs.mcp_enabled"), Some(tr("prefs.mcp_enabled_desc")), &mut d.mcp.enabled);
+        prefs::switch_row(ui, tr("prefs.mcp_remember"), Some(tr("prefs.mcp_remember_desc")), &mut d.mcp.allow_remember);
     });
     prefs::group(ui, Some(tr("prefs.ask_claude")), |ui| {
         prefs::switch_row(ui, tr("prefs.enable_ask_claude"), Some(tr("prefs.sends_the_last_command_and_its")), &mut d.assistant_enabled);
@@ -1114,6 +1121,7 @@ impl App {
             features: self.config.features,
             terminal: self.config.terminal.clone(),
             completion: self.config.completion,
+            mcp: self.config.mcp,
             appearance: self.config.appearance,
             palette_preset_selected: self.palette_preset_selected,
             assistant_model_text: self.config.assistant.model.clone().unwrap_or_default(),
@@ -1440,6 +1448,9 @@ impl App {
             self.apply_appearance_change();
         }
 
+        if d.mcp != self.config.mcp {
+            self.config.mcp = d.mcp;
+        }
         if d.completion != self.config.completion {
             self.config.completion = d.completion;
             self.close_completion();
