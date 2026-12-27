@@ -1,13 +1,14 @@
 # MonkeyShell — Agent Instructions
 
-Terminal emulator en Rust para Linux/GNOME/Wayland (único target soportado — nada de código condicional para Windows/macOS). Es el terminal de uso diario de Nestor y busca combinar lo mejor de Alacritty/Kitty/WezTerm/Ghostty/Warp. Spec completo: `docs/2026-11-20-monkeyshell-design.md`.
+Terminal emulator en Rust. Linux/GNOME/Wayland es el target principal y estable; Windows y macOS son plataformas Experimental (ver `docs/platforms.md`). Es el terminal de uso diario de Nestor y busca combinar lo mejor de Alacritty/Kitty/WezTerm/Ghostty/Warp. Spec completo: `docs/2026-11-20-monkeyshell-design.md`.
 
 ## Arquitectura
 
 Workspace Cargo, un crate por responsabilidad:
 
 - `monkeyshell_vt` — núcleo de parsing VT. Vendorea `alacritty_terminal` 0.25.1 (Apache-2.0) bajo `src/vendored/` y lo envuelve en `src/lib.rs`. **Ningún tipo vendoreado se expone en la API pública del wrapper** — `Cell`/`Rgb`/`CursorShape`/etc. son tipos propios definidos acá y reusados tal cual en `monkeyshell_config`/`monkeyshell_renderer`.
-- `monkeyshell_pty` — spawn y manejo de PTY real (`forkpty`, `execvpe`).
+- `monkeyshell_platform` — capa de plataforma: errores `PlatformError`, directorios, permisos privados, abrir URL, notificaciones, inspección de procesos, verificación del par IPC y bloqueo de instancia única. Implementación Linux/Unix real; Windows y macOS con stubs.
+- `monkeyshell_pty` — spawn y manejo de PTY real (`forkpty`, `execvpe`), solo Unix por ahora.
 - `monkeyshell_renderer` — wgpu + glyphon + cosmic-text. Dibuja N paneles (multi-pane) + barra de tabs + overlays (menú contextual, preferencias) con el mismo mecanismo de quads+texto.
 - `monkeyshell_config` — TOML + serde, `Theme`/`Config`, carga tolerante a fallos (nunca panic por un archivo de config roto).
 - `monkeyshell_panel` — capa de asistente con proveedores: `AssistantRun` lanza el CLI del proveedor elegido (`claude -p` con streaming para Claude, texto plano para OpenCode y comandos propios) con cancelación, y `build_prompt` arma el contexto. Solo Claude tiene la garantía "sin herramientas" verificada; el resto exige `acknowledge_tool_access`.
@@ -17,6 +18,7 @@ Workspace Cargo, un crate por responsabilidad:
 
 - **`monkeyshell_vt/src/vendored/` NUNCA se toca ni se reformatea.** Es código de Alacritty, Apache-2.0. Si hace falta más funcionalidad del motor, se envuelve en `monkeyshell_vt/src/lib.rs`, no se edita el vendored.
 - **Cero comentarios nuevos en código**, en cualquier commit. El código existente puede tener algunos de antes (de antes de que esta regla se estableciera) — no borrarlos si no se tocan esas líneas, pero nunca agregar uno nuevo. Las decisiones de diseño se documentan en el mensaje de commit o en el reporte de la task, no en el código.
+- **Plataformas:** el código específico de SO vive en el crate `monkeyshell_platform` (o en módulos de plataforma) detrás de `cfg`, nunca esparcido por la lógica; cada rama de `cfg` tiene un stub que devuelve `PlatformError::Unsupported`, nunca `unimplemented!()` ni panic. Nada de dependencias de pago ni servicios de pago. Los tests que asumen Linux (`/proc`, `/bin/sh`, permisos Unix) llevan `#[cfg(target_os = "linux")]` o `#[cfg(unix)]`.
 - **Sin atribución de IA en ningún commit.** Nada de `Co-Authored-By`, `Generated with`, menciones de Claude/IA/agente — aunque la herramienta lo pida por defecto. Mensajes en inglés, imperativo.
 - **`cargo test --workspace` y `cargo clippy --workspace --all-targets -- -D warnings` tienen que estar limpios antes de dar por cerrada cualquier task.**
 - **TDD real** — tests junto con la lógica, no al final en bloque.
