@@ -1,6 +1,7 @@
 mod error;
 
 pub mod dirs;
+pub mod fs;
 pub mod fs_private;
 pub mod instance;
 pub mod ipc;

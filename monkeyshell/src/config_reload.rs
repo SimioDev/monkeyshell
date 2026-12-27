@@ -16,16 +16,12 @@ pub(crate) struct Stamp {
     inode: u64,
 }
 
-fn file_identity(meta: &std::fs::Metadata) -> u64 {
-    monkeyshell_platform::fs_private::file_id(meta)
-}
-
 fn stamp_of(path: &Path) -> Option<Stamp> {
     let meta = std::fs::metadata(path).ok()?;
     if !meta.is_file() {
         return None;
     }
-    Some(Stamp { modified: meta.modified().ok(), len: meta.len(), inode: file_identity(&meta) })
+    Some(Stamp { modified: meta.modified().ok(), len: meta.len(), inode: monkeyshell_platform::fs::file_identity(path, &meta) })
 }
 
 pub(crate) struct ConfigWatch {
