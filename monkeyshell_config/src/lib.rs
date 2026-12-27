@@ -14,6 +14,12 @@ pub use font::FontSettings;
 mod ui;
 pub use ui::{UiLanguage, UiSettings};
 
+mod completion;
+pub use completion::{
+    CompletionMode, CompletionSettings, CompletionSources, DEFAULT_COMPLETION_RESULTS, MAX_COMPLETION_RESULTS,
+    MIN_COMPLETION_RESULTS, clamp_completion_results,
+};
+use completion::RawCompletion;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LoadIssue {
     Unreadable { path: String, error: String },
@@ -81,8 +87,9 @@ pub enum KeyAction {
     ToggleFullscreen,
 }
 
+    CompleteEnv,
 impl KeyAction {
-    pub const ALL: [KeyAction; 31] = [
+    pub const ALL: [KeyAction; 32] = [
         KeyAction::CopySelection,
         KeyAction::PasteClipboard,
         KeyAction::ClosePane,
@@ -116,6 +123,7 @@ impl KeyAction {
         KeyAction::ToggleFullscreen,
     ];
 
+        KeyAction::CompleteEnv,
     pub fn label(self) -> &'static str {
         match self {
             KeyAction::CopySelection => "Copy selection",
@@ -151,6 +159,7 @@ impl KeyAction {
             KeyAction::ToggleFullscreen => "Toggle fullscreen",
         }
     }
+            KeyAction::CompleteEnv => "Complete from the environment",
 
     pub fn config_key(self) -> &'static str {
         match self {
@@ -187,6 +196,7 @@ impl KeyAction {
             KeyAction::ToggleFullscreen => "toggle_fullscreen",
         }
     }
+            KeyAction::CompleteEnv => "complete_env",
 
     pub fn from_config_key(key: &str) -> Option<KeyAction> {
         let key = match key {
@@ -328,6 +338,7 @@ impl Default for Keybindings {
                 (KeyAction::ToggleFullscreen, KeyCombo::new(false, false, "f11")),
             ],
         }
+                (KeyAction::CompleteEnv, KeyCombo::new(true, true, "i")),
     }
 }
 
@@ -630,6 +641,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Config {
+    pub completion: CompletionSettings,
             font_family: "JetBrainsMono Nerd Font Mono".to_string(),
             font_size: 13.0,
             font: FontSettings::default(),
@@ -647,6 +659,7 @@ impl Default for Config {
 }
 
 /// Raw TOML shape. Colors are hex strings ("#rrggbb") in the file;
+            completion: CompletionSettings::default(),
 /// `TryFrom` below converts them to `Rgb` and is where a malformed file
 /// (bad hex, missing `#`) turns into a parse error instead of a panic.
 #[derive(Deserialize, Serialize)]
@@ -682,6 +695,8 @@ struct RawConfig {
 fn default_font_family() -> String {
     "JetBrainsMono Nerd Font Mono".to_string()
 }
+    #[serde(default, deserialize_with = "terminal::lenient", skip_serializing_if = "Option::is_none")]
+    completion: Option<RawCompletion>,
 
 fn default_font_size() -> f32 {
     13.0
@@ -826,6 +841,7 @@ impl TryFrom<RawConfig> for Config {
 }
 
 pub(crate) fn rgb_to_hex(rgb: Rgb) -> String {
+            completion: CompletionSettings::resolve(raw.completion),
     format!("#{:02x}{:02x}{:02x}", rgb.r, rgb.g, rgb.b)
 }
 
@@ -903,6 +919,7 @@ impl Config {
 
     pub fn save(&self, path: &Path) -> io::Result<()> {
         let text = toml::to_string_pretty(&self.to_raw())
+            completion: self.completion.raw_form(),
             .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))?;
 
         let dir = path
@@ -1568,6 +1585,17 @@ mod keybindings_tests {
         assert_eq!(KeyAction::from_config_key("show_agents"), Some(KeyAction::ShowAgents));
         assert_eq!(KeyAction::ShowAgents.label(), "Agents overview");
         assert!(KeyAction::ALL.contains(&KeyAction::ShowAgents));
+        assert_eq!(defaults.iter().filter(|(_, other)| *other == combo).count(), 1);
+    }
+
+    #[test]
+    fn complete_env_defaults_to_ctrl_shift_i_and_does_not_collide_with_any_other_default() {
+        let defaults = Keybindings::default();
+        let combo = defaults.get(KeyAction::CompleteEnv);
+        assert!(combo.ctrl && combo.shift);
+        assert_eq!(combo.key, "i");
+        assert_eq!(defaults.action_for(combo), Some(KeyAction::CompleteEnv));
+        assert_eq!(KeyAction::from_config_key("complete_env"), Some(KeyAction::CompleteEnv));
         assert_eq!(defaults.iter().filter(|(_, other)| *other == combo).count(), 1);
     }
 

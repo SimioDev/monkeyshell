@@ -103,6 +103,7 @@ focus_border_color = "#89b4fa"
 ask_assistant = "ctrl+shift+y"
 clear_scrollback = "ctrl+shift+k"
 close_pane = "ctrl+shift+w"
+complete_env = "ctrl+shift+i"
 copy_last_output = "ctrl+shift+l"
 copy_selection = "ctrl+shift+c"
 move_tab_left = "ctrl+shift+pageup"
@@ -507,6 +508,29 @@ fn the_font_table_is_absent_from_saved_output_by_default_and_stable_when_set() {
     let written = std::fs::read_to_string(&path).unwrap();
     assert!(written.contains("[font]\nligatures = true\n"));
     assert_eq!(written.replace("[font]\nligatures = true\n\n", ""), default_written);
+    assert_eq!(Config::load_or_default(&path), config);
+    std::fs::remove_dir_all(path.parent().unwrap()).ok();
+}
+
+const COMPLETION_FILE: &str = "[completion]\nmode = \"auto\"\nmax_results = 20\n\n[completion.sources]\ngit = false\nssh = false\n";
+
+#[test]
+fn the_completion_table_is_absent_from_saved_output_by_default_and_stable_when_set() {
+    let path = tmp_path("completion_table");
+    std::fs::write(&path, USER_FILE).unwrap();
+    let default_completion = Config::load_or_default(&path);
+    assert_eq!(default_completion.completion, monkeyshell_config::CompletionSettings::default());
+    default_completion.save(&path).unwrap();
+    assert!(!std::fs::read_to_string(&path).unwrap().contains("[completion"));
+
+    std::fs::write(&path, format!("{USER_FILE}\n{COMPLETION_FILE}")).unwrap();
+    let config = Config::load_or_default(&path);
+    assert_eq!(config.completion.mode, monkeyshell_config::CompletionMode::Auto);
+    assert_eq!(config.completion.max_results, 20);
+    assert!(!config.completion.sources.git && !config.completion.sources.ssh && config.completion.sources.npm);
+    config.save(&path).unwrap();
+    let written = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(written, format!("{GOLDEN_SAVED}\n{COMPLETION_FILE}"));
     assert_eq!(Config::load_or_default(&path), config);
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }
