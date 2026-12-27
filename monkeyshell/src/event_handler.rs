@@ -1,3 +1,4 @@
+        self.tick_config_reload(Instant::now());
 use super::*;
 use crate::key_input::KeyInput;
 

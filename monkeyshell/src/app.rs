@@ -1,3 +1,6 @@
+        config_on_disk_invalid: false,
+    pub(crate) config_watch: crate::config_reload::ConfigWatch,
+    pub(crate) config_on_disk_invalid: bool,
 use super::*;
 use monkeyshell_ui::toast::ToastKind;
 use monkeyshell_ui::{tr, tr_args};
@@ -305,6 +308,7 @@ impl App {
             profile_new_name: String::new(),
             profile_rename_target: None,
             profile_rename_name: String::new(),
+            config_watch: crate::config_reload::ConfigWatch::new(config_path.clone()),
             window: None,
             renderer: None,
             tabs: vec![tab],
@@ -664,7 +668,7 @@ close_dont_ask_again: false,
             | MenuAction::DuplicateSshSession
             | MenuAction::ReconnectSsh
         self.keybinding_last_swap = None;
-        let _ = self.config.save(&self.config_path);
+        self.persist_config();
     }
 
     pub(crate) fn open_tab_context_menu_at_with_size(
@@ -1134,7 +1138,12 @@ close_dont_ask_again: false,
 
     pub(crate) fn set_ui_language(&mut self, setting: monkeyshell_config::UiLanguage) {
         self.config.ui.language = setting;
-        monkeyshell_ui::i18n::set_language(monkeyshell_ui::i18n::system_language(setting));
+        self.refresh_language_ui();
+        self.persist_config();
+    }
+
+    pub(crate) fn refresh_language_ui(&mut self) {
+        monkeyshell_ui::i18n::set_language(monkeyshell_ui::i18n::system_language(self.config.ui.language));
         self.context_menu = None;
         self.context_menu_dirty = true;
         self.preferences_dirty = true;
@@ -1143,7 +1152,6 @@ close_dont_ask_again: false,
         self.agents_dirty = true;
         self.assistant_dirty = true;
         self.changes_dirty = true;
-        let _ = self.config.save(&self.config_path);
     }
 
     pub(crate) fn apply_appearance_change(&mut self) {
@@ -2038,7 +2046,7 @@ close_dont_ask_again: false,
         self.pending_close_dirty = true;
         if std::mem::take(&mut self.close_dont_ask_again) {
             self.config.terminal.confirm_close_running = false;
-            let _ = self.config.save(&self.config_path);
+            self.persist_config();
         }
         match request {
             CloseRequest::Tab(index) => self.close_tab(index),

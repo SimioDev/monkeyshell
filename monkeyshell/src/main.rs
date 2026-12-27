@@ -9,6 +9,8 @@ mod agents;
 mod agents_panel;
 mod app;
 mod bell;
+mod clipboard_image;
+mod config_cmd;
 mod cli;
 mod completion;
 mod completion_ui;

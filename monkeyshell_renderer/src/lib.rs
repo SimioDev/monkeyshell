@@ -649,6 +649,14 @@ impl<'window> Renderer<'window> {
         self.recompute_font_metrics();
     }
 
+    pub fn set_font_family(&mut self, font_family: &str) {
+        if font_family == self.font_family {
+            return;
+        }
+        self.font_family = font_family.to_string();
+        self.recompute_font_metrics();
+    }
+
     fn recompute_font_metrics(&mut self) {
         let physical_font_size =
             Self::physical_font_size(self.font_size_logical, self.scale_factor);

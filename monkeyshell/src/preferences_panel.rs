@@ -69,6 +69,7 @@ pub(crate) const SETTINGS: &[SettingEntry] = &[
     entry(3, "prefs.git_branch_in_the_pane_title", Some("prefs.git_branch_in_the_pane_title_desc")),
     entry(3, "prefs.control_socket", Some("prefs.lets_other_processes_running_as_you")),
     entry(3, "prefs.enable_ask_claude", Some("prefs.sends_the_last_command_and_its")),
+    entry(3, "prefs.config_hot_reload", Some("prefs.config_hot_reload_desc")),
     entry(3, "prefs.assistant_provider", Some("prefs.assistant_provider_desc")),
     entry(3, "prefs.allow_tool_access", Some("prefs.allow_tool_access_hint")),
     entry(3, "prefs.review_and_edit_the_question_before", None),
@@ -400,6 +401,7 @@ fn page_features(ui: &mut egui::Ui, d: &mut Draft) {
         }
         prefs::select_row(
             ui,
+        prefs::switch_row(ui, tr("prefs.config_hot_reload"), Some(tr("prefs.config_hot_reload_desc")), &mut f.config_hot_reload);
             tr("prefs.assistant_provider"),
             Some(tr("prefs.assistant_provider_desc")),
             "assistant_provider",

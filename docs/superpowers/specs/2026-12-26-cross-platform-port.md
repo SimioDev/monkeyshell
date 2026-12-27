@@ -355,3 +355,14 @@ Se recomienda pedir a esas olas el contrato: nada nuevo de `nix`/`libc`/`/proc` 
 - [ ] Fase 4: pulido por SO.
 - [ ] Verificar los [NO CONFIRMADO]: `fontdb` en Win/Mac, `PeerCreds` por SO, `fd-lock`/`fs4`, `muda`, alpha mode DX12/Metal, GPU en runners, precio Apple, SignPath.
 - [ ] Publicar la política de estado por plataforma (3.7) y no subir de estado sin cumplir su columna.
+
+## Decisión del dueño (2026-12-26): coste cero
+
+El dueño no quiere gastar dinero en este proyecto por ahora: sin cuenta de Apple Developer, sin certificado de firma de Windows, sin máquinas ni servicios de pago. Consecuencias que sustituyen a lo que el resto del documento supone en la Fase 3:
+
+- **Sin firma ni notarización.** Todos los binarios de Windows y macOS salen sin firmar y se rotulan Experimental hasta que haya probadores. macOS en Apple Silicon exige al menos una firma ad hoc, que es gratuita (`codesign --sign -`); el enlazador de Rust ya la aplica a los binarios arm64.
+- **Windows gratis:** `.zip` portátil en la release, bucket de Scoop propio (`SimioDev/scoop-monkeyshell`) y manifiesto de `winget` por PR a `microsoft/winget-pkgs` (gratuito, sin firma obligatoria). SmartScreen puede avisar al descargar el `.zip` desde el navegador; con Scoop y `winget` el aviso suele no aparecer. SignPath Foundation concede firma gratis a proyectos de código abierto, pero exige reputación del proyecto: se solicitará cuando haya estrellas y usuarios, no antes.
+- **macOS gratis:** `.tar.gz` y `.dmg` sin notarizar (`.dmg` con `hdiutil`, sin `create-dmg` de pago) y un tap de Homebrew propio (`SimioDev/homebrew-monkeyshell`) con un cask o una fórmula; lo que se instala con `brew` o `curl` no recibe la marca de cuarentena del navegador, así que Gatekeeper no bloquea. Quien descargue el `.dmg` desde el navegador tendrá que usar clic derecho, Abrir (o `xattr -d com.apple.quarantine`); queda documentado. El cask oficial de Homebrew (exige firma y notarización) queda descartado.
+- **CI gratis:** los runners `windows-latest` y `macos-latest` de GitHub Actions son gratuitos para repositorios públicos; se vigila el consumo de minutos y se evitan matrices innecesarias (las pruebas pesadas de GPU solo en Linux).
+- **Probadores:** voluntarios sin coste (Discord o issues de GitHub), con la lista de comprobación del documento.
+- **Ningún servicio de pago** (nube, relay, firma, dominio): la web sigue en GitHub Pages.
