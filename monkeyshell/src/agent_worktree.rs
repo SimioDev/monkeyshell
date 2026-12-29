@@ -333,7 +333,7 @@ mod tests {
         assert_eq!(entry.branch.as_deref(), Some("my-new-task"));
         assert!(entry.path.join("f.txt").is_file());
 
-        let listed = list_agent_worktrees(repo.path());
+        let listed = list_agent_worktrees(&repo_toplevel(repo.path()).unwrap());
         assert!(listed.iter().any(|w| w.path == entry.path));
     }
 

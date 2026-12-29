@@ -888,7 +888,24 @@ impl CwdScanner {
 fn parse_osc7_path(payload: &str) -> Option<String> {
     let rest = payload.strip_prefix("file://")?;
     let idx = rest.find('/')?;
-    Some(percent_decode(&rest[idx..]))
+    Some(windows_drive_path(percent_decode(&rest[idx..])))
+}
+
+fn windows_drive_path(path: String) -> String {
+    let bytes = path.as_bytes();
+    let drive_form = bytes.len() >= 3
+        && bytes[0] == b'/'
+        && bytes[1].is_ascii_alphabetic()
+        && bytes[2] == b':'
+        && (bytes.len() == 3 || bytes[3] == b'/');
+    if !drive_form {
+        return path;
+    }
+    let mut native = path[1..].replace('/', "\\");
+    if native.len() == 2 {
+        native.push('\\');
+    }
+    native
 }
 
 fn percent_decode(input: &str) -> String {

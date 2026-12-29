@@ -372,7 +372,7 @@ impl App {
             hold: true,
             ..crate::cli::LaunchRequest::default()
         };
-        let env_shell = std::env::var("SHELL").ok();
+        let env_shell = monkeyshell_platform::shell::env_shell();
         let plan = match PaneLaunch::from_request(&request, &self.config, default_cwd, env_shell.as_deref()) {
             Ok(plan) => plan,
             Err(message) => return failure("run_failed", tr_args("mcp.err.run_failed", &[("error", &message)])),

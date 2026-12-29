@@ -86,7 +86,8 @@ pub struct Store {
 fn content_hash(dir: &Path) -> Result<String, PluginError> {
     let mut hasher = Sha256::new();
     for relative in archive::list_plugin_files(dir)? {
-        hasher.update(relative.to_string_lossy().as_bytes());
+        let portable: Vec<_> = relative.components().map(|part| part.as_os_str().to_string_lossy()).collect();
+        hasher.update(portable.join("/").as_bytes());
         hasher.update([0]);
         hasher.update(fs::read(dir.join(&relative))?);
         hasher.update([0]);

@@ -989,6 +989,10 @@ mod tests {
         dir.canonicalize().unwrap()
     }
 
+    fn comparable(path: &Path) -> String {
+        path.to_string_lossy().trim_start_matches(r"\\?\").replace('\\', "/")
+    }
+
     fn git(dir: &Path, args: &[&str]) {
         let output = Command::new("git")
             .arg("-C")
@@ -1066,7 +1070,7 @@ mod tests {
         std::fs::write(dir.join("sub/inner.txt"), "inner\n").unwrap();
 
         let snapshot = load_status(Some(&dir.join("sub"))).unwrap();
-        assert_eq!(snapshot.root, dir);
+        assert_eq!(comparable(&snapshot.root), comparable(&dir));
         assert_eq!(snapshot.branch.head, "main");
         assert_eq!(snapshot.branch.ahead_behind, None);
 

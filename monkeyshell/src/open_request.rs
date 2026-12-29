@@ -26,7 +26,7 @@ impl App {
             let message = tr_args("cli.profile_new_instance", &[("name", profile)]);
             return error_reply(&message, CODE_NEW_INSTANCE);
         }
-        let env_shell = std::env::var("SHELL").ok();
+        let env_shell = monkeyshell_platform::shell::env_shell();
         let plan = match PaneLaunch::from_request(request, &self.config, self.spawn_cwd(), env_shell.as_deref()) {
             Ok(plan) => plan,
             Err(message) => return error_reply(&message, CODE_REJECTED),

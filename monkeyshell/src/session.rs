@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
 use monkeyshell_config::{AgentsSettings, Config, ExitAction, TerminalSettings};
-use monkeyshell_pty::{Pty, SpawnSpec, expand_working_directory, resolve_shell, shell_spec};
+use monkeyshell_pty::{Pty, ShellCommandError, SpawnSpec, expand_working_directory, resolve_shell, shell_spec, try_shell_spec};
 use monkeyshell_renderer::Renderer;
 use monkeyshell_vt::{AgentStatus, Vt};
 
@@ -110,7 +110,11 @@ impl PaneLaunch {
                 return Err(monkeyshell_ui::tr("cli.invalid_command").to_string());
             }
             let shell = resolve_shell(&config.terminal.shell, env_shell);
-            Some(shell_spec(&shell, false, command))
+            match try_shell_spec(&shell, false, command) {
+                Ok(spec) => Some(spec),
+                Err(ShellCommandError::CmdCannotQuote) => return Err(monkeyshell_ui::tr("cli.cmd_cannot_quote").to_string()),
+                Err(_) => return Err(monkeyshell_ui::tr("cli.invalid_command").to_string()),
+            }
         } else {
             None
         };
@@ -137,7 +141,7 @@ impl Pane {
     }
 
     pub fn spawn_in(rows: u16, cols: u16, config: &Config, cwd: Option<&Path>) -> io::Result<Pane> {
-        let env_shell = std::env::var("SHELL").ok();
+        let env_shell = monkeyshell_platform::shell::env_shell();
         Pane::spawn_in_with_env_shell(rows, cols, config, cwd, env_shell.as_deref())
     }
 
@@ -283,7 +287,7 @@ impl Pane {
                     Some(spec) => Pty::spawn_spec(self.rows, self.cols, &with_pane_env(spec.clone(), self.id)).map(|pty| (pty, None)),
                     None => {
                         let cwd = self.vt.cwd().map(PathBuf::from).or_else(|| configured_working_directory(&config.terminal));
-                        spawn_pty(self.id, self.rows, self.cols, &config.terminal, cwd.as_deref(), std::env::var("SHELL").ok().as_deref())
+                        spawn_pty(self.id, self.rows, self.cols, &config.terminal, cwd.as_deref(), monkeyshell_platform::shell::env_shell().as_deref())
                     }
                 };
                 match respawned {
@@ -371,8 +375,10 @@ fn spawn_pty(
     env_shell: Option<&str>,
 ) -> io::Result<(Pty, Option<String>)> {
     let spec = with_pane_env(launch_spec(terminal, env_shell, cwd), pane_id);
+    let login_notice = (terminal.login_shell && monkeyshell_platform::shell::login_shell_ignored_on_this_os())
+        .then(|| format!("\x1b[33m{}\x1b[0m\r\n", monkeyshell_ui::tr("session.login_shell_ignored")));
     match Pty::spawn_spec(rows, cols, &spec) {
-        Ok(pty) => Ok((pty, None)),
+        Ok(pty) => Ok((pty, login_notice)),
         Err(err) => {
             let fallback_shell = resolve_shell("", env_shell);
             let fallback = with_pane_env(shell_spec(&fallback_shell, false, "").with_cwd(cwd.map(Path::to_path_buf)), pane_id);
@@ -447,6 +453,7 @@ mod tests {
         assert!(pane.pending_write.is_empty(), "a small write should never need queuing");
     }
 
+    #[cfg(unix)]
     #[test]
     fn queue_write_keeps_the_remainder_queued_under_real_backpressure_and_drains_once_read() {
         let config = crate::test_support::test_config();
@@ -786,6 +793,7 @@ mod tests {
         assert!(twice, "{}", pane.vt.recent_text(None));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_launch_without_a_command_starts_the_configured_shell_in_the_given_directory() {
         let config = crate::test_support::test_config();

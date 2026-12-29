@@ -98,6 +98,7 @@ mod tests {
         assert_eq!(String::from_utf8_lossy(&out), "a;b $HOME\n");
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_slow_process_is_killed_at_the_deadline() {
         let started = Instant::now();
@@ -106,6 +107,7 @@ mod tests {
         assert!(started.elapsed() < Duration::from_secs(2), "{:?}", started.elapsed());
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_missing_program_and_a_failing_one_are_reported() {
         assert_eq!(

@@ -879,6 +879,13 @@ impl App {
     }
 
     pub(crate) fn handle_key_input(&mut self, event: KeyInput) {
+        let saved = self.modifiers;
+        self.modifiers = crate::key_input::effective_modifiers(saved, event.text.as_deref(), cfg!(windows));
+        self.handle_key_input_inner(event);
+        self.modifiers = saved;
+    }
+
+    fn handle_key_input_inner(&mut self, event: KeyInput) {
                 if event.state != ElementState::Pressed {
                     self.handle_key_release(&event);
                     return;

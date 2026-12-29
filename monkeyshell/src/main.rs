@@ -2693,6 +2693,7 @@ mod control_socket_app_tests {
         rx.recv_timeout(Duration::from_secs(5)).ok()
     }
 
+    #[cfg(unix)]
     #[test]
     fn control_socket_is_spawned_by_default() {
         assert!(Config::default().features.control_socket);
