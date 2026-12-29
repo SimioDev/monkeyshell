@@ -519,8 +519,8 @@
     "items": [
       {
         "small": "Latest",
-        "h": "v0.8.0",
-        "p": "SSH hosts from your <code>~/.ssh/config</code> and your own in the palette, with <code>monkeyshell ssh</code>; environment completion for git branches, npm scripts, make targets, cargo, SSH hosts and kube contexts; live config reload with <code>monkeyshell config check</code>; and pasting a clipboard image as a file path for coding agents."
+        "h": "v0.9.0",
+        "p": "A scrollbar on every pane to go up and down the history fast; <code>monkeyshell mcp</code>, a Model Context Protocol server so Claude Code, Codex and OpenCode can use the terminal they run in, with a permission dialog for anything sensitive; restoring your tabs and splits on startup; and the first Windows build (Experimental, with a real ConPTY terminal and PowerShell)."
       },
       {
         "small": "Direction",
@@ -607,7 +607,7 @@
       "rows": [
         {
           "k": "Version",
-          "v": "0.8.0"
+          "v": "0.9.0"
         },
         {
           "k": "License",

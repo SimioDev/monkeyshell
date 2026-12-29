@@ -519,8 +519,8 @@
     "items": [
       {
         "small": "Última versión",
-        "h": "v0.8.0",
-        "p": "Hosts SSH de tu <code>~/.ssh/config</code> y propios en la paleta, con <code>monkeyshell ssh</code>; autocompletado de entorno para ramas de git, scripts de npm, objetivos de make, cargo, hosts SSH y contextos de kubectl; recarga de la configuración en caliente con <code>monkeyshell config check</code>; y pegado de imágenes del portapapeles como ruta de archivo para agentes de código."
+        "h": "v0.9.0",
+        "p": "Barra de desplazamiento en cada panel para subir y bajar el historial rápido; <code>monkeyshell mcp</code>, un servidor Model Context Protocol para que Claude Code, Codex y OpenCode usen la terminal donde corren, con diálogo de permiso para lo sensible; restauración de pestañas y divisiones al arrancar; y la primera versión para Windows (Experimental, con terminal ConPTY real y PowerShell)."
       },
       {
         "small": "Dirección",
@@ -607,7 +607,7 @@
       "rows": [
         {
           "k": "Versión",
-          "v": "0.8.0"
+          "v": "0.9.0"
         },
         {
           "k": "Licencia",
