@@ -15,7 +15,7 @@ winit = "0.30.13"
 pollster = "1"
 egui = { version = "0.37.0", features = ["default_fonts"] }
 egui-wgpu = "0.37.0"
-egui-winit = "0.37.0"
+egui-winit = "0.38.1"
 
 [dev-dependencies]
 criterion = "0.5"
