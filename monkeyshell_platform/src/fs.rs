@@ -18,10 +18,33 @@ pub fn file_identity(_path: &Path, meta: &Metadata) -> u64 {
 
 #[cfg(not(unix))]
 pub fn file_identity(path: &Path, meta: &Metadata) -> u64 {
+    let index = file_index(path).unwrap_or(0).rotate_left(17);
     if meta.len() > HASH_LIMIT {
-        return 0;
+        return index;
     }
-    std::fs::read(path).map(|bytes| fnv1a(&bytes)).unwrap_or(0)
+    std::fs::read(path).map(|bytes| fnv1a(&bytes)).unwrap_or(0) ^ index
+}
+
+#[cfg(windows)]
+fn file_index(path: &Path) -> Option<u64> {
+    use std::mem::MaybeUninit;
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::{BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle};
+
+    let file = std::fs::File::open(path).ok()?;
+    let mut info = MaybeUninit::<BY_HANDLE_FILE_INFORMATION>::zeroed();
+    let ok = unsafe { GetFileInformationByHandle(file.as_raw_handle(), info.as_mut_ptr()) };
+    if ok == 0 {
+        return None;
+    }
+    let info = unsafe { info.assume_init() };
+    let index = (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow);
+    Some(index ^ u64::from(info.dwVolumeSerialNumber).rotate_left(40))
+}
+
+#[cfg(all(not(unix), not(windows)))]
+fn file_index(_path: &Path) -> Option<u64> {
+    None
 }
 
 #[cfg(test)]
@@ -43,6 +66,19 @@ mod tests {
         let before = file_identity(&path, &std::fs::metadata(&path).unwrap());
         let staged = dir.path().join("config.toml.new");
         std::fs::write(&staged, "bbbb").unwrap();
+        std::fs::rename(&staged, &path).unwrap();
+        let after = file_identity(&path, &std::fs::metadata(&path).unwrap());
+        assert_ne!(before, after);
+    }
+
+    #[test]
+    fn replacing_a_file_with_identical_content_changes_its_identity() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        std::fs::write(&path, "same").unwrap();
+        let before = file_identity(&path, &std::fs::metadata(&path).unwrap());
+        let staged = dir.path().join("config.toml.new");
+        std::fs::write(&staged, "same").unwrap();
         std::fs::rename(&staged, &path).unwrap();
         let after = file_identity(&path, &std::fs::metadata(&path).unwrap());
         assert_ne!(before, after);

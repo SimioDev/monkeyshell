@@ -348,7 +348,7 @@ mod tests {
     #[test]
     fn create_agent_worktree_reports_a_conflict_when_the_path_exists_but_is_not_a_worktree() {
         let repo = TempRepo::new("conflict");
-        let target = agent_worktrees_root(repo.path()).join("taken");
+        let target = agent_worktrees_root(&repo_toplevel(repo.path()).unwrap()).join("taken");
         std::fs::create_dir_all(&target).unwrap();
         std::fs::write(target.join("not-a-worktree.txt"), b"hi").unwrap();
 
