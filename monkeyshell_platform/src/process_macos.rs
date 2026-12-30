@@ -146,7 +146,7 @@ mod tests {
     #[test]
     fn procargs2_is_turned_into_nul_separated_argv() {
         let mut raw = 3i32.to_ne_bytes().to_vec();
-        raw.extend_from_slice(b"/usr/bin/ssh\0\0\0ssh\0-p\022\0HOME=/x\0");
+        raw.extend_from_slice(b"/usr/bin/ssh\0\0\0ssh\0-p\x0022\0HOME=/x\0");
         assert_eq!(parse_procargs2(&raw, 1024), Some(b"ssh\0-p\x0022\0".to_vec()));
         assert_eq!(parse_procargs2(&raw, 5), Some(b"ssh\0-".to_vec()));
     }
