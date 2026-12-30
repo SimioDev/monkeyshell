@@ -50,7 +50,7 @@ mod tests {
     use crate::Config;
 
     fn load(body: &str) -> Config {
-        let path = std::env::temp_dir().join(format!("ms_mcp_{}_{}.toml", std::process::id(), body.len()));
+        let path = std::env::temp_dir().join(format!("ms_mcp_{}_{}.toml", std::process::id(), { static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0); SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed) }));
         std::fs::write(&path, body).unwrap();
         let config = Config::load_or_default(&path);
         std::fs::remove_file(&path).ok();

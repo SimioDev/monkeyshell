@@ -4,21 +4,22 @@
 |---|---|---|
 | Linux (GNOME, Wayland and X11) | Stable | Everything: release tarball, `.deb`, AUR, `monkeyshell update`. |
 | Windows 10 1809+ / 11 (x86_64) | Experimental | The code compiles in CI. No usable terminal yet. |
-| macOS 14+ (Apple Silicon and Intel) | Experimental | The code compiles in CI. No usable terminal yet. |
+| macOS 14+ (Apple Silicon and Intel) | Experimental | The code compiles in CI and the whole test suite (except the renderer) passes on an Apple Silicon runner. No usable terminal yet. |
 
 Experimental means: it builds and its pure logic tests run in CI on real GitHub runners, nobody has tested it by hand, and nothing is published for it. Windows and macOS builds will always be unsigned and unnotarized; the project spends no money on signing, accounts or services.
 
 ## What works today on Windows and macOS
 
 - The whole workspace type checks, including the tests, for `x86_64-pc-windows-msvc`, `aarch64-apple-darwin` and `x86_64-apple-darwin` (workflow `ci-platforms.yml`, which never blocks Linux CI or a release).
-- Tests of pure logic (VT parsing, config, layout, completion parsing, plugin manifests, SSH host parsing) run on the Windows and Apple Silicon runners.
+- Tests run on the Windows and Apple Silicon runners. On Apple Silicon this includes the tests that spawn real shells and processes (pty, single instance, control socket, foreground job and agent detection, session restore); Intel macOS only type checks. The renderer suite is not run on either platform.
+- Process inspection on macOS (command name, command line, working directory, parent, process group, liveness, own memory, threads and open files) through libproc and sysctl, with no procfs.
 - Config path (`%APPDATA%\monkeyshell\monkeyshell.toml` on Windows, `~/.config/monkeyshell/monkeyshell.toml` on macOS), opening links, and the file permission helpers.
 
 ## What does not work yet
 
 - Starting a shell. The pseudoterminal backend is Unix only: on macOS it is written but never run, and on Windows `Pty::spawn` returns `platform not supported yet: pty`, so the app exits with that message instead of opening a window.
 - The control socket and one window per user (single instance): unavailable on Windows, so every start is its own instance.
-- Foreground job detection, agent detection and "Duplicate SSH session" (they read `/proc`), desktop notifications, the bell sound, image paste from the clipboard through `wl-paste` or `xclip`, the primary selection, and metrics in `ui_state`.
+- On Windows: foreground job detection, agent detection and "Duplicate SSH session". On macOS these are implemented and tested in CI, but nobody has used them in a real window. The terminal lookup of the agent status command (it follows `/dev/pts`) is unsupported on macOS. Desktop notifications, the bell sound, image paste from the clipboard through `wl-paste` or `xclip`, the primary selection, and metrics in `ui_state`.
 - Windows keyboards that use AltGr, `Cmd` shortcuts and Option as Alt on macOS, bundled fonts, installers, `monkeyshell update`.
 
 All of these are on the roadmap in `docs/superpowers/specs/2026-12-26-cross-platform-port.md`. Phase 0 (this state) only makes the code compile. Phase 1 brings the terminal up (a pseudoterminal on ConPTY and forkpty, fonts, keyboard).
