@@ -633,7 +633,7 @@ mod tests {
 
     #[cfg(unix)]
     fn fake_binary(tag: &str, script_body: &str) -> String {
-        let dir = std::env::temp_dir().join(format!("monkeyshell_panel_{tag}_{}", std::process::id()));
+        let dir = monkeyshell_platform::dirs::short_temp_dir().join(format!("monkeyshell_panel_{tag}_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("fake-claude.sh");
         std::fs::write(&path, format!("#!/bin/sh\n{script_body}\n")).unwrap();
@@ -909,7 +909,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
     #[cfg(unix)]
     #[test]
     fn binary_availability_checks_paths_and_the_executable_bit() {
-        let dir = std::env::temp_dir().join(format!("monkeyshell_panel_bin_{}", std::process::id()));
+        let dir = monkeyshell_platform::dirs::short_temp_dir().join(format!("monkeyshell_panel_bin_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let exe = dir.join("tool");
         std::fs::write(&exe, "#!/bin/sh\n").unwrap();
@@ -938,7 +938,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
     #[cfg(unix)]
     #[test]
     fn a_command_receives_stdin_runs_in_its_cwd_and_sees_its_env() {
-        let dir = std::env::temp_dir().join(format!("monkeyshell_panel_spec_{}", std::process::id()));
+        let dir = monkeyshell_platform::dirs::short_temp_dir().join(format!("monkeyshell_panel_spec_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let script = dir.join("run.sh");
         std::fs::write(&script, "#!/bin/sh\necho \"kind=$MC_KIND\"\necho \"cwd=$(pwd)\"\ncat\n").unwrap();
@@ -1123,12 +1123,9 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         CommandSpec { program: "/bin/sh".to_string(), args: vec!["-c".to_string(), script.to_string()], ..CommandSpec::default() }
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(unix)]
     fn process_alive(pid: i32) -> bool {
-        match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
-            Ok(stat) => stat.rsplit(')').next().and_then(|rest| rest.trim().chars().next()).is_some_and(|state| state != 'Z'),
-            Err(_) => false,
-        }
+        monkeyshell_platform::process::is_alive(pid)
     }
 
     #[test]
@@ -1174,10 +1171,10 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
         assert!(leaky.contains("secret=[hunter2]"), "{leaky}");
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(unix)]
     #[test]
     fn a_timeout_kills_the_whole_process_tree() {
-        let dir = std::env::temp_dir().join(format!("monkeyshell_panel timeout {}", std::process::id()));
+        let dir = monkeyshell_platform::dirs::short_temp_dir().join(format!("monkeyshell_panel timeout {}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let pidfile = dir.join("child pid");
         let mut spec = sh(&format!("sleep 300 & echo $! > '{}'; wait", pidfile.display()));
@@ -1236,7 +1233,7 @@ echo '{\"type\":\"result\",\"is_error\":false,\"result\":\"hello from claude\",\
     #[cfg(unix)]
     #[test]
     fn a_plugin_folder_and_arguments_with_spaces_work() {
-        let dir = std::env::temp_dir().join(format!("monkeyshell panel spaces {}", std::process::id()));
+        let dir = monkeyshell_platform::dirs::short_temp_dir().join(format!("monkeyshell panel spaces {}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let script = dir.join("my run.sh");
         std::fs::write(&script, "#!/bin/sh\nprintf '%s|%s' \"$1\" \"$(pwd)\"\n").unwrap();

@@ -931,7 +931,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn screenshots_never_follow_a_symlink_at_the_target() {
-        let dir = std::env::temp_dir().join(format!("monkeyshell-shot-{}", std::process::id()));
+        let dir = monkeyshell_platform::dirs::short_temp_dir().join(format!("monkeyshell-shot-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let victim = dir.join("victim.txt");
         std::fs::write(&victim, "keep").unwrap();

@@ -115,7 +115,7 @@ mod tests {
     fn switching_the_language_updates_the_config_clears_the_menu_and_persists() {
         let mut app = crate::test_support::test_app("lang-switch");
         app.config.ui.language = monkeyshell_config::UiLanguage::Es;
-        app.config_path = std::env::temp_dir().join(format!("ms_lang_switch_{}.toml", std::process::id()));
+        app.config_path = monkeyshell_platform::dirs::short_temp_dir().join(format!("ms_lang_switch_{}.toml", std::process::id()));
         app.context_menu = Some(crate::context_menu::build_tab_context_menu(5.0, 5.0, 0, 9.0, 18.0, 800.0, 600.0));
         app.set_ui_language(monkeyshell_config::UiLanguage::En);
         assert_eq!(app.config.ui.language, monkeyshell_config::UiLanguage::En);

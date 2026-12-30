@@ -484,7 +484,7 @@ mod tests {
         let mut app = test_app("completion-gate");
         let pane_id = focused(&app);
         assert_eq!(gate(&app.panes[&pane_id]), Gate::NoPromptMarks);
-        let cwd = std::env::temp_dir();
+        let cwd = monkeyshell_platform::dirs::short_temp_dir();
         prime(&mut app, pane_id, &cwd, "git checkout fe");
         assert_eq!(gate(&app.panes[&pane_id]), Gate::Ready("git checkout fe".to_string()));
     }
@@ -494,7 +494,7 @@ mod tests {
     fn a_foreground_job_or_an_alternate_screen_disables_the_engine() {
         let mut app = test_app("completion-gate-busy");
         let pane_id = focused(&app);
-        let cwd = std::env::temp_dir();
+        let cwd = monkeyshell_platform::dirs::short_temp_dir();
         prime(&mut app, pane_id, &cwd, "x");
         app.panes.get_mut(&pane_id).unwrap().vt.feed(b"\x1b[?1049h");
         assert_eq!(gate(&app.panes[&pane_id]), Gate::NotAtPrompt);
@@ -643,7 +643,7 @@ mod tests {
         config.completion.mode = CompletionMode::Off;
         let mut app = test_app_with("completion-off", config);
         let pane_id = focused(&app);
-        let cwd = std::env::temp_dir();
+        let cwd = monkeyshell_platform::dirs::short_temp_dir();
         prime(&mut app, pane_id, &cwd, "cat ");
         let before = app.toasts.queue.toasts().len();
         app.complete_env_action(pane_id);
@@ -734,7 +734,7 @@ mod tests {
     fn a_stale_reply_for_an_older_request_is_ignored() {
         let mut app = test_app("completion-stale-reply");
         let pane_id = focused(&app);
-        let cwd = std::env::temp_dir();
+        let cwd = monkeyshell_platform::dirs::short_temp_dir();
         prime(&mut app, pane_id, &cwd, "cat ");
         app.request_completion(pane_id, Origin::Manual);
         let id = app.completion.pending.as_ref().unwrap().id;

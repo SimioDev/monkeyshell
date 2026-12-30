@@ -264,7 +264,7 @@ mod tests {
 
     #[test]
     fn capture_and_restore_rebuild_the_tabs_splits_names_focus_and_directories() {
-        let work = tempfile::tempdir().unwrap();
+        let work = tempfile::Builder::new().tempdir_in(monkeyshell_platform::dirs::short_temp_dir()).unwrap();
         let mut source = test_app_with("session-src", on_config());
         build_layout(&mut source, work.path());
         let session = source.capture_session();

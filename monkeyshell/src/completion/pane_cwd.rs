@@ -5,13 +5,13 @@ fn osc7_directory(osc7: Option<&str>) -> Option<PathBuf> {
     path.is_dir().then_some(path)
 }
 
-fn linux_process_cwd(proc_root: &Path, pid: u32) -> Option<PathBuf> {
-    let path = std::fs::read_link(proc_root.join(pid.to_string()).join("cwd")).ok()?;
+fn process_cwd(proc_root: &Path, pid: u32) -> Option<PathBuf> {
+    let path = monkeyshell_platform::process::cwd_in(proc_root, pid as i32)?;
     path.is_dir().then_some(path)
 }
 
 pub(crate) fn pane_cwd(osc7: Option<&str>, shell_pid: u32, proc_root: &Path) -> Option<PathBuf> {
-    osc7_directory(osc7).or_else(|| linux_process_cwd(proc_root, shell_pid))
+    osc7_directory(osc7).or_else(|| process_cwd(proc_root, shell_pid))
 }
 
 #[cfg(test)]

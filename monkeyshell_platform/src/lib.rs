@@ -9,6 +9,8 @@ pub mod notify;
 pub mod open;
 pub mod pipe;
 pub mod process;
+#[cfg(target_os = "macos")]
+mod process_macos;
 pub mod random;
 pub mod shell;
 

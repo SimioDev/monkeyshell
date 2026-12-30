@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use monkeyshell_pty::{Pty, SpawnSpec};
 
 fn process_exists(pid: u32) -> bool {
-    std::path::Path::new(&format!("/proc/{pid}")).exists()
+    unsafe { libc::kill(pid as libc::pid_t, 0) == 0 }
 }
 
 fn wait_until_gone(pid: u32, timeout: Duration) -> bool {
@@ -34,7 +34,7 @@ fn dropping_a_pty_reaps_its_child_instead_of_leaving_a_zombie() {
 
 #[test]
 fn dropping_a_pty_whose_child_already_exited_does_not_hang_or_double_reap() {
-    let spec = SpawnSpec::new("/bin/true", vec![OsString::from("true")]);
+    let spec = SpawnSpec::new("/usr/bin/true", vec![OsString::from("true")]);
     let mut pty = Pty::spawn_spec(24, 80, &spec).unwrap();
     let deadline = Instant::now() + Duration::from_secs(30);
     while pty.try_wait().is_none() && Instant::now() < deadline {

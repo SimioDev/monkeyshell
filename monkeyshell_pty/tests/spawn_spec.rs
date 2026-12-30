@@ -107,7 +107,7 @@ fn an_empty_command_with_a_nonexistent_shell_name_on_path_is_not_found() {
 
 fn broken_shebang_script(tag: &str) -> PathBuf {
     use std::os::unix::fs::PermissionsExt;
-    let path = std::env::temp_dir().join(format!("monkeyshell-broken-shebang-{tag}-{}", std::process::id()));
+    let path = monkeyshell_platform::dirs::short_temp_dir().join(format!("monkeyshell-broken-shebang-{tag}-{}", std::process::id()));
     std::fs::write(&path, "#!/nonexistent/interpreter\necho never\n").unwrap();
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
     path

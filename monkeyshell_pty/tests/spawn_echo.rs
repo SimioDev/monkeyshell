@@ -23,7 +23,9 @@ fn try_wait_after_exit_reports_the_status() {
     let mut pty = sh_pty(24, 80);
     pty.write(b"exit 3\n").unwrap();
     let mut status = None;
+    let mut buf = [0u8; 4096];
     assert!(wait_until(|| {
+        let _ = pty.read(&mut buf);
         status = pty.try_wait();
         status.is_some()
     }));
