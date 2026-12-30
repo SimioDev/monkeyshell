@@ -65,7 +65,6 @@ pub fn style(tokens: &UiTokens) -> Style {
     visuals.extreme_bg_color = s1;
     visuals.text_edit_bg_color = Some(s1);
     visuals.faint_bg_color = s1;
-    visuals.code_bg_color = s1;
     visuals.hyperlink_color = color(tokens.accent_text);
     visuals.warn_fg_color = color(tokens.warning);
     visuals.error_fg_color = color(tokens.danger);
@@ -93,7 +92,8 @@ pub fn style(tokens: &UiTokens) -> Style {
         ..TextCursorStyle::default()
     };
     visuals.slider_trailing_fill = true;
-    visuals.striped = false;
+    visuals.grid.striped = false;
+    visuals.table.striped = false;
     visuals.disabled_alpha = 0.45;
     visuals.widgets = Widgets {
         noninteractive: widget(s1, s1, Stroke::new(1.0, line), text1),

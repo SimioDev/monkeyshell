@@ -1134,7 +1134,7 @@ impl App {
                 egui::TextureOptions::LINEAR,
             )
         });
-        let about_icon = (about_texture.id(), about_texture.size_vec2());
+        let about_icon = (about_texture.id(), about_texture.resolution_vec2());
 
         let mut d = Draft {
             section: self.preferences_section,
