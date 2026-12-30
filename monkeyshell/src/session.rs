@@ -456,8 +456,17 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn queue_write_keeps_the_remainder_queued_under_real_backpressure_and_drains_once_read() {
-        let config = crate::test_support::test_config();
+        let mut config = crate::test_support::test_config();
+        config.terminal.command = "stty raw -echo; echo ready; exec cat >/dev/null".to_string();
         let mut pane = Pane::spawn(24, 80, &config).expect("spawning a real shell should succeed");
+        let mut ready = Vec::new();
+        let mut probe = [0u8; 4096];
+        assert!(crate::test_support::wait_until(crate::test_support::test_timeout(), || {
+            if let Ok(n) = pane.pty.read(&mut probe) {
+                ready.extend_from_slice(&probe[..n]);
+            }
+            String::from_utf8_lossy(&ready).contains("ready")
+        }));
 
         let chunk = vec![b'a'; 1024 * 1024];
         let fill_deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
