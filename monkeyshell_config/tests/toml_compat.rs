@@ -70,7 +70,7 @@ fn saved_output_is_byte_for_byte_stable_and_reloads_to_the_same_config() {
     let config = Config::load_or_default(&path);
     config.save(&path).unwrap();
     let written = std::fs::read_to_string(&path).unwrap();
-    assert_eq!(written, GOLDEN_SAVED);
+    assert_eq!(written, golden_saved());
     assert_eq!(Config::load_or_default(&path), config);
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }
@@ -85,6 +85,10 @@ fn malformed_files_still_fall_back_to_defaults_with_a_message() {
         assert!(status.is_some(), "{text:?}");
     }
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
+}
+
+fn golden_saved() -> String {
+    GOLDEN_SAVED.replace("login_shell = false", &format!("login_shell = {}", cfg!(target_os = "macos")))
 }
 
 const GOLDEN_SAVED: &str = r##"font_family = "Fira Code"
@@ -199,7 +203,7 @@ fn an_old_file_without_the_terminal_section_gets_the_documented_defaults() {
     assert_eq!(config.terminal, TerminalSettings::default());
     let terminal = &config.terminal;
     assert_eq!(terminal.shell, "");
-    assert!(!terminal.login_shell);
+    assert_eq!(terminal.login_shell, cfg!(target_os = "macos"));
     assert_eq!(terminal.command, "");
     assert_eq!(terminal.working_directory, "");
     assert_eq!(terminal.scrollback_lines, 10_000);
@@ -490,7 +494,7 @@ fn the_ui_table_is_absent_from_saved_output_by_default_and_stable_when_set() {
     assert_eq!(config.ui.language, monkeyshell_config::UiLanguage::Es);
     config.save(&path).unwrap();
     let written = std::fs::read_to_string(&path).unwrap();
-    assert_eq!(written, format!("{GOLDEN_SAVED}\n{UI_FILE}"));
+    assert_eq!(written, format!("{}\n{UI_FILE}", golden_saved()));
     assert_eq!(Config::load_or_default(&path), config);
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }
@@ -504,7 +508,7 @@ fn the_font_table_is_absent_from_saved_output_by_default_and_stable_when_set() {
     default_font.save(&path).unwrap();
     let default_written = std::fs::read_to_string(&path).unwrap();
     assert!(!default_written.contains("[font]"));
-    assert_eq!(default_written, GOLDEN_SAVED);
+    assert_eq!(default_written, golden_saved());
 
     std::fs::write(&path, format!("{USER_FILE}[font]\nligatures = true\n")).unwrap();
     let config = Config::load_or_default(&path);
@@ -535,7 +539,7 @@ fn the_completion_table_is_absent_from_saved_output_by_default_and_stable_when_s
     assert!(!config.completion.sources.git && !config.completion.sources.ssh && config.completion.sources.npm);
     config.save(&path).unwrap();
     let written = std::fs::read_to_string(&path).unwrap();
-    assert_eq!(written, format!("{GOLDEN_SAVED}\n{COMPLETION_FILE}"));
+    assert_eq!(written, format!("{}\n{COMPLETION_FILE}", golden_saved()));
     assert_eq!(Config::load_or_default(&path), config);
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }
@@ -556,7 +560,7 @@ fn the_mcp_table_is_absent_from_saved_output_by_default_and_stable_when_set() {
     assert!(!config.mcp.enabled && !config.mcp.allow_remember);
     config.save(&path).unwrap();
     let written = std::fs::read_to_string(&path).unwrap();
-    assert_eq!(written, format!("{GOLDEN_SAVED}\n{MCP_FILE}"));
+    assert_eq!(written, format!("{}\n{MCP_FILE}", golden_saved()));
     assert_eq!(Config::load_or_default(&path), config);
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }
