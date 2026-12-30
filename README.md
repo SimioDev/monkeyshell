@@ -11,7 +11,7 @@
   <a href="https://simiodev.github.io/monkeyshell/"><img src="https://img.shields.io/badge/website-simiodev.github.io%2Fmonkeyshell-3cf47e" alt="Website"></a>
 </p>
 
-GPU-accelerated terminal emulator for Linux/GNOME/Wayland, built in Rust on top of `alacritty_terminal`, `wgpu` and `glyphon`. Linux is the stable platform; Windows and macOS are Experimental (they compile in CI, nothing is published yet, see [docs/platforms.md](docs/platforms.md)).
+GPU-accelerated terminal emulator for Linux/GNOME/Wayland, built in Rust on top of `alacritty_terminal`, `wgpu` and `glyphon`. Linux is the stable platform; Windows and macOS are Experimental: each release has unsigned downloads that automated tests open on real machines and nobody has used day to day yet (see [docs/platforms.md](docs/platforms.md)).
 
 ## Quick start
 

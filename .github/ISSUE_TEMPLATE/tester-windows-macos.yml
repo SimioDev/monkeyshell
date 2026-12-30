@@ -1,11 +1,11 @@
 name: Tester for Windows or macOS
-description: Offer to try the experimental Windows or macOS builds when they exist
+description: Tell us how the experimental Windows or macOS build works on your computer
 labels: [testing]
 body:
   - type: markdown
     attributes:
       value: |
-        Windows and macOS are experimental and not published yet. This form puts you on the list of people who can try the first builds and report back. See docs/platforms.md for the current state.
+        Windows and macOS builds are experimental. Try the zip from the latest release and tell us what worked and what did not. See docs/platforms.md for the current state.
   - type: input
     id: system
     attributes:

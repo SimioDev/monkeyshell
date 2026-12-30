@@ -2,10 +2,10 @@
 
 All notable changes to MonkeyShell are listed here. The project follows semantic versioning while it is below 1.0: minor versions may change behavior.
 
-## Unreleased
+## 0.10.0 - 2026-12-30
 
 - Added: experimental downloads for Windows x64 (portable zip) and macOS on Apple Silicon and Intel (`MonkeyShell.app` in a zip), attached to each release with their `.sha256`. They are unsigned and not notarized, `monkeyshell update` does not cover them, and nobody has used them by hand yet. The workflow `platform-builds.yml` opens the packaged app on real Windows and macOS runners before publishing, and on Windows it must also accept typed text in the default shell.
-- Added: on macOS, Cmd plus a letter runs the action bound to Ctrl+Shift plus that letter (Cmd+C copies, Cmd+V pastes, Cmd+T opens a tab, Cmd+W closes), and Option that composes a character (`@`, `\\`, `[` on many layouts) types it instead of sending Alt.
+- Added: on macOS, Cmd plus a letter runs the action bound to Ctrl+Shift plus that letter (Cmd+C copies, Cmd+V pastes, Cmd+T opens a tab, Cmd+W closes the pane), and Option that composes a character (`@`, `\`, `[` on many layouts) types it instead of sending Alt.
 - Changed: on macOS the shell starts as a login shell by default, so the `PATH` of Homebrew is there; an app opened from the Finder starts in your home folder and gets a UTF-8 locale when none is set. Linux and Windows keep their defaults.
 - Fixed: on Windows, opening the program from the Explorer no longer leaves an empty console window behind the terminal.
 - Fixed: on Windows, replacing the config file by rename with the same text is now noticed (the file identity includes the NTFS file index), and the Windows test suite is fully green in CI: the agent worktree path test compares git's own path, and the ConPTY integration tests read the whole prompt output before looking for the OSC 133 and OSC 7 marks and use an unambiguous marker for the process tree test.

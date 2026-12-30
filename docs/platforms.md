@@ -3,10 +3,10 @@
 | Platform | Status | What you get today |
 |---|---|---|
 | Linux (GNOME, Wayland and X11) | Stable | Everything: release tarball, `.deb`, AUR, `monkeyshell update`. |
-| Windows 10 1809+ / 11 (x86_64) | Experimental | A ConPTY terminal, single instance, clipboard text and notifications, all tested in CI and none tried by hand yet. |
-| macOS 14+ (Apple Silicon and Intel) | Experimental | The whole test suite (except the renderer) passes on an Apple Silicon runner; Intel only compiles. Nobody has opened a window yet. |
+| Windows 10 1809+ / 11 (x86_64) | Experimental | Portable zip in each release. A ConPTY terminal, single instance, clipboard text and notifications, all tested in CI and none tried by hand yet. |
+| macOS 14+ (Apple Silicon and Intel) | Experimental | `MonkeyShell.app` in a zip in each release. The whole test suite (except the renderer) passes on an Apple Silicon runner; on Intel only the packaged app is opened. None tried by hand yet. |
 
-Experimental means: it builds and its pure logic tests run in CI on real GitHub runners, nobody has tested it by hand, and nothing is published for it. Windows and macOS builds will always be unsigned and unnotarized; the project spends no money on signing, accounts or services.
+Experimental means: there is a download, its tests run on real GitHub runners, which also open the packaged app (`platform-builds.yml`), and nobody has used it by hand. Windows and macOS builds will always be unsigned and unnotarized; the project spends no money on signing, accounts or services.
 
 ## What works today on Windows and macOS
 
@@ -17,12 +17,11 @@ Experimental means: it builds and its pure logic tests run in CI on real GitHub 
 
 ## What does not work yet
 
-- A verified window. The pseudoterminals (ConPTY on Windows, forkpty on macOS) start real shells in CI, but nobody has used the app on a real desktop of either system.
 - The control socket (`monkeyshell mcp`, `ui_state`, the tools that talk to a running window) on Windows. One window per user does work on Windows through a named pipe (see below), and on macOS through the Unix socket.
 - On Windows: foreground job detection, agent detection and "Duplicate SSH session". On macOS these are implemented and tested in CI, but nobody has used them in a real window; only the terminal lookup of the agent status command (it follows `/dev/pts`) is unsupported there.
 - On macOS: desktop notifications.
 - On both: the bell sound, image paste from the clipboard through `wl-paste` or `xclip`, the primary selection, and metrics in `ui_state`.
-- `Cmd` shortcuts and Option as Alt on macOS, bundled fonts, installers, `monkeyshell update`.
+- Option as Alt on macOS (Option types the characters of your layout), bundled fonts, installers, `monkeyshell update` (download the new zip instead). An app opened from the Finder looks for `claude`, `git` and other helpers in the short system `PATH`; programs you run in the shell are not affected.
 
 All of these are on the roadmap in `docs/superpowers/specs/2026-12-26-cross-platform-port.md`. Phases 0 and 1 (it compiles, a shell runs) are done in CI on both systems, and part of phase 2 on Windows.
 
@@ -40,10 +39,10 @@ Tests that assume a Unix shell, symlinks or Unix permissions carry `#[cfg(unix)]
 
 ## Helping to test
 
-If you have a Windows or macOS machine, you can help without writing code. Nothing is published for these systems yet, so build it from source:
+If you have a Windows or macOS machine, you can help without writing code.
 
-1. Install Rust with `rustup`, clone the repository and run `cargo build --workspace` and `cargo test --workspace --exclude monkeyshell_renderer`.
-2. Run `cargo run --release -p monkeyshell` and go through the checklist below.
+1. Download the zip for your system from the latest release and check its `.sha256`.
+2. Open it (Windows: More info, Run anyway; macOS: Open Anyway in Privacy & Security, or `xattr -d com.apple.quarantine MonkeyShell.app`) and go through the checklist below.
 3. Open an issue with the OS version, CPU, GPU and the full output of any failure.
 
 The acceptance checklist (it comes from the port spec):

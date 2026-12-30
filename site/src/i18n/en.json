@@ -288,8 +288,8 @@
   },
   "install": {
     "eyebrow": "Install",
-    "h2": "Pick your system. Linux is ready today.",
-    "lede": "Linux is stable and ready to download. Windows and macOS are experimental and in progress: nothing is published for them yet.",
+    "h2": "Pick your system. Linux is stable; Windows and macOS are experimental.",
+    "lede": "Linux is the stable version. Windows and macOS now have a first experimental download: it opens and runs a shell on GitHub's test machines, but nobody has used it day to day yet.",
     "tabsLabel": "Operating system",
     "tabs": {
       "linux": "Linux",
@@ -313,7 +313,7 @@
       "linkCopied": "Link copied",
       "chromeos": "This looks like ChromeOS. MonkeyShell could only run inside its Linux environment, and nobody has tried that, so treat the Linux instructions as untested here.",
       "linuxArm": "Your CPU looks like ARM64. The Linux download is x86_64 only and there is no ARM64 build yet, so it will not run on this machine.",
-      "windowsArm": "Your PC looks like Windows on ARM64. The first experimental Windows builds will target x64 only."
+      "windowsArm": "Your PC looks like Windows on ARM64. The experimental Windows download is x64 only and has not been tried on ARM64."
     },
     "soon": "Coming soon",
     "reqTitle": "Requirements",
@@ -365,22 +365,21 @@
       ]
     },
     "windows": {
-      "status": "Experimental, in progress",
+      "status": "Experimental",
       "title": "Windows 10 1809+ and 11, x64",
-      "lede": "There is no download yet. The code compiles for Windows in CI, but starting a shell is not finished, so today there is no usable terminal.",
-      "packagesTitle": "Planned downloads",
+      "lede": "A portable zip: unpack it and run <code>monkeyshell.exe</code>. Our tests open this same package on Windows, type a command in it and check that it runs. No person has tried it on their own PC yet, so expect rough edges.",
+      "packagesTitle": "Not available yet",
       "packages": [
-        "Portable zip",
         "Scoop bucket",
         "winget"
       ],
       "expectTitle": "What to expect",
       "expect": [
-        "Builds will be unsigned, because the project spends no money on signing. SmartScreen may warn you when you download the zip from a browser.",
-        "A working terminal comes first: a pseudoterminal on ConPTY, fonts and keyboard. Until then there is nothing to run."
+        "It is not signed, because the project spends no money on signing. SmartScreen will warn you: choose More info, then Run anyway, only if the SHA-256 matches.",
+        "Not on Windows yet: <code>monkeyshell mcp</code>, agent detection, the question before closing a tab with a running command, image paste and <code>monkeyshell update</code>. To update, download the new zip."
       ],
       "follow": "Follow the progress",
-      "test": "I want to test it",
+      "test": "Tell us how it went",
       "testNote": "Opens a GitHub form for testers: system, CPU, GPU and what you tried.",
       "req": [
         {
@@ -397,26 +396,30 @@
         },
         {
           "b": "Signing",
-          "s": "None: unsigned builds."
+          "s": "None: the download is unsigned."
         }
+      ],
+      "files": "Downloads for {v}",
+      "sum": "SHA-256",
+      "downloads": [
+        "Download for Windows x64"
       ]
     },
     "macos": {
-      "status": "Experimental, in progress",
+      "status": "Experimental",
       "title": "macOS 14+, Apple Silicon and Intel",
-      "lede": "There is no download yet. The code compiles for Apple Silicon and Intel in CI, but the pseudoterminal has never run on a Mac, so today there is no usable terminal.",
-      "packagesTitle": "Planned downloads",
+      "lede": "A zip with <code>MonkeyShell.app</code>. Our tests open this same package on Apple Silicon and Intel Macs. No person has tried it on their own Mac yet, so expect rough edges.",
+      "packagesTitle": "Not available yet",
       "packages": [
-        ".dmg",
         "Homebrew tap"
       ],
       "expectTitle": "What to expect",
       "expect": [
-        "Builds will be unsigned and not notarized. Gatekeeper will block a <code>.dmg</code> downloaded in a browser: right click the app and choose Open, or run <code>xattr -d com.apple.quarantine</code> on it.",
-        "A working terminal comes first: the pseudoterminal on forkpty, fonts, and Cmd and Option shortcuts. Until then there is nothing to run."
+        "It is not signed by Apple or notarized. macOS blocks it the first time: open System Settings, Privacy &amp; Security, and choose Open Anyway, or run <code>xattr -d com.apple.quarantine MonkeyShell.app</code>. Do it only if the SHA-256 matches.",
+        "Not on macOS yet: desktop notifications, the bell sound, image paste and <code>monkeyshell update</code>. To update, download the new zip."
       ],
       "follow": "Follow the progress",
-      "test": "I want to test it",
+      "test": "Tell us how it went",
       "testNote": "Opens a GitHub form for testers: system, CPU, GPU and what you tried.",
       "req": [
         {
@@ -433,15 +436,21 @@
         },
         {
           "b": "Signing",
-          "s": "None: unsigned and not notarized."
+          "s": "None: not signed by Apple and not notarized."
         }
+      ],
+      "files": "Downloads for {v}",
+      "sum": "SHA-256",
+      "downloads": [
+        "Download for Apple Silicon",
+        "Download for Intel Mac"
       ]
     }
   },
   "platforms": {
     "eyebrow": "Platforms",
     "h2": "Where it runs, and how far along each system is",
-    "lede": "One row per system and CPU. Only Linux x86_64 has a published download today.",
+    "lede": "One row per system and CPU. Linux x86_64 is the stable one; Windows x64 and macOS have experimental downloads.",
     "tableLabel": "Supported platforms",
     "cols": {
       "platform": "System",
@@ -452,7 +461,7 @@
     },
     "status": {
       "stable": "Stable",
-      "experimental": "Experimental, in progress",
+      "experimental": "Experimental",
       "planned": "Planned"
     },
     "legendTitle": "What the statuses mean",
@@ -462,15 +471,15 @@
         "v": "Published, used every day by its author and covered by monkeyshell update."
       },
       {
-        "k": "Experimental, in progress",
-        "v": "It builds, and its pure logic tests run in CI on real GitHub runners. Nobody has tested it by hand and nothing is published. Builds will always be unsigned and unnotarized: the project spends no money on signing, accounts or services."
+        "k": "Experimental",
+        "v": "There is a download and automated tests open it on real Windows and macOS machines at GitHub. Nobody has used it by hand day to day. It is unsigned: the project spends no money on signing, accounts or services."
       },
       {
         "k": "Planned",
         "v": "No build exists yet and nothing has been tested."
       }
     ],
-    "ldNote": "Search engines get the same story: the structured data of this page lists Linux only, and Windows and macOS will be added there once a binary is published.",
+    "ldNote": "Search engines get the same story: the structured data of this page lists the systems that have a download, and this table says which ones are experimental.",
     "progress": "Platform status on GitHub",
     "tester": "Become a tester",
     "rows": {
@@ -488,9 +497,9 @@
       },
       "windows-x64": {
         "name": "Windows x64",
-        "install": "Nothing published. Planned: portable zip, Scoop and winget.",
+        "install": "Portable zip. Planned: Scoop and winget.",
         "min": "Windows 10 1809 or later, or Windows 11.",
-        "today": "The code compiles and its logic tests run in CI. No shell starts yet, so there is no usable terminal."
+        "today": "Tabs, panes, PowerShell and cmd, clipboard text, one window per user. Missing: MCP, agent detection and updates."
       },
       "windows-arm64": {
         "name": "Windows ARM64",
@@ -500,15 +509,15 @@
       },
       "macos-arm64": {
         "name": "macOS Apple Silicon",
-        "install": "Nothing published. Planned: <code>.dmg</code> and a Homebrew tap.",
+        "install": "<code>MonkeyShell.app</code> in a zip. Planned: a Homebrew tap.",
         "min": "macOS 14 or later.",
-        "today": "The code compiles and its logic tests run in CI. The pseudoterminal is written but has never run, so there is no usable terminal."
+        "today": "Tabs, panes, zsh, agent detection, MCP and Cmd shortcuts. Missing: notifications, image paste and updates."
       },
       "macos-x64": {
         "name": "macOS Intel",
-        "install": "Nothing published. Planned: <code>.dmg</code> and a Homebrew tap.",
+        "install": "<code>MonkeyShell.app</code> in a zip. Planned: a Homebrew tap.",
         "min": "macOS 14 or later.",
-        "today": "The code type checks in CI, but its tests do not run there. Same gap as Apple Silicon: no usable terminal."
+        "today": "Tabs, panes, zsh, agent detection, MCP and Cmd shortcuts. Missing: notifications, image paste and updates."
       }
     }
   },
@@ -519,8 +528,8 @@
     "items": [
       {
         "small": "Latest",
-        "h": "v0.9.0",
-        "p": "A scrollbar on every pane to go up and down the history fast; <code>monkeyshell mcp</code>, a Model Context Protocol server so Claude Code, Codex and OpenCode can use the terminal they run in, with a permission dialog for anything sensitive; restoring your tabs and splits on startup; and groundwork for Windows (Experimental, nothing to download yet)."
+        "h": "v0.10.0",
+        "p": "Experimental downloads for Windows and macOS, opened and tested automatically on real machines; Cmd shortcuts and Option characters on macOS; one window per user and notifications on Windows; and permission dialogs where Tab moves only between the buttons."
       },
       {
         "small": "Direction",
@@ -530,7 +539,7 @@
       {
         "small": "In progress",
         "h": "Windows and macOS",
-        "p": "Experimental, unsigned builds for Windows and macOS are being prepared, with Linux staying the main platform. Persistent sessions and Kitty graphics come after that, no date."
+        "p": "First experimental, unsigned downloads are out. Next: MCP and agent detection on Windows, notifications on macOS, and package managers. Persistent sessions and Kitty graphics come after that, no date."
       }
     ]
   },
@@ -607,7 +616,7 @@
       "rows": [
         {
           "k": "Version",
-          "v": "0.9.0"
+          "v": "0.10.0"
         },
         {
           "k": "License",

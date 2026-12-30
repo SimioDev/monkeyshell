@@ -18,7 +18,7 @@ const tarLines = [`sha256sum -c ${a.tarName}.sha256`, `tar xzf ${a.tarName}`, `c
 const debLines = [`sha256sum -c ${a.debName}.sha256`, `sudo apt install ./${a.debName}`];
 const srcLines = [`git clone ${REPO}.git`, 'cd monkeyshell', './install.sh'];
 type Req = { b: string; s: string }[];
-type Soon = { status: string; title: string; lede: string; packagesTitle: string; packages: string[]; expectTitle: string; expect: string[]; follow: string; test: string; testNote: string; req: Req };
+type Soon = { status: string; title: string; lede: string; packagesTitle: string; packages: string[]; files: string; downloads: string[]; sum: string; expectTitle: string; expect: string[]; follow: string; test: string; testNote: string; req: Req };
 const soon = { windows: raw<Soon>('install.windows'), macos: raw<Soon>('install.macos') };
 const linuxReq = raw<Req>('install.linux.req');
 const names = raw<Record<string, string>>('install.detect.os');
@@ -81,7 +81,12 @@ const tabs = raw<Record<string, string>>('install.tabs');
           <div class="dl-main">
             <p class="dl-badge" data-status="experimental">{soon[os].status}</p>
             <h3>{soon[os].title}</h3>
-            <p class="dl-lede">{soon[os].lede}</p>
+            <p class="dl-lede" set:html={soon[os].lede} />
+            <p class="dl-files-h">{t(`install.${os}.files`, { v: tag })}</p>
+            <div class="dl-files">
+              {soon[os].downloads.map((label, i) => <a class={i === 0 ? 'btn btn-solid' : 'btn btn-ghost'} href={a[os][i]}>{label}</a>)}
+            </div>
+            <p class="fine">{soon[os].downloads.map((label, i) => <>{i > 0 && <i> / </i>}<a href={`${a[os][i]}.sha256`} aria-label={`${soon[os].sum}: ${label}`}>{a[os][i].split('/').pop()}.sha256</a></>)}</p>
             <p class="dl-files-h">{soon[os].packagesTitle}</p>
             <ul class="dl-soon">
               {soon[os].packages.map((p) => <li><span>{p}</span><em>{t('install.soon')}</em></li>)}
@@ -91,7 +96,7 @@ const tabs = raw<Record<string, string>>('install.tabs');
               {soon[os].expect.map((e) => <li set:html={e} />)}
             </ul>
             <div class="dl-files">
-              <a class="btn btn-solid" href={PLATFORMS_DOC}>{soon[os].follow}</a>
+              <a class="btn btn-ghost" href={PLATFORMS_DOC}>{soon[os].follow}</a>
               <a class="btn btn-ghost" href={TESTER_ISSUE}>{soon[os].test}</a>
             </div>
             <p class="fine">{soon[os].testNote}</p>
