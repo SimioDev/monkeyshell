@@ -56,6 +56,14 @@ const AGENT_STATUS_ERROR_COLOR: monkeyshell_vt::Rgb = monkeyshell_vt::Rgb {
 };
 const AGENT_STATUS_INDICATOR_SIZE_PX: f32 = 8.0;
 const AGENT_STATUS_INDICATOR_MARGIN_PX: f32 = 4.0;
+fn agent_status_dot_rect(x: f32, y: f32, width: f32, scale: f32) -> monkeyshell_ui::scrollbar::Rect {
+    let size = AGENT_STATUS_INDICATOR_SIZE_PX;
+    let margin = AGENT_STATUS_INDICATOR_MARGIN_PX;
+    let lane = monkeyshell_ui::scrollbar::CAPTURE_PX * scale;
+    let left = (x + width - lane - margin - size).max(x);
+    monkeyshell_ui::scrollbar::Rect::new(left, y + margin, size, size)
+}
+
 pub fn agent_status_color(status: monkeyshell_vt::AgentStatus) -> monkeyshell_vt::Rgb {
     match status {
         monkeyshell_vt::AgentStatus::Idle => AGENT_STATUS_IDLE_COLOR,
@@ -1047,11 +1055,12 @@ impl<'window> Renderer<'window> {
             let Some(agent_status) = panel.agent_status else {
                 continue;
             };
+            let dot = agent_status_dot_rect(panel.x, panel.y, panel.width, ui_scale(self.chrome_cell_height));
             let (ndc_offset, ndc_size) = Self::pixel_rect_to_ndc(
-                panel.x + panel.width - AGENT_STATUS_INDICATOR_MARGIN_PX - AGENT_STATUS_INDICATOR_SIZE_PX,
-                panel.y + AGENT_STATUS_INDICATOR_MARGIN_PX,
-                AGENT_STATUS_INDICATOR_SIZE_PX,
-                AGENT_STATUS_INDICATOR_SIZE_PX,
+                dot.x,
+                dot.y,
+                dot.w,
+                dot.h,
                 self.surface_config.width as f32,
                 self.surface_config.height as f32,
             );
@@ -4729,6 +4738,20 @@ mod tests {
         assert!(hover_glyphs.len() >= idle_glyphs.len() + "Preferences".len() + "Ctrl+Shift+P".len());
         let none = TabBarView { toolbar: &toolbar, hover: TabHover::Tab(0), ..bar(&labels, &[160.0], 800.0) };
         assert!(toolbar_tooltip_rect(&none, 10.0, 20.0).is_none());
+    }
+
+    #[test]
+    fn the_agent_status_dot_of_a_pane_stays_clear_of_the_scrollbar_at_every_scale() {
+        use monkeyshell_ui::scrollbar;
+        let metrics = monkeyshell_vt::ScrollMetrics { history: 500, rows: 24, offset: 500 };
+        for scale in [1.0_f32, 1.25, 2.0, 3.0] {
+            let content = scrollbar::Rect::new(100.0, 50.0, 600.0, 400.0);
+            let geometry = scrollbar::geometry(content, metrics, true, scale).unwrap();
+            let dot = agent_status_dot_rect(content.x, content.y, content.w, scale);
+            assert!(dot.right() <= geometry.zone.x, "scale {scale}: {dot:?} {geometry:?}");
+            assert!(dot.right() <= geometry.track.x);
+        }
+        assert_eq!(agent_status_dot_rect(10.0, 0.0, 5.0, 1.0).x, 10.0);
     }
 
     #[test]

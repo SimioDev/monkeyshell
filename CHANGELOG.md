@@ -2,6 +2,11 @@
 
 All notable changes to MonkeyShell are listed here. The project follows semantic versioning while it is below 1.0: minor versions may change behavior.
 
+## Unreleased
+
+- Fixed: Tab in the agent permission dialog and in every confirmation dialog moves only between the visible buttons. The dimmed background was an invisible stop, and pressing Enter there dismissed the dialog as a denial.
+- Fixed: the agent status dot of a pane no longer sits under the scrollbar; it keeps clear of its lane at every interface scale.
+
 ## 0.9.0 - 2026-12-28
 
 - Added: a scrollbar on the right edge of every pane, to go up and down the history faster. It is an overlay (8 px, 12 px while hovered, rounded, tinted from the theme tokens) that takes no columns, so the grid and `size_to_grid` do not change. Drag the thumb to cover the whole history in proportion (the grabbed point stays under the pointer, minimum thumb 24 px); click the track to jump one page toward the click and hold to keep paging (350 ms delay, then every 60 ms until the thumb reaches the pointer); small ticks mark the prompts of the shell integration (OSC 133) and a click on one scrolls to that prompt; double-click the bottom end of the track to return to the latest output. The mouse wheel and `Shift+PageUp`/`PageDown` work as before and move the thumb. `[terminal] scrollbar = "auto"` (default: shown while scrolling, hovering the 14 px capture zone on the right edge or dragging, fading after about 1.2 s), `"always"` or `"never"`; unknown values mean `auto`, it applies live, and Preferences, Terminal has a selector. It is not drawn on the alternate screen (vim, less), without history or under modal overlays, a click on it is not sent to programs that use mouse reporting, and a text selection that started elsewhere is not disturbed. `ui_state` reports `scrollbar` per pane (mode, history, offset, visibility, thumb, track and zone rectangles). The VT wrapper exposes `Vt::scroll_metrics`, `Vt::set_scroll_offset` and `Vt::prompt_lines`. Not included: marks for search matches.
