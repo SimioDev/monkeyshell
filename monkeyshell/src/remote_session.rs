@@ -1,4 +1,3 @@
-use std::io::Read;
 use std::path::Path;
 
 use crate::agent_detect::{ForegroundProc, find_group_member};
@@ -214,12 +213,7 @@ pub(crate) fn detect_remote(proc: &ForegroundProc) -> Option<RemoteSession> {
 }
 
 pub(crate) fn foreground_cmdline(proc_root: &Path, pid: i32) -> Option<Vec<String>> {
-    let mut bytes = Vec::new();
-    std::fs::File::open(proc_root.join(pid.to_string()).join("cmdline"))
-        .ok()?
-        .take(FULL_CMDLINE_CAP as u64)
-        .read_to_end(&mut bytes)
-        .ok()?;
+    let bytes = monkeyshell_platform::process::argv_bytes_in(proc_root, pid, FULL_CMDLINE_CAP)?;
     if bytes.len() >= FULL_CMDLINE_CAP {
         return None;
     }

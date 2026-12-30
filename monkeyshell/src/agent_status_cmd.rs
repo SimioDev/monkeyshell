@@ -72,9 +72,7 @@ pub(crate) fn wrap_tmux(sequence: &[u8]) -> Vec<u8> {
 }
 
 fn parent_pid(proc_root: &Path, pid: i32) -> Option<i32> {
-    let stat = fs::read_to_string(proc_root.join(pid.to_string()).join("stat")).ok()?;
-    let after_comm = &stat[stat.rfind(')')? + 1..];
-    after_comm.split_whitespace().nth(1)?.parse().ok()
+    monkeyshell_platform::process::parent_pid_in(proc_root, pid)
 }
 
 pub(crate) fn find_ancestor_tty(proc_root: &Path, start_pid: i32) -> Option<PathBuf> {
@@ -182,7 +180,7 @@ mod tests {
     }
 
     fn scratch(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("monkeyshell_agent_status_{tag}_{}", std::process::id()));
+        let dir = monkeyshell_platform::dirs::short_temp_dir().join(format!("monkeyshell_agent_status_{tag}_{}", std::process::id()));
         fs::remove_dir_all(&dir).ok();
         fs::create_dir_all(&dir).unwrap();
         dir

@@ -13,35 +13,141 @@ pub fn proc_root() -> &'static Path {
     Path::new("/.monkeyshell-no-procfs")
 }
 
+#[cfg(target_os = "macos")]
+fn native(proc_root: &Path) -> bool {
+    proc_root == self::proc_root()
+}
+
+fn read_capped(path: &Path, cap: usize) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    std::fs::File::open(path).ok()?.take(cap as u64).read_to_end(&mut bytes).ok()?;
+    Some(bytes)
+}
+
+pub fn stat_process_group(stat: &str) -> Option<i32> {
+    let after_comm = &stat[stat.rfind(')')? + 1..];
+    after_comm.split_whitespace().nth(2)?.parse().ok()
+}
+
+pub fn stat_parent_pid(stat: &str) -> Option<i32> {
+    let after_comm = &stat[stat.rfind(')')? + 1..];
+    after_comm.split_whitespace().nth(1)?.parse().ok()
+}
+
 pub fn self_status_kib(field: &str) -> Option<u64> {
-    let status = std::fs::read_to_string(proc_root().join("self/status")).ok()?;
-    status.lines().find_map(|line| {
-        let rest = line.strip_prefix(field)?.strip_prefix(':')?;
-        rest.split_whitespace().next()?.parse().ok()
-    })
+    #[cfg(target_os = "macos")]
+    {
+        match field {
+            "VmRSS" => crate::process_macos::self_resident_kib(),
+            "Threads" => crate::process_macos::self_thread_count(),
+            _ => None,
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let status = std::fs::read_to_string(proc_root().join("self/status")).ok()?;
+        status.lines().find_map(|line| {
+            let rest = line.strip_prefix(field)?.strip_prefix(':')?;
+            rest.split_whitespace().next()?.parse().ok()
+        })
+    }
 }
 
 pub fn self_open_fd_count() -> Option<usize> {
-    Some(std::fs::read_dir(proc_root().join("self/fd")).ok()?.count())
+    #[cfg(target_os = "macos")]
+    {
+        crate::process_macos::self_open_fds()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Some(std::fs::read_dir(proc_root().join("self/fd")).ok()?.count())
+    }
+}
+
+pub fn command_name_in(proc_root: &Path, pid: i32) -> Option<String> {
+    #[cfg(target_os = "macos")]
+    if native(proc_root) {
+        return crate::process_macos::command_name(pid);
+    }
+    let bytes = read_capped(&proc_root.join(pid.to_string()).join("comm"), 64)?;
+    Some(String::from_utf8_lossy(&bytes).trim().to_string())
+}
+
+pub fn argv_bytes_in(proc_root: &Path, pid: i32, cap: usize) -> Option<Vec<u8>> {
+    #[cfg(target_os = "macos")]
+    if native(proc_root) {
+        return crate::process_macos::argv(pid, cap);
+    }
+    read_capped(&proc_root.join(pid.to_string()).join("cmdline"), cap)
+}
+
+pub fn cwd_in(proc_root: &Path, pid: i32) -> Option<std::path::PathBuf> {
+    #[cfg(target_os = "macos")]
+    if native(proc_root) {
+        return crate::process_macos::cwd(pid);
+    }
+    std::fs::read_link(proc_root.join(pid.to_string()).join("cwd")).ok()
+}
+
+pub fn parent_pid_in(proc_root: &Path, pid: i32) -> Option<i32> {
+    #[cfg(target_os = "macos")]
+    if native(proc_root) {
+        return crate::process_macos::parent_pid(pid);
+    }
+    let stat = read_capped(&proc_root.join(pid.to_string()).join("stat"), 1024)?;
+    stat_parent_pid(&String::from_utf8_lossy(&stat))
+}
+
+pub fn lowest_group_member_in(proc_root: &Path, pgid: i32) -> Option<i32> {
+    #[cfg(target_os = "macos")]
+    if native(proc_root) {
+        return crate::process_macos::lowest_group_member(pgid);
+    }
+    let mut best: Option<i32> = None;
+    for entry in std::fs::read_dir(proc_root).ok()?.flatten() {
+        let Some(pid) = entry.file_name().to_str().and_then(|name| name.parse::<i32>().ok()) else {
+            continue;
+        };
+        let Some(stat) = read_capped(&entry.path().join("stat"), 1024) else {
+            continue;
+        };
+        if stat_process_group(&String::from_utf8_lossy(&stat)) == Some(pgid) && best.is_none_or(|current| pid < current) {
+            best = Some(pid);
+        }
+    }
+    best
 }
 
 pub fn command_line_of(pid: i32) -> Option<String> {
-    let base = proc_root().join(pid.to_string());
-    std::fs::read_to_string(base.join("cmdline"))
-        .ok()
-        .or_else(|| std::fs::read_to_string(base.join("comm")).ok())
+    #[cfg(target_os = "macos")]
+    {
+        let bytes = crate::process_macos::argv(pid, 4096)?;
+        Some(String::from_utf8_lossy(&bytes).into_owned())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let base = proc_root().join(pid.to_string());
+        std::fs::read_to_string(base.join("cmdline"))
+            .ok()
+            .or_else(|| std::fs::read_to_string(base.join("comm")).ok())
+    }
 }
 
 pub fn command_name_of(pid: i32) -> Option<String> {
-    let name = std::fs::read_to_string(proc_root().join(pid.to_string()).join("comm")).ok()?;
-    Some(name.trim().to_string())
+    command_name_in(proc_root(), pid)
 }
 
 pub fn cwd_of(pid: i32) -> Option<std::path::PathBuf> {
-    std::fs::read_link(proc_root().join(pid.to_string()).join("cwd")).ok()
+    cwd_in(proc_root(), pid)
 }
 
 pub fn is_alive(pid: i32) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        crate::process_macos::is_alive(pid)
+    }
+    #[cfg(not(target_os = "macos"))]
     match std::fs::read_to_string(proc_root().join(pid.to_string()).join("stat")) {
         Ok(stat) => stat.rsplit(')').next().and_then(|rest| rest.trim().chars().next()).is_some_and(|state| state != 'Z'),
         Err(_) => false,
@@ -112,7 +218,7 @@ mod tests {
     }
 }
 
-#[cfg(all(test, not(target_os = "linux")))]
+#[cfg(all(test, not(any(target_os = "linux", target_os = "macos"))))]
 mod tests {
     use super::*;
 
@@ -123,6 +229,20 @@ mod tests {
         assert!(command_line_of(1).is_none());
         assert!(!is_alive(1));
         assert!(cwd_of(1).is_none());
+    }
+}
+
+#[cfg(test)]
+mod stat_tests {
+    use super::*;
+
+    #[test]
+    fn group_and_parent_are_read_from_a_stat_line_even_with_odd_names() {
+        assert_eq!(stat_process_group("12 (we (ird) name) S 1 77 77 0"), Some(77));
+        assert_eq!(stat_parent_pid("12 (we (ird) name) S 1 77 77 0"), Some(1));
+        assert_eq!(stat_process_group("garbage"), None);
+        assert_eq!(stat_process_group("1 (x) S"), None);
+        assert_eq!(stat_parent_pid("1 (x) S"), None);
     }
 }
 

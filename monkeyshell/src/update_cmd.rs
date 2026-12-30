@@ -261,7 +261,7 @@ mod tests {
     fn drive(options: UpdateOptions, backend: &Fake, current: &str, exe: &str, answer: &str) -> Outcome {
         let mut input = std::io::Cursor::new(answer.as_bytes().to_vec());
         let (mut out, mut err) = (Vec::new(), Vec::new());
-        let scratch = std::env::temp_dir().join(format!("ms update test {}", std::process::id()));
+        let scratch = monkeyshell_platform::dirs::short_temp_dir().join(format!("ms update test {}", std::process::id()));
         let code = {
             let mut io = Io { input: &mut input, out: &mut out, err: &mut err };
             execute(&options, backend, current, Path::new(exe), &scratch, &mut io)

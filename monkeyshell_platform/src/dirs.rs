@@ -70,9 +70,28 @@ fn runtime_base_dir_from(_xdg: Option<OsString>, local: Option<OsString>, home: 
     }
 }
 
+#[cfg(target_os = "macos")]
+pub fn short_temp_dir() -> PathBuf {
+    PathBuf::from("/private/tmp")
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn short_temp_dir() -> PathBuf {
+    std::env::temp_dir()
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_short_temp_dir_exists_and_is_already_canonical() {
+        let dir = short_temp_dir();
+        assert!(dir.is_dir());
+        if cfg!(target_os = "macos") {
+            assert_eq!(dir.canonicalize().unwrap(), dir);
+        }
+    }
 
     #[test]
     fn config_dir_lives_under_home_dot_config() {

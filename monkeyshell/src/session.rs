@@ -523,7 +523,7 @@ mod tests {
     #[test]
     fn spawn_in_starts_the_pane_in_the_requested_directory() {
         let config = crate::test_support::test_config();
-        let dir = std::env::temp_dir();
+        let dir = monkeyshell_platform::dirs::short_temp_dir();
         let canonical = std::fs::canonicalize(&dir).unwrap_or_else(|_| dir.clone());
         let marker = format!("monkeyshell-pane-cwd-{}", canonical.display());
         let mut pane = Pane::spawn_in(24, 80, &config, Some(dir.as_path()))
@@ -579,7 +579,7 @@ mod tests {
         #[cfg(unix)]
         #[cfg(unix)]
         use std::os::unix::fs::PermissionsExt;
-        let script = std::env::temp_dir().join(format!("monkeyshell-session-broken-shebang-{}", std::process::id()));
+        let script = monkeyshell_platform::dirs::short_temp_dir().join(format!("monkeyshell-session-broken-shebang-{}", std::process::id()));
         std::fs::write(&script, "#!/nonexistent/interpreter\n").unwrap();
         std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
         let mut config = crate::test_support::test_config();
@@ -797,7 +797,7 @@ mod tests {
     #[test]
     fn a_launch_without_a_command_starts_the_configured_shell_in_the_given_directory() {
         let config = crate::test_support::test_config();
-        let dir = std::fs::canonicalize(std::env::temp_dir()).unwrap();
+        let dir = std::fs::canonicalize(monkeyshell_platform::dirs::short_temp_dir()).unwrap();
         let launch = PaneLaunch { cwd: Some(dir.clone()), spec: None, exit_action: None };
         let mut pane = Pane::spawn_with(24, 80, &config, &launch).unwrap();
         pane.pty.write(b"echo launch-cwd-$(pwd)\n").unwrap();

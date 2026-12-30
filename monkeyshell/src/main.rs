@@ -2544,7 +2544,7 @@ mod agent_worktree_app_tests {
         fn new(tag: &str) -> TempRepo {
             let nanos =
                 std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-            let dir = std::env::temp_dir().join(format!("monkeyshell-app-agent-worktree-{tag}-{nanos}"));
+            let dir = monkeyshell_platform::dirs::short_temp_dir().join(format!("monkeyshell-app-agent-worktree-{tag}-{nanos}"));
             std::fs::create_dir_all(&dir).unwrap();
             let run = |args: &[&str]| {
                 let status = std::process::Command::new("git").arg("-C").arg(&dir).args(args).status().unwrap();
@@ -3334,7 +3334,7 @@ mod search_tests {
         #[cfg(unix)]
         #[cfg(unix)]
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("monkeyshell_fake_claude_{tag}_{}", std::process::id()));
+        let dir = monkeyshell_platform::dirs::short_temp_dir().join(format!("monkeyshell_fake_claude_{tag}_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("claude.sh");
         std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();

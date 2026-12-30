@@ -88,7 +88,7 @@ mod tests {
     use super::*;
 
     fn tmp() -> std::path::PathBuf {
-        std::env::temp_dir()
+        monkeyshell_platform::dirs::short_temp_dir()
     }
 
     #[cfg(unix)]
@@ -114,7 +114,7 @@ mod tests {
             run(&["/nonexistent/binary-x"], &tmp(), &[], &[], Duration::from_secs(1), 10),
             Err(ProcError::Unavailable)
         );
-        assert_eq!(run(&["/bin/false"], &tmp(), &[], &[], Duration::from_secs(1), 10), Err(ProcError::Failed));
+        assert_eq!(run(&["/usr/bin/false"], &tmp(), &[], &[], Duration::from_secs(1), 10), Err(ProcError::Failed));
         assert_eq!(run(&[], &tmp(), &[], &[], Duration::from_secs(1), 10), Err(ProcError::Unavailable));
     }
 

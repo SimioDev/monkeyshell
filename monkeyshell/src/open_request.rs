@@ -111,7 +111,7 @@ mod tests {
     #[test]
     fn a_request_with_a_command_a_title_and_a_directory_opens_that_tab() {
         let mut app = test_app("open");
-        let dir = std::fs::canonicalize(std::env::temp_dir()).unwrap();
+        let dir = std::fs::canonicalize(monkeyshell_platform::dirs::short_temp_dir()).unwrap();
         let request = LaunchRequest {
             cwd: Some(dir.clone().into_os_string()),
             title: Some("build".into()),

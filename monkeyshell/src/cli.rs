@@ -486,7 +486,7 @@ mod tests {
     fn a_single_existing_path_with_spaces_is_not_sent_through_the_shell() {
         let launch = parse(&["-e", "/tmp"]).unwrap().into_launch();
         assert_eq!(launch.command, Some(os(&["/tmp"])));
-        let dir = std::env::temp_dir().join(format!("ms cli path {}", std::process::id()));
+        let dir = monkeyshell_platform::dirs::short_temp_dir().join(format!("ms cli path {}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let text = dir.to_string_lossy().into_owned();
         let launch = parse(&["-e", &text]).unwrap().into_launch();

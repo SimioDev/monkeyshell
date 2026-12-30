@@ -1,4 +1,3 @@
-use std::fs;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -46,18 +45,9 @@ impl AgentStatusSource {
     }
 }
 
-fn read_limited(path: &Path, cap: usize) -> Option<Vec<u8>> {
-    use std::io::Read;
-    let mut bytes = Vec::new();
-    fs::File::open(path).ok()?.take(cap as u64).read_to_end(&mut bytes).ok()?;
-    Some(bytes)
-}
-
 fn read_proc(proc_root: &Path, pid: i32) -> Option<ForegroundProc> {
-    let dir = proc_root.join(pid.to_string());
-    let comm_bytes = read_limited(&dir.join("comm"), 64)?;
-    let comm = String::from_utf8_lossy(&comm_bytes).trim().to_string();
-    let argv = read_limited(&dir.join("cmdline"), CMDLINE_MAX_BYTES)
+    let comm = monkeyshell_platform::process::command_name_in(proc_root, pid)?;
+    let argv = monkeyshell_platform::process::argv_bytes_in(proc_root, pid, CMDLINE_MAX_BYTES)
         .map(|bytes| {
             bytes
                 .split(|byte| *byte == 0)
@@ -70,25 +60,8 @@ fn read_proc(proc_root: &Path, pid: i32) -> Option<ForegroundProc> {
     Some(ForegroundProc { comm, argv })
 }
 
-fn stat_process_group(stat: &str) -> Option<i32> {
-    let after_comm = &stat[stat.rfind(')')? + 1..];
-    after_comm.split_whitespace().nth(2)?.parse().ok()
-}
-
 pub(crate) fn find_group_member(proc_root: &Path, pgid: i32) -> Option<i32> {
-    let mut best: Option<i32> = None;
-    for entry in fs::read_dir(proc_root).ok()?.flatten() {
-        let Some(pid) = entry.file_name().to_str().and_then(|name| name.parse::<i32>().ok()) else {
-            continue;
-        };
-        let Some(stat) = read_limited(&entry.path().join("stat"), 1024) else {
-            continue;
-        };
-        if stat_process_group(&String::from_utf8_lossy(&stat)) == Some(pgid) && best.is_none_or(|current| pid < current) {
-            best = Some(pid);
-        }
-    }
-    best
+    monkeyshell_platform::process::lowest_group_member_in(proc_root, pgid)
 }
 
 pub(crate) fn read_foreground(proc_root: &Path, pgid: i32) -> Option<ForegroundProc> {
@@ -240,13 +213,14 @@ pub(crate) fn effective_agent_status(vt: &Vt) -> (AgentStatus, Option<AgentStatu
 mod tests {
     use super::*;
     use monkeyshell_config::default_known_agents;
+    use std::fs;
     use std::path::PathBuf;
 
     struct FakeProc(PathBuf);
 
     impl FakeProc {
         fn new(tag: &str) -> FakeProc {
-            let dir = std::env::temp_dir().join(format!("monkeyshell_agent_detect_{tag}_{}", std::process::id()));
+            let dir = monkeyshell_platform::dirs::short_temp_dir().join(format!("monkeyshell_agent_detect_{tag}_{}", std::process::id()));
             fs::remove_dir_all(&dir).ok();
             fs::create_dir_all(&dir).unwrap();
             FakeProc(dir)
@@ -375,7 +349,7 @@ mod tests {
         assert_eq!(found.comm, "claude");
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(unix)]
     #[test]
     fn read_foreground_returns_none_when_nothing_is_there() {
         let fake = FakeProc::new("nothing");
@@ -383,13 +357,6 @@ mod tests {
         assert!(read_foreground(&fake.0, 0).is_none());
         assert!(read_foreground(&fake.0, -3).is_none());
         assert!(read_foreground(Path::new("/nonexistent/proc"), 5).is_none());
-    }
-
-    #[test]
-    fn a_stat_line_with_parentheses_in_the_name_still_yields_the_group() {
-        assert_eq!(stat_process_group("12 (we (ird) name) S 1 77 77 0"), Some(77));
-        assert_eq!(stat_process_group("garbage"), None);
-        assert_eq!(stat_process_group("1 (x) S"), None);
     }
 
     #[test]

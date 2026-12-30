@@ -351,7 +351,7 @@ mod tests {
     fn a_held_ssh_pane_that_failed_offers_a_reconnect_in_a_new_tab_and_a_clean_one_does_not() {
         let mut app = test_app("sshreconnect");
         let launch = ssh_pane_launch(&["ssh".into(), "-p".into(), "22".into(), "--".into(), "h.example".into()], None);
-        let launch = PaneLaunch { spec: launch.spec.map(|spec| SpawnSpec { program: "/bin/true".into(), ..spec }), ..launch };
+        let launch = PaneLaunch { spec: launch.spec.map(|spec| SpawnSpec { program: "/usr/bin/true".into(), ..spec }), ..launch };
         let index = app.new_tab_with(&launch, Some("h.example")).unwrap();
         let pane_id = app.tabs[index].focused;
         app.panes.get_mut(&pane_id).unwrap().launch = Some(ssh_pane_launch(&["ssh".into(), "-p".into(), "22".into(), "--".into(), "h.example".into()], None));

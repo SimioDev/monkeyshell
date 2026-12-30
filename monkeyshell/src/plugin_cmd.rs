@@ -219,7 +219,7 @@ mod tests {
 
     impl Sandbox {
         fn new(tag: &str) -> Sandbox {
-            let root = std::env::temp_dir().join(format!("ms plugin cmd {tag} {}", std::process::id()));
+            let root = monkeyshell_platform::dirs::short_temp_dir().join(format!("ms plugin cmd {tag} {}", std::process::id()));
             let _ = std::fs::remove_dir_all(&root);
             std::fs::create_dir_all(&root).unwrap();
             Sandbox { root }
