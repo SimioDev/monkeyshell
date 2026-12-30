@@ -42,6 +42,7 @@ use std::str;
 use std::time::{Duration, Instant};
 
 mod graphics;
+mod snapshot;
 pub use graphics::{CellSize, Image, Placement};
 mod heuristics;
 pub use heuristics::{HeuristicProfile, HeuristicTracker};
@@ -2115,7 +2116,11 @@ impl Vt {
 
         let line = (row as i32 - grid.display_offset() as i32)
             .clamp(grid.topmost_line().0, grid.bottommost_line().0);
-        let point = Point::new(Line(line), Column(col));
+        self.cell_at(Point::new(Line(line), Column(col)))
+    }
+
+    fn cell_at(&self, point: Point) -> Cell {
+        let grid = self.term.grid();
         let cell = &grid[point];
         let (search_match, search_active_match) = self.point_search_highlight(point);
         let bold = cell.flags.contains(term::cell::Flags::BOLD);
