@@ -41,6 +41,7 @@ use std::rc::Rc;
 use std::str;
 use std::time::{Duration, Instant};
 
+mod graphics;
 mod heuristics;
 pub use heuristics::{HeuristicProfile, HeuristicTracker};
 use heuristics::{AgentSignal, AttentionScanner};
