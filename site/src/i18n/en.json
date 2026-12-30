@@ -528,8 +528,8 @@
     "items": [
       {
         "small": "Latest",
-        "h": "v0.10.0",
-        "p": "Experimental downloads for Windows and macOS, opened and tested automatically on real machines; Cmd shortcuts and Option characters on macOS; one window per user and notifications on Windows; and permission dialogs where Tab moves only between the buttons."
+        "h": "v0.11.0",
+        "p": "Inline images with the Kitty graphics protocol; shells that keep running when you close the window and come back with their screen (Linux and macOS, opt-in); command blocks and search matches that stay in place once the scrollback is full; and the egui interface updated to 0.38."
       },
       {
         "small": "Direction",
@@ -539,7 +539,7 @@
       {
         "small": "In progress",
         "h": "Windows and macOS",
-        "p": "First experimental, unsigned downloads are out. Next: MCP and agent detection on Windows, notifications on macOS, and package managers. Persistent sessions and Kitty graphics come after that, no date."
+        "p": "First experimental, unsigned downloads are out. Next: MCP and agent detection on Windows, notifications on macOS, and package managers. Persistent sessions and Kitty graphics are already in, on Linux and macOS."
       }
     ]
   },
@@ -589,7 +589,7 @@
       {
         "q": "When should I not use MonkeyShell?",
         "a": [
-          "If you need a fully polished Windows or macOS build, since those are experimental and still miss things. If you need sessions that survive a closed window or a dropped SSH connection: it is not a remote multiplexer, so keep using tmux for that. If you rely on inline images (Kitty graphics or Sixel), which are not implemented yet. And if you want a project with years of track record, since this one is young."
+          "If you need a fully polished Windows or macOS build, since those are experimental and still miss things. If you need sessions that survive a dropped SSH connection or that you can open from another machine: it is not a remote multiplexer, so keep using tmux for that (shells that outlive a closed window are local only, off by default). If you rely on Sixel images, which are not implemented; Kitty graphics are. And if you want a project with years of track record, since this one is young."
         ]
       },
       {
@@ -616,7 +616,7 @@
       "rows": [
         {
           "k": "Version",
-          "v": "0.10.0"
+          "v": "0.11.0"
         },
         {
           "k": "License",
@@ -634,8 +634,8 @@
       "notTitle": "Probably not for you if",
       "not": [
         "you need a polished Windows or macOS build (still experimental)",
-        "you need sessions that outlive the window",
-        "you rely on inline images today"
+        "you need sessions you can reach from another machine",
+        "you rely on Sixel images"
       ],
       "issues": "Open an issue",
       "security": "Security policy"

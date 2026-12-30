@@ -528,8 +528,8 @@
     "items": [
       {
         "small": "Última versión",
-        "h": "v0.10.0",
-        "p": "Descargas experimentales para Windows y macOS, abiertas y probadas automáticamente en máquinas reales; atajos con Cmd y caracteres con Option en macOS; una sola ventana por usuario y notificaciones en Windows; y diálogos de permiso donde Tab solo se mueve entre los botones."
+        "h": "v0.11.0",
+        "p": "Imágenes en línea con el protocolo gráfico de kitty; shells que siguen vivas al cerrar la ventana y vuelven con su pantalla (Linux y macOS, opcional); bloques de comandos y coincidencias de búsqueda que se mantienen en su sitio con el scrollback lleno; y la interfaz egui actualizada a la 0.38."
       },
       {
         "small": "Dirección",
@@ -539,7 +539,7 @@
       {
         "small": "En curso",
         "h": "Windows y macOS",
-        "p": "Ya están las primeras descargas experimentales, sin firmar. Lo siguiente: MCP y detección de agentes en Windows, notificaciones en macOS y gestores de paquetes. Las sesiones persistentes y los gráficos de kitty llegarán después, sin fecha."
+        "p": "Ya están las primeras descargas experimentales, sin firmar. Lo siguiente: MCP y detección de agentes en Windows, notificaciones en macOS y gestores de paquetes. Las sesiones persistentes y los gráficos de kitty ya están, en Linux y macOS."
       }
     ]
   },
@@ -589,7 +589,7 @@
       {
         "q": "¿Cuándo no conviene usar MonkeyShell?",
         "a": [
-          "Si necesitas una versión totalmente pulida en Windows o macOS: son experimentales y aún les faltan cosas. Si necesitas sesiones que sobrevivan a una ventana cerrada o a una conexión SSH caída: no es un multiplexor remoto, así que para eso sigue usando tmux. Si dependes de imágenes en línea (gráficos de kitty o Sixel), que aún no están implementadas. Y si quieres un proyecto con años de trayectoria, porque este es joven."
+          "Si necesitas una versión totalmente pulida en Windows o macOS: son experimentales y aún les faltan cosas. Si necesitas sesiones que sobrevivan a una conexión SSH caída o a las que entrar desde otra máquina: no es un multiplexor remoto, así que para eso sigue usando tmux (las shells que sobreviven a una ventana cerrada son solo locales y vienen desactivadas). Si dependes de imágenes Sixel, que no están implementadas; los gráficos de kitty sí. Y si quieres un proyecto con años de trayectoria, porque este es joven."
         ]
       },
       {
@@ -616,7 +616,7 @@
       "rows": [
         {
           "k": "Versión",
-          "v": "0.10.0"
+          "v": "0.11.0"
         },
         {
           "k": "Licencia",
@@ -634,8 +634,8 @@
       "notTitle": "Probablemente no es para ti si",
       "not": [
         "necesitas una versión pulida para Windows o macOS (aún son experimentales)",
-        "necesitas sesiones que sobrevivan a la ventana",
-        "hoy dependes de imágenes en línea"
+        "necesitas sesiones a las que entrar desde otra máquina",
+        "dependes de imágenes Sixel"
       ],
       "issues": "Abrir un issue",
       "security": "Política de seguridad"

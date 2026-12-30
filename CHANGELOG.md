@@ -2,7 +2,7 @@
 
 All notable changes to MonkeyShell are listed here. The project follows semantic versioning while it is below 1.0: minor versions may change behavior.
 
-## Unreleased
+## 0.11.0 - 2026-12-30
 
 - Added: inline images with the Kitty graphics protocol (`kitten icat`, `chafa -f kitty`, `timg -pk`, `viu`, ranger previews and any program that speaks it). Images are drawn on the cell grid by the GPU renderer with transparency, scroll with the text, are clipped to their pane, stay below the text with a negative `z` and above it otherwise, and disappear when the screen is cleared or the program sends a delete command. Supported: direct transmission of RGB, RGBA and PNG data, zlib compression, chunked transfers, placement by columns and rows, source cropping, pixel offsets, placement ids, `C=1` (keep the cursor), the query action and the OK and error replies, with `q=1` and `q=2` silencing them. Not supported: file, temporary file and shared memory transmission (refused on purpose, so a program in the terminal cannot make MonkeyShell read local files), animation frames and Unicode placeholders. Limits: 48 MiB per transmission, 256 MiB of stored images (the least recently used are dropped first) and 4096 placements.
 
