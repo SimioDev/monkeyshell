@@ -165,6 +165,12 @@ impl Pty {
         self.pid
     }
 
+    pub fn detach(&mut self) {}
+
+    pub fn is_remote(&self) -> bool {
+        false
+    }
+
     pub fn try_wait(&mut self) -> Option<ExitStatus> {
         use std::os::windows::process::ExitStatusExt;
         if self.exited {
