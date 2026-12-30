@@ -649,7 +649,8 @@ mod tests {
     #[test]
     fn insert_keeps_multiline_blocks_only_inside_bracketed_paste() {
         let bracketed = insert_payload(true, "a\nb").unwrap();
-        assert_eq!(bracketed, b"\x1b[200~a\nb\x1b[201~");
+        let line_end = if cfg!(windows) { "\r" } else { "\n" };
+        assert_eq!(bracketed, format!("\x1b[200~a{line_end}b\x1b[201~").into_bytes());
         let plain = insert_payload(false, "a\nb\tc").unwrap();
         assert_eq!(plain, b"a b c");
     }
