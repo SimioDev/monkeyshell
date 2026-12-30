@@ -1719,6 +1719,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "monkeyshell_host"
+version = "0.10.0"
+dependencies = [
+ "libc",
+ "monkeyshell_platform",
+ "monkeyshell_pty",
+ "monkeyshell_vt",
+ "tempfile",
+]
+
+[[package]]
 name = "monkeyshell_panel"
 version = "0.10.0"
 dependencies = [

@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "monkeyshell_platform",
+    "monkeyshell_host",
     "monkeyshell_vt",
     "monkeyshell_pty",
     "monkeyshell_renderer",

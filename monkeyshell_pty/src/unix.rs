@@ -1,6 +1,7 @@
 use std::ffi::{CString, OsString};
 use std::fs::File;
 use std::io::{self, Read, Write};
+use std::os::unix::net::UnixStream;
 use std::os::fd::{AsFd, AsRawFd};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::process::ExitStatusExt;
@@ -13,18 +14,83 @@ use nix::sys::signal::{SigHandler, Signal, kill, signal};
 use nix::unistd::{Pid, chdir, tcgetpgrp};
 
 use crate::child_env::child_env_map;
+use crate::hostproto::{ClientFrame, FrameBuffer, HostFrame, PROTOCOL_VERSION};
 use crate::{SpawnSpec, find_executable, resolve_shell, shell_spec};
 
 pub type WatchFd = std::os::fd::RawFd;
+
+const REMOTE_BACKLOG_LIMIT: usize = 1024 * 1024;
+const REMOTE_INPUT_CHUNK: usize = 64 * 1024;
+
+struct Remote {
+    frames: FrameBuffer,
+    output: Vec<u8>,
+    output_pos: usize,
+    backlog: Vec<u8>,
+    fg_pgid: Option<i32>,
+    raw_status: Option<i32>,
+    closed: bool,
+    detached: bool,
+}
 
 pub struct Pty {
     master: File,
     child_pid: Pid,
     exited: bool,
+    remote: Option<Remote>,
+}
+
+impl Remote {
+    fn absorb(&mut self) -> io::Result<()> {
+        loop {
+            match self.frames.next_host() {
+                Ok(Some(HostFrame::Output(bytes))) => {
+                    if self.output_pos == self.output.len() {
+                        self.output.clear();
+                        self.output_pos = 0;
+                    }
+                    self.output.extend_from_slice(&bytes);
+                }
+                Ok(Some(HostFrame::Status { fg_pgid })) => self.fg_pgid = fg_pgid,
+                Ok(Some(HostFrame::Exited { raw_status })) => self.raw_status = Some(raw_status),
+                Ok(Some(HostFrame::Hello { .. })) => {}
+                Ok(None) => return Ok(()),
+                Err(_) => {
+                    self.closed = true;
+                    return Err(io::Error::from(io::ErrorKind::InvalidData));
+                }
+            }
+        }
+    }
+
+    fn flush(&mut self, socket: &mut File) {
+        while !self.backlog.is_empty() {
+            match socket.write(&self.backlog) {
+                Ok(0) => break,
+                Ok(n) => {
+                    self.backlog.drain(..n);
+                }
+                Err(err) if err.kind() == io::ErrorKind::WouldBlock => break,
+                Err(err) if err.kind() == io::ErrorKind::Interrupted => {}
+                Err(_) => {
+                    self.closed = true;
+                    self.backlog.clear();
+                    break;
+                }
+            }
+        }
+    }
 }
 
 impl Drop for Pty {
     fn drop(&mut self) {
+        if let Some(remote) = self.remote.as_mut() {
+            if !remote.detached && !remote.closed && remote.raw_status.is_none() {
+                remote.backlog.extend_from_slice(&ClientFrame::Kill.encode());
+                remote.flush(&mut self.master);
+            }
+            return;
+        }
         if self.exited {
             return;
         }
@@ -111,9 +177,71 @@ impl Pty {
                     master: File::from(master),
                     child_pid: child,
                     exited: false,
+                    remote: None,
                 })
             }
         }
+    }
+
+    pub fn attach(path: &Path, rows: u16, cols: u16) -> io::Result<Pty> {
+        let stream = UnixStream::connect(path)?;
+        if !monkeyshell_platform::ipc::peer_is_same_user(&stream, monkeyshell_platform::ipc::current_uid()) {
+            return Err(io::Error::new(io::ErrorKind::PermissionDenied, "the session host belongs to another user"));
+        }
+        let timeout = Some(std::time::Duration::from_secs(3));
+        stream.set_read_timeout(timeout)?;
+        stream.set_write_timeout(timeout)?;
+        let mut stream = stream;
+        stream.write_all(&ClientFrame::Hello { version: PROTOCOL_VERSION, rows, cols }.encode())?;
+        let mut frames = FrameBuffer::default();
+        let mut scratch = [0u8; 4096];
+        let (pid, version) = loop {
+            match frames.next_host() {
+                Ok(Some(HostFrame::Hello { version, pid, .. })) => break (pid, version),
+                Ok(Some(_)) => continue,
+                Ok(None) => {}
+                Err(_) => return Err(io::Error::new(io::ErrorKind::InvalidData, "the session host sent an invalid frame")),
+            }
+            match stream.read(&mut scratch) {
+                Ok(0) => return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "the session host closed the connection")),
+                Ok(n) => frames.push(&scratch[..n]),
+                Err(err) if err.kind() == io::ErrorKind::Interrupted => {}
+                Err(err) => return Err(err),
+            }
+        };
+        if version != PROTOCOL_VERSION {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "the session host speaks another protocol version"));
+        }
+        stream.set_read_timeout(None)?;
+        stream.set_write_timeout(None)?;
+        stream.set_nonblocking(true)?;
+        let mut remote = Remote {
+            frames,
+            output: Vec::new(),
+            output_pos: 0,
+            backlog: Vec::new(),
+            fg_pgid: None,
+            raw_status: None,
+            closed: false,
+            detached: false,
+        };
+        remote.absorb()?;
+        Ok(Pty {
+            master: File::from(std::os::fd::OwnedFd::from(stream)),
+            child_pid: Pid::from_raw(pid as i32),
+            exited: false,
+            remote: Some(remote),
+        })
+    }
+
+    pub fn detach(&mut self) {
+        if let Some(remote) = self.remote.as_mut() {
+            remote.detached = true;
+        }
+    }
+
+    pub fn is_remote(&self) -> bool {
+        self.remote.is_some()
     }
 
     pub fn raw_fd(&self) -> WatchFd {
@@ -121,7 +249,40 @@ impl Pty {
     }
 
     pub fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        self.master.read(buf)
+        let Some(remote) = self.remote.as_mut() else {
+            return self.master.read(buf);
+        };
+        remote.flush(&mut self.master);
+        loop {
+            if remote.output_pos < remote.output.len() {
+                let available = &remote.output[remote.output_pos..];
+                let n = available.len().min(buf.len());
+                buf[..n].copy_from_slice(&available[..n]);
+                remote.output_pos += n;
+                return Ok(n);
+            }
+            if remote.closed || remote.raw_status.is_some() {
+                return Err(io::Error::from_raw_os_error(libc::EIO));
+            }
+            let mut scratch = [0u8; 65536];
+            match self.master.read(&mut scratch) {
+                Ok(0) => {
+                    remote.closed = true;
+                }
+                Ok(n) => {
+                    remote.frames.push(&scratch[..n]);
+                    remote.absorb()?;
+                }
+                Err(err) if err.kind() == io::ErrorKind::WouldBlock => {
+                    return Err(err);
+                }
+                Err(err) if err.kind() == io::ErrorKind::Interrupted => {}
+                Err(err) => {
+                    remote.closed = true;
+                    return Err(err);
+                }
+            }
+        }
     }
 
     /// Writes as much of `bytes` as the kernel will currently accept without
@@ -132,6 +293,19 @@ impl Pty {
     /// `Ok(0)`, not an error, since it isn't one. Callers that need every
     /// byte delivered must retry with the remainder on a later call.
     pub fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        if let Some(remote) = self.remote.as_mut() {
+            if remote.closed {
+                return Err(io::Error::from(io::ErrorKind::BrokenPipe));
+            }
+            remote.flush(&mut self.master);
+            if remote.backlog.len() >= REMOTE_BACKLOG_LIMIT {
+                return Ok(0);
+            }
+            let accepted = bytes.len().min(REMOTE_INPUT_CHUNK);
+            remote.backlog.extend_from_slice(&ClientFrame::Input(bytes[..accepted].to_vec()).encode());
+            remote.flush(&mut self.master);
+            return Ok(accepted);
+        }
         match self.master.write(bytes) {
             Ok(n) => Ok(n),
             Err(err) if err.kind() == io::ErrorKind::WouldBlock => Ok(0),
@@ -148,10 +322,18 @@ impl Pty {
     }
 
     pub fn foreground_pgid(&self) -> Option<i32> {
+        if let Some(remote) = self.remote.as_ref() {
+            return remote.fg_pgid;
+        }
         tcgetpgrp(&self.master).ok().map(|group| group.as_raw())
     }
 
     pub fn resize(&mut self, rows: u16, cols: u16) {
+        if let Some(remote) = self.remote.as_mut() {
+            remote.backlog.extend_from_slice(&ClientFrame::Resize { rows, cols }.encode());
+            remote.flush(&mut self.master);
+            return;
+        }
         let winsize = libc::winsize {
             ws_row: rows,
             ws_col: cols,
@@ -171,6 +353,15 @@ impl Pty {
     pub fn try_wait(&mut self) -> Option<ExitStatus> {
         if self.exited {
             return None;
+        }
+        if let Some(remote) = self.remote.as_mut() {
+            let raw = match (remote.raw_status, remote.closed) {
+                (Some(raw), _) => raw,
+                (None, true) => libc::SIGHUP,
+                (None, false) => return None,
+            };
+            self.exited = true;
+            return Some(ExitStatus::from_raw(raw));
         }
         let mut status: libc::c_int = 0;
         let result = unsafe { libc::waitpid(self.child_pid.as_raw(), &mut status, libc::WNOHANG) };

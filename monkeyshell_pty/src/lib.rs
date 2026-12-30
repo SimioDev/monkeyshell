@@ -2,6 +2,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 mod child_env;
+pub mod hostproto;
 #[cfg(any(windows, test))]
 mod channel;
 
