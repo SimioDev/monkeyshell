@@ -62,7 +62,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p fetched
-          gh release download "$GITHUB_REF_NAME" --pattern "monkeyshell-*.tar.gz" --pattern "monkeyshell-*.tar.gz.sha256" --dir fetched
+          gh release download "$GITHUB_REF_NAME" --pattern "monkeyshell-*-x86_64-linux.tar.gz" --pattern "monkeyshell-*-x86_64-linux.tar.gz.sha256" --dir fetched
           (cd fetched && sha256sum -c monkeyshell-*.tar.gz.sha256)
           tar -xzf fetched/monkeyshell-*.tar.gz -C fetched
       - name: Build the .deb
@@ -76,3 +76,11 @@ jobs:
           files: |
             dist/monkeyshell_*_amd64.deb
             dist/monkeyshell_*_amd64.deb.sha256
+
+  platforms:
+    needs: release
+    permissions:
+      contents: write
+    uses: ./.github/workflows/platform-builds.yml
+    with:
+      tag: ${{ github.ref_name }}

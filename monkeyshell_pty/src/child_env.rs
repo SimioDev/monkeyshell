@@ -31,6 +31,13 @@ fn insert_env(map: &mut BTreeMap<OsString, OsString>, key: OsString, value: OsSt
     map.insert(key, value);
 }
 
+fn ensure_utf8_locale(env: &mut BTreeMap<OsString, OsString>) {
+    let is_set = |name: &str| env.get(&OsString::from(name)).is_some_and(|value| !value.is_empty());
+    if !["LC_ALL", "LC_CTYPE", "LANG"].into_iter().any(is_set) {
+        env.insert(OsString::from("LANG"), OsString::from("en_US.UTF-8"));
+    }
+}
+
 pub(crate) fn child_env_map(
     base: impl IntoIterator<Item = (OsString, OsString)>,
     extra: &[(OsString, OsString)],
@@ -48,6 +55,9 @@ pub(crate) fn child_env_map(
         if !key.is_empty() && !key.to_string_lossy().contains('=') {
             insert_env(&mut env, key.clone(), value.clone(), case_insensitive);
         }
+    }
+    if cfg!(target_os = "macos") {
+        ensure_utf8_locale(&mut env);
     }
     insert_env(&mut env, OsString::from("TERM"), OsString::from("xterm-256color"), case_insensitive);
     insert_env(&mut env, OsString::from("COLORTERM"), OsString::from("truecolor"), case_insensitive);
@@ -85,6 +95,16 @@ mod tests {
     }
 
     #[test]
+    fn a_missing_locale_becomes_utf8_and_an_existing_one_is_kept() {
+        let mut env = BTreeMap::new();
+        ensure_utf8_locale(&mut env);
+        assert_eq!(env[&OsString::from("LANG")], OsString::from("en_US.UTF-8"));
+        let mut chosen = BTreeMap::from([pair("LC_ALL", "es_ES.UTF-8")]);
+        ensure_utf8_locale(&mut chosen);
+        assert!(!chosen.contains_key(&OsString::from("LANG")));
+    }
+
+    #[test]
     fn extra_pairs_with_an_empty_key_or_an_equals_sign_are_dropped() {
         let env = child_env_map(Vec::new(), &[pair("", "x"), pair("A=B", "x"), pair("OK", "1")], false);
         assert!(env.contains_key(&OsString::from("OK")));
@@ -103,6 +123,6 @@ mod tests {
     #[test]
     fn case_sensitive_environments_keep_both_spellings() {
         let env = child_env_map(vec![pair("Path", "a")], &[pair("PATH", "b")], false);
-        assert_eq!(env.len(), 5);
+        assert!(env.contains_key(&OsString::from("Path")) && env.contains_key(&OsString::from("PATH")));
     }
 }

@@ -1,5 +1,6 @@
 mod error;
 
+pub mod desktop_launch;
 pub mod dirs;
 pub mod fs;
 pub mod fs_private;

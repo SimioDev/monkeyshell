@@ -1,3 +1,4 @@
+use monkeyshell_platform::Os;
 use winit::event::{ElementState, KeyEvent};
 use winit::keyboard::{Key, KeyCode, ModifiersState, NamedKey, NativeKeyCode, PhysicalKey, SmolStr};
 use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
@@ -127,8 +128,26 @@ pub(crate) fn without_altgr(modifiers: ModifiersState) -> ModifiersState {
     modifiers - (ModifiersState::CONTROL | ModifiersState::ALT)
 }
 
-pub(crate) fn effective_modifiers(modifiers: ModifiersState, text: Option<&str>, windows: bool) -> ModifiersState {
-    if windows && is_altgr_text(modifiers, text) { without_altgr(modifiers) } else { modifiers }
+pub(crate) fn is_option_text(modifiers: ModifiersState, text: Option<&str>) -> bool {
+    modifiers.contains(ModifiersState::ALT)
+        && !modifiers.intersects(ModifiersState::CONTROL | ModifiersState::SUPER)
+        && text.is_some_and(|text| !text.is_empty() && text.chars().all(|c| !c.is_control() && !('\u{f700}'..='\u{f8ff}').contains(&c)))
+}
+
+pub(crate) fn effective_modifiers(modifiers: ModifiersState, text: Option<&str>, os: Os) -> ModifiersState {
+    match os {
+        Os::Windows if is_altgr_text(modifiers, text) => without_altgr(modifiers),
+        Os::MacOs if is_option_text(modifiers, text) => modifiers - ModifiersState::ALT,
+        _ => modifiers,
+    }
+}
+
+pub(crate) fn command_key_modifiers(modifiers: ModifiersState, key: &Key, os: Os) -> Option<ModifiersState> {
+    (os == Os::MacOs
+        && modifiers.contains(ModifiersState::SUPER)
+        && !modifiers.intersects(ModifiersState::CONTROL | ModifiersState::ALT)
+        && matches!(key, Key::Character(_)))
+    .then_some(ModifiersState::CONTROL | ModifiersState::SHIFT)
 }
 
 pub(crate) fn parse_modifiers<S: AsRef<str>>(names: &[S]) -> ModifiersState {
@@ -210,6 +229,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn option_that_composes_a_character_is_typed_on_macos_and_stays_alt_elsewhere() {
+        let alt = ModifiersState::ALT;
+        assert_eq!(effective_modifiers(alt, Some("@"), Os::MacOs), ModifiersState::empty());
+        assert_eq!(effective_modifiers(alt | ModifiersState::SHIFT, Some("\\"), Os::MacOs), ModifiersState::SHIFT);
+        assert_eq!(effective_modifiers(alt, Some("@"), Os::Linux), alt);
+        assert_eq!(effective_modifiers(alt, Some("\u{f702}"), Os::MacOs), alt);
+        assert_eq!(effective_modifiers(alt, Some("\r"), Os::MacOs), alt);
+        assert_eq!(effective_modifiers(alt, None, Os::MacOs), alt);
+        let control_option = alt | ModifiersState::CONTROL;
+        assert_eq!(effective_modifiers(control_option, Some("@"), Os::MacOs), control_option);
+    }
+
+    #[test]
+    fn command_letters_stand_for_ctrl_shift_only_on_macos() {
+        let command = ModifiersState::SUPER;
+        let copy = Key::Character(SmolStr::new("c"));
+        let expected = Some(ModifiersState::CONTROL | ModifiersState::SHIFT);
+        assert_eq!(command_key_modifiers(command, &copy, Os::MacOs), expected);
+        assert_eq!(command_key_modifiers(command | ModifiersState::SHIFT, &copy, Os::MacOs), expected);
+        assert_eq!(command_key_modifiers(command, &copy, Os::Linux), None);
+        assert_eq!(command_key_modifiers(command, &copy, Os::Windows), None);
+        assert_eq!(command_key_modifiers(ModifiersState::CONTROL, &copy, Os::MacOs), None);
+        assert_eq!(command_key_modifiers(command | ModifiersState::ALT, &copy, Os::MacOs), None);
+        assert_eq!(command_key_modifiers(command, &Key::Named(NamedKey::Tab), Os::MacOs), None);
+    }
+
+    #[test]
     fn modifiers_parse_case_insensitively_and_ignore_unknown_names() {
         let state = parse_modifiers(&["Ctrl", "SHIFT", "bogus"]);
         assert_eq!(state, ModifiersState::CONTROL | ModifiersState::SHIFT);
@@ -279,9 +325,9 @@ mod tests {
     #[test]
     fn effective_modifiers_drop_control_and_alt_only_on_windows() {
         let shifted = ALTGR | ModifiersState::SHIFT;
-        assert_eq!(effective_modifiers(shifted, Some("@"), true), ModifiersState::SHIFT);
-        assert_eq!(effective_modifiers(shifted, Some("@"), false), shifted);
-        assert_eq!(effective_modifiers(ALTGR, Some("\u{1}"), true), ALTGR);
-        assert_eq!(effective_modifiers(ModifiersState::CONTROL, Some("c"), true), ModifiersState::CONTROL);
+        assert_eq!(effective_modifiers(shifted, Some("@"), Os::Windows), ModifiersState::SHIFT);
+        assert_eq!(effective_modifiers(shifted, Some("@"), Os::Linux), shifted);
+        assert_eq!(effective_modifiers(ALTGR, Some("\u{1}"), Os::Windows), ALTGR);
+        assert_eq!(effective_modifiers(ModifiersState::CONTROL, Some("c"), Os::Windows), ModifiersState::CONTROL);
     }
 }

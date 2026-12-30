@@ -940,6 +940,7 @@ fn run() -> i32 {
             Err(code) => return code,
         }
     }
+    monkeyshell_platform::desktop_launch::prepare();
     let new_instance = cli.new_instance;
     let mut request = cli.into_launch();
     if let Some(launch) = ssh_launch {

@@ -156,7 +156,7 @@ impl Default for TerminalSettings {
     fn default() -> Self {
         TerminalSettings {
             shell: String::new(),
-            login_shell: false,
+            login_shell: cfg!(target_os = "macos"),
             command: String::new(),
             working_directory: String::new(),
             scrollback_lines: DEFAULT_SCROLLBACK_LINES,

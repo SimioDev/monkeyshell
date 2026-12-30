@@ -1,5 +1,6 @@
 use super::*;
-use crate::key_input::KeyInput;
+use crate::key_input::{KeyInput, command_key_modifiers};
+use monkeyshell_platform::Os;
 
 impl ApplicationHandler<crate::wake::AppEvent> for App {
     fn user_event(&mut self, _event_loop: &ActiveEventLoop, _event: crate::wake::AppEvent) {}
@@ -880,7 +881,7 @@ impl App {
 
     pub(crate) fn handle_key_input(&mut self, event: KeyInput) {
         let saved = self.modifiers;
-        self.modifiers = crate::key_input::effective_modifiers(saved, event.text.as_deref(), cfg!(windows));
+        self.modifiers = crate::key_input::effective_modifiers(saved, event.text.as_deref(), Os::current());
         self.handle_key_input_inner(event);
         self.modifiers = saved;
     }
@@ -901,6 +902,14 @@ impl App {
                 let Some(pane_id) = self.tabs.get(self.active_tab).map(|tab| tab.focused) else {
                     return;
                 };
+                if let Some(modifiers) = command_key_modifiers(self.modifiers, &event.logical_key, Os::current()) {
+                    if let Some(combo) = key_combo_from_event(modifiers, &event.logical_key)
+                        && let Some(action) = self.config.keybindings.action_for(&combo)
+                    {
+                        self.perform_key_action(action);
+                    }
+                    return;
+                }
                 if self.completion_handle_key(pane_id, &event) {
                     return;
                 }

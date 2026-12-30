@@ -1,0 +1,167 @@
+name: Platform builds (experimental)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["ci/platform-builds"]
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag to attach the files to
+        type: string
+        required: true
+
+env:
+  CARGO_TERM_COLOR: always
+  TAG: ${{ inputs.tag || 'dev' }}
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows x86_64
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - name: Build
+        run: cargo build --release -p monkeyshell --locked
+      - name: Package
+        shell: pwsh
+        run: |
+          $name = "monkeyshell-$env:TAG-x86_64-windows"
+          New-Item -ItemType Directory -Force "dist\$name", window | Out-Null
+          Copy-Item target\release\monkeyshell.exe, LICENSE-MIT, LICENSE-APACHE, README.md, THIRD_PARTY.md, assets\fonts\UbuntuFontLicence-1.0.txt "dist\$name\"
+          Compress-Archive -Path "dist\$name" -DestinationPath "dist\$name.zip"
+          $hash = (Get-FileHash "dist\$name.zip" -Algorithm SHA256).Hash.ToLower()
+          [IO.File]::WriteAllText("$PWD\dist\$name.zip.sha256", "$hash  $name.zip`n")
+      - name: Type into the default shell of the packaged app
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $name = "monkeyshell-$env:TAG-x86_64-windows"
+          Expand-Archive "dist\$name.zip" "$env:RUNNER_TEMP\unzipped"
+          $exe = "$env:RUNNER_TEMP\unzipped\$name\monkeyshell.exe"
+          & $exe --version
+          if ($LASTEXITCODE -ne 0) { throw "--version failed" }
+          $marker = "$env:RUNNER_TEMP\typed.txt"
+          $app = Start-Process -PassThru -FilePath $exe
+          Start-Sleep 20
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $shell = New-Object -ComObject WScript.Shell
+          "activated=$($shell.AppActivate($app.Id))"
+          Start-Sleep 2
+          [System.Windows.Forms.SendKeys]::SendWait("echo typed > `$env:RUNNER_TEMP/typed.txt{ENTER}")
+          for ($i = 0; $i -lt 20 -and -not (Test-Path $marker); $i++) { Start-Sleep 1 }
+          Start-Sleep 2
+          $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $image = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+          [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+          $image.Save("$PWD\window\screen.png")
+          $app.Refresh()
+          $exited = $app.HasExited
+          "exited=$exited typed=$(Test-Path $marker)"
+          if (-not $exited) { $app.Kill() }
+          if ($exited -or -not (Test-Path $marker)) { throw "the packaged app did not take keyboard input" }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshot-windows
+          path: window
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-windows
+          path: |
+            dist/*.zip
+            dist/*.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+  macos:
+    name: macOS ${{ matrix.arch }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            arch: aarch64
+          - os: macos-15-intel
+            arch: x86_64
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "14.0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - name: Build
+        run: cargo build --release -p monkeyshell --locked
+      - name: Package
+        run: |
+          name="monkeyshell-$TAG-${{ matrix.arch }}-macos"
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' monkeyshell/Cargo.toml | head -1)
+          mkdir -p dist window
+          tools/build-macos-app.sh target/release/monkeyshell "$version" dist
+          (cd dist && ditto -c -k --keepParent MonkeyShell.app "$name.zip" && shasum -a 256 "$name.zip" > "$name.zip.sha256")
+      - name: Open the packaged app from the Finder path
+        timeout-minutes: 5
+        run: |
+          mkdir unzipped
+          ditto -x -k "dist/monkeyshell-$TAG-${{ matrix.arch }}-macos.zip" unzipped
+          unzipped/MonkeyShell.app/Contents/MacOS/monkeyshell --version
+          open unzipped/MonkeyShell.app
+          sleep 15
+          osascript -e 'tell application "System Events" to keystroke "pwd > /tmp/typed.txt; echo $LANG $0 >> /tmp/typed.txt"' -e 'tell application "System Events" to key code 36' || echo "keystrokes are not allowed on this runner"
+          sleep 5
+          screencapture -x window/screen.png || true
+          cat /tmp/typed.txt || echo "nothing was typed"
+          pgrep -x monkeyshell
+          pkill -x monkeyshell
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshot-macos-${{ matrix.arch }}
+          path: window
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-macos-${{ matrix.arch }}
+          path: |
+            dist/*.zip
+            dist/*.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Attach to the release
+    needs: [windows, macos]
+    if: ${{ !cancelled() && inputs.tag != '' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: dist
+          merge-multiple: true
+      - name: Check and upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum -c --strict *.sha256
+          gh release upload "$TAG" *.zip *.sha256 --repo "$GITHUB_REPOSITORY"
