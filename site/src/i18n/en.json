@@ -563,7 +563,7 @@
       {
         "q": "Which systems does it run on?",
         "a": [
-          "Linux with a Wayland session, a Vulkan-capable GPU driver and a Nerd Font. GNOME is the only environment tested. X11, macOS and Windows are out of scope, and changes for other platforms are not accepted."
+          "Linux, Windows and macOS. Linux is the stable platform: it needs a Wayland session (GNOME is the tested environment), a Vulkan-capable GPU driver and a Nerd Font. Windows and macOS are experimental: they open the window, start your shell and work with keyboard and mouse, but still miss things, such as agent status and MCP on Windows or notifications on macOS."
         ]
       },
       {
@@ -589,7 +589,7 @@
       {
         "q": "When should I not use MonkeyShell?",
         "a": [
-          "If you are not on Linux with Wayland. If you need sessions that survive a closed window or a dropped SSH connection: it is not a remote multiplexer, so keep using tmux for that. If you rely on inline images (Kitty graphics or Sixel), which are not implemented yet. And if you want a project with years of track record, since this one is young."
+          "If you need a fully polished Windows or macOS build, since those are experimental and still miss things. If you need sessions that survive a closed window or a dropped SSH connection: it is not a remote multiplexer, so keep using tmux for that. If you rely on inline images (Kitty graphics or Sixel), which are not implemented yet. And if you want a project with years of track record, since this one is young."
         ]
       },
       {
@@ -624,7 +624,7 @@
         },
         {
           "k": "Platform",
-          "v": "Linux, Wayland"
+          "v": "Linux; Windows and macOS (experimental)"
         },
         {
           "k": "Language",
@@ -633,7 +633,7 @@
       ],
       "notTitle": "Probably not for you if",
       "not": [
-        "you are not on Linux with Wayland",
+        "you need a polished Windows or macOS build (still experimental)",
         "you need sessions that outlive the window",
         "you rely on inline images today"
       ],

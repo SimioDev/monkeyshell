@@ -563,7 +563,7 @@
       {
         "q": "¿En qué sistemas funciona?",
         "a": [
-          "En Linux con una sesión Wayland, un driver de GPU compatible con Vulkan y una Nerd Font. GNOME es el único entorno probado. X11, macOS y Windows quedan fuera del alcance y no se aceptan cambios para otras plataformas."
+          "En Linux, Windows y macOS. Linux es la plataforma estable: pide una sesión Wayland (GNOME es el entorno probado), un driver de GPU compatible con Vulkan y una Nerd Font. Windows y macOS son experimentales: abren la ventana, arrancan tu shell y funcionan con teclado y ratón, pero aún les faltan cosas, como el estado de agentes y MCP en Windows o las notificaciones en macOS."
         ]
       },
       {
@@ -589,7 +589,7 @@
       {
         "q": "¿Cuándo no conviene usar MonkeyShell?",
         "a": [
-          "Si no estás en Linux con Wayland. Si necesitas sesiones que sobrevivan a una ventana cerrada o a una conexión SSH caída: no es un multiplexor remoto, así que para eso sigue usando tmux. Si dependes de imágenes en línea (gráficos de kitty o Sixel), que aún no están implementadas. Y si quieres un proyecto con años de trayectoria, porque este es joven."
+          "Si necesitas una versión totalmente pulida en Windows o macOS: son experimentales y aún les faltan cosas. Si necesitas sesiones que sobrevivan a una ventana cerrada o a una conexión SSH caída: no es un multiplexor remoto, así que para eso sigue usando tmux. Si dependes de imágenes en línea (gráficos de kitty o Sixel), que aún no están implementadas. Y si quieres un proyecto con años de trayectoria, porque este es joven."
         ]
       },
       {
@@ -624,7 +624,7 @@
         },
         {
           "k": "Plataforma",
-          "v": "Linux, Wayland"
+          "v": "Linux; Windows y macOS (experimental)"
         },
         {
           "k": "Lenguaje",
@@ -633,7 +633,7 @@
       ],
       "notTitle": "Probablemente no es para ti si",
       "not": [
-        "no usas Linux con Wayland",
+        "necesitas una versión pulida para Windows o macOS (aún son experimentales)",
         "necesitas sesiones que sobrevivan a la ventana",
         "hoy dependes de imágenes en línea"
       ],
