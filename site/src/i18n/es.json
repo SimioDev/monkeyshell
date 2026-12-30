@@ -1,10 +1,10 @@
 {
   "meta": {
-    "title": "MonkeyShell, emulador de terminal con GPU para Linux Wayland",
-    "description": "MonkeyShell es un emulador de terminal con aceleración por GPU para Linux Wayland, escrito en Rust. Paneles divididos con barra de título, paleta de comandos, hosts SSH, autocompletado de entorno, vista de cambios de git, plugins y un panel de Ask AI opcional.",
+    "title": "MonkeyShell, emulador de terminal con GPU para Linux, Windows y macOS",
+    "description": "MonkeyShell es un emulador de terminal con aceleración por GPU para Linux, Windows y macOS (los dos últimos, experimentales), escrito en Rust. Paneles divididos con barra de título, paleta de comandos, hosts SSH, autocompletado de entorno, vista de cambios de git, plugins y un panel de Ask AI opcional.",
     "ogTitle": "MonkeyShell: paneles de terminal dibujados en la GPU",
     "ogAlt": "Logo de MonkeyShell junto al texto: paneles de terminal dibujados en la GPU.",
-    "appDescription": "Emulador de terminal con aceleración por GPU para Linux y Wayland, escrito en Rust, con paneles divididos y barras de título, paleta de comandos, vista de cambios de git, plugins y hosts SSH, autocompletado de entorno y un panel de Ask AI opcional."
+    "appDescription": "Emulador de terminal con aceleración por GPU para Linux, Windows y macOS, escrito en Rust, con paneles divididos y barras de título, paleta de comandos, vista de cambios de git, plugins y hosts SSH, autocompletado de entorno y un panel de Ask AI opcional."
   },
   "a11y": {
     "skip": "Saltar al contenido",
@@ -31,7 +31,7 @@
   },
   "hero": {
     "h1": "Tus agentes. Tus servidores.<br><em>Una terminal.</em>",
-    "lede": "MonkeyShell es una terminal con GPU para Linux que muestra qué hace cada agente de código, abre tus hosts SSH desde la paleta y completa git, npm y make. Paneles divididos, plugins, sin cuenta ni nube, un solo proceso.",
+    "lede": "MonkeyShell es una terminal con GPU para Linux, Windows y macOS (los dos últimos, experimentales) que muestra qué hace cada agente de código, abre tus hosts SSH desde la paleta y completa git, npm y make. Paneles divididos, plugins, sin cuenta ni nube, un solo proceso.",
     "build": "Compila en modo release, unos minutos.",
     "binary": "¿Prefieres un binario?",
     "download": "Descargar {v}",
@@ -550,7 +550,7 @@
       {
         "q": "¿Qué es MonkeyShell?",
         "a": [
-          "MonkeyShell es un emulador de terminal con aceleración por GPU para Linux, escrito en Rust. Dibuja con wgpu y glyphon, abre su ventana con winit y analiza la salida de la terminal con una copia vendoreada de alacritty_terminal. Funciona en sesiones Wayland, con GNOME como entorno probado."
+          "MonkeyShell es un emulador de terminal con aceleración por GPU para Linux, Windows y macOS, escrito en Rust. Dibuja con wgpu y glyphon, abre su ventana con winit y analiza la salida de la terminal con una copia vendoreada de alacritty_terminal. Funciona en sesiones Wayland, con GNOME como entorno probado."
         ]
       },
       {
@@ -563,7 +563,7 @@
       {
         "q": "¿En qué sistemas funciona?",
         "a": [
-          "En Linux con una sesión Wayland, un driver de GPU compatible con Vulkan y una Nerd Font. GNOME es el único entorno probado. X11, macOS y Windows quedan fuera del alcance y no se aceptan cambios para otras plataformas."
+          "En Linux, Windows y macOS. Linux es la plataforma estable: pide una sesión Wayland (GNOME es el entorno probado), un driver de GPU compatible con Vulkan y una Nerd Font. Windows y macOS son experimentales: abren la ventana, arrancan tu shell y funcionan con teclado y ratón, pero aún les faltan cosas, como el estado de agentes y MCP en Windows o las notificaciones en macOS."
         ]
       },
       {
@@ -589,7 +589,7 @@
       {
         "q": "¿Cuándo no conviene usar MonkeyShell?",
         "a": [
-          "Si no estás en Linux con Wayland. Si necesitas sesiones que sobrevivan a una ventana cerrada o a una conexión SSH caída: no es un multiplexor remoto, así que para eso sigue usando tmux. Si dependes de imágenes en línea (gráficos de kitty o Sixel), que aún no están implementadas. Y si quieres un proyecto con años de trayectoria, porque este es joven."
+          "Si necesitas una versión totalmente pulida en Windows o macOS: son experimentales y aún les faltan cosas. Si necesitas sesiones que sobrevivan a una ventana cerrada o a una conexión SSH caída: no es un multiplexor remoto, así que para eso sigue usando tmux. Si dependes de imágenes en línea (gráficos de kitty o Sixel), que aún no están implementadas. Y si quieres un proyecto con años de trayectoria, porque este es joven."
         ]
       },
       {
@@ -624,7 +624,7 @@
         },
         {
           "k": "Plataforma",
-          "v": "Linux, Wayland"
+          "v": "Linux; Windows y macOS (experimental)"
         },
         {
           "k": "Lenguaje",
@@ -633,7 +633,7 @@
       ],
       "notTitle": "Probablemente no es para ti si",
       "not": [
-        "no usas Linux con Wayland",
+        "necesitas una versión pulida para Windows o macOS (aún son experimentales)",
         "necesitas sesiones que sobrevivan a la ventana",
         "hoy dependes de imágenes en línea"
       ],
@@ -642,7 +642,7 @@
     }
   },
   "foot": {
-    "p": "Un terminal para Linux escrito en Rust, que su autor, Nestor F. Cabrera (<a href=\"https://github.com/SimioDev\">SimioDev</a>), usa todos los días.",
+    "p": "Un terminal para Linux, Windows y macOS escrito en Rust, que su autor, Nestor F. Cabrera (<a href=\"https://github.com/SimioDev\">SimioDev</a>), usa todos los días.",
     "links": [
       "Repositorio",
       "Documentación",

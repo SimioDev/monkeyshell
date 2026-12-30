@@ -164,7 +164,7 @@ pub enum PluginCommand {
 #[command(
     name = "monkeyshell",
     version,
-    about = "GPU-accelerated terminal emulator for Linux Wayland",
+    about = "GPU-accelerated terminal emulator for Linux, Windows and macOS",
     after_help = "Window options apply to a new window. On Wayland the window position of --geometry COLSxROWS+X+Y is ignored, and always-on-top and moving the window are not possible.\n\nConfiguration: ~/.config/monkeyshell/monkeyshell.toml",
     disable_help_subcommand = true
 )]
