@@ -29,7 +29,7 @@
   },
   "index": {
     "title": "Documentation | MonkeyShell",
-    "description": "Guides for MonkeyShell, the GPU terminal for Linux Wayland: the full configuration reference, every keyboard shortcut, plugins, panes and tabs, the Ask AI panel and the changelog.",
+    "description": "Guides for MonkeyShell, the GPU terminal for Linux, Windows and macOS: the full configuration reference, every keyboard shortcut, plugins, panes and tabs, the Ask AI panel and the changelog.",
     "eyebrow": "Documentation",
     "h1": "Everything you can configure, bind and extend.",
     "lede": "Reference pages written against the source code, not the marketing. If a page and the code ever disagree, the code is right and the page is a bug: please open an issue.",
@@ -1774,7 +1774,7 @@
       "metaUnreleased": "Unreleased changes in MonkeyShell | MonkeyShell",
       "metaUnreleasedDesc": "Changes merged into the MonkeyShell main branch that are not part of any published release yet: {n} changes.",
       "unreleasedHeading": "Unreleased",
-      "feedSubtitle": "Release notes for MonkeyShell, a GPU terminal for Linux Wayland."
+      "feedSubtitle": "Release notes for MonkeyShell, a GPU terminal for Linux, Windows and macOS."
     },
     "categories": {
       "added": "Added",
