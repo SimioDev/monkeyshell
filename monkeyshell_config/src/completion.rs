@@ -157,7 +157,9 @@ mod tests {
     use crate::Config;
 
     fn load(body: &str) -> Config {
-        let path = std::env::temp_dir().join(format!("ms_completion_{}_{}.toml", std::process::id(), body.len()));
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let unique = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let path = std::env::temp_dir().join(format!("ms_completion_{}_{}.toml", std::process::id(), unique));
         std::fs::write(&path, body).unwrap();
         let config = Config::load_or_default(&path);
         std::fs::remove_file(&path).ok();
