@@ -520,7 +520,7 @@
       {
         "small": "Última versión",
         "h": "v0.9.0",
-        "p": "Barra de desplazamiento en cada panel para subir y bajar el historial rápido; <code>monkeyshell mcp</code>, un servidor Model Context Protocol para que Claude Code, Codex y OpenCode usen la terminal donde corren, con diálogo de permiso para lo sensible; restauración de pestañas y divisiones al arrancar; y la primera versión para Windows (Experimental, con terminal ConPTY real y PowerShell)."
+        "p": "Barra de desplazamiento en cada panel para subir y bajar el historial rápido; <code>monkeyshell mcp</code>, un servidor Model Context Protocol para que Claude Code, Codex y OpenCode usen la terminal donde corren, con diálogo de permiso para lo sensible; restauración de pestañas y divisiones al arrancar; y trabajo de base para Windows (Experimental, todavía sin descarga)."
       },
       {
         "small": "Dirección",
