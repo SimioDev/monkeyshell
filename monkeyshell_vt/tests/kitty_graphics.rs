@@ -94,3 +94,60 @@ fn garbage_graphics_commands_never_panic_and_keep_text_flowing() {
     assert!(vt.image_placements().is_empty());
     assert!(vt.recent_text(None).contains("ok"));
 }
+
+#[test]
+fn placement_keeps_following_its_text_after_the_scrollback_is_full() {
+    let mut vt = new_vt(10, 40);
+    let filler = "x\r\n".repeat(vt.scrollback_limit() + 50);
+    vt.feed(filler.as_bytes());
+    assert_eq!(vt.scrollback_len(), vt.scrollback_limit());
+    vt.feed(image_sequence(",i=1", 10, 20).as_bytes());
+    let before = vt.image_placements()[0].viewport_row;
+    vt.feed(b"\r\n\r\n\r\n");
+    assert_eq!(vt.image_placements()[0].viewport_row, before - 3);
+}
+
+#[test]
+fn one_huge_feed_does_not_desync_images_placed_after_it() {
+    let mut vt = new_vt(10, 40);
+    vt.set_scrollback_lines(100);
+    vt.feed("x\r\n".repeat(5000).as_bytes());
+    vt.feed(image_sequence(",i=2", 10, 20).as_bytes());
+    let before = vt.image_placements()[0].viewport_row;
+    vt.feed("z\r\n".repeat(2).as_bytes());
+    assert_eq!(vt.image_placements()[0].viewport_row, before - 2);
+}
+
+#[test]
+fn an_image_inside_a_huge_feed_lands_on_its_own_row() {
+    let mut vt = new_vt(10, 40);
+    vt.set_scrollback_lines(100);
+    let mut data = "x\r\n".repeat(3000).into_bytes();
+    data.extend_from_slice(image_sequence(",i=3", 10, 20).as_bytes());
+    data.extend_from_slice(b"\r\n\r\n");
+    vt.feed(&data);
+    let placements = vt.image_placements();
+    assert_eq!(placements.len(), 1);
+    assert!(placements[0].viewport_row >= 0 && placements[0].viewport_row < 10);
+}
+
+#[test]
+fn scrollback_len_never_exceeds_the_configured_limit() {
+    let mut vt = new_vt(10, 40);
+    vt.set_scrollback_lines(200);
+    vt.feed("x\r\n".repeat(5000).as_bytes());
+    assert!(vt.scrollback_len() <= 200);
+    assert_eq!(vt.scroll_metrics().history, vt.scrollback_len());
+}
+
+#[test]
+fn block_marks_keep_following_their_text_after_the_scrollback_is_full() {
+    let mut vt = new_vt(10, 40);
+    vt.set_scrollback_lines(100);
+    vt.feed("x\r\n".repeat(400).as_bytes());
+    vt.feed(b"\x1b]133;A\x07$ \x1b]133;B\x07ls\r\n\x1b]133;C\x07out\r\n\x1b]133;D;0\x07");
+    let start = |vt: &monkeyshell_vt::Vt| vt.block_viewport_line(vt.blocks().last().unwrap().start_line);
+    let before = start(&vt).expect("the block starts inside the viewport");
+    vt.feed(b"\r\n\r\n");
+    assert_eq!(start(&vt), Some(before - 2));
+}

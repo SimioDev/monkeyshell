@@ -702,6 +702,14 @@ impl GraphicsState {
         }
     }
 
+    pub(crate) fn shift_lines(&mut self, dropped: i64) {
+        for placement in &mut self.placements {
+            placement.line -= dropped;
+        }
+        self.placements.retain(|placement| placement.line + placement.rows as i64 > 0);
+        self.revision += 1;
+    }
+
     pub(crate) fn erase_screen(&mut self, alt_screen: bool, from_line: Option<i64>) {
         let before = self.placements.len();
         self.placements.retain(|p| {

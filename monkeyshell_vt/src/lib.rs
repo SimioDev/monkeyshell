@@ -1270,10 +1270,19 @@ pub struct ImagePlacement {
     pub z: i32,
 }
 
+fn scrollback_slack(limit: usize) -> usize {
+    if limit == 0 { 0 } else { (limit / 8).max(64) }
+}
+
+fn engine_history(limit: usize) -> usize {
+    limit + scrollback_slack(limit)
+}
+
 /// VT100/xterm engine instance: a grid of cells driven by an ANSI parser.
 pub struct Vt {
     term: Term<TermEventSink>,
     term_options: Config,
+    scrollback_user_limit: usize,
     parser: vte::ansi::Processor,
     default_fg: Rgb,
     default_bg: Rgb,
@@ -1312,11 +1321,14 @@ impl Vt {
     pub fn new(rows: u16, cols: u16, default_fg: Rgb, default_bg: Rgb) -> Vt {
         let size = TermSize::new(usable_cols(cols) as usize, rows as usize);
         let events = TermEventSink::default();
-        let term_options = Config::default();
+        let mut term_options = Config::default();
+        let scrollback_user_limit = term_options.scrolling_history;
+        term_options.scrolling_history = engine_history(scrollback_user_limit);
         let term = Term::new(term_options.clone(), &size, events.clone());
         Vt {
             term,
             term_options,
+            scrollback_user_limit,
             parser: vte::ansi::Processor::new(),
             default_fg,
             default_bg,
@@ -1359,6 +1371,74 @@ impl Vt {
     }
 
     pub fn feed_at(&mut self, bytes: &[u8], now: Instant) {
+        let slack = scrollback_slack(self.scrollback_user_limit);
+        if slack == 0 || self.alt_screen_active() {
+            self.feed_segment(bytes, now);
+            return;
+        }
+        let per_segment = (slack / 2).max(1);
+        let mut rest = bytes;
+        while !rest.is_empty() {
+            let mut end = rest.len();
+            let mut lines = 0usize;
+            for (idx, &byte) in rest.iter().enumerate() {
+                if byte == b'\n' {
+                    lines += 1;
+                    if lines >= per_segment {
+                        end = idx + 1;
+                        break;
+                    }
+                }
+            }
+            let (segment, tail) = rest.split_at(end);
+            self.feed_segment(segment, now);
+            self.trim_scrollback();
+            rest = tail;
+        }
+    }
+
+    fn trim_scrollback(&mut self) {
+        if self.alt_screen_active() {
+            return;
+        }
+        let limit = self.scrollback_user_limit;
+        let slack = scrollback_slack(limit);
+        let history = self.term.grid().history_size();
+        if slack == 0 || history < limit + slack / 2 {
+            return;
+        }
+        let grid = self.term.grid_mut();
+        grid.update_history(limit);
+        grid.update_history(limit + slack);
+        let dropped = history.saturating_sub(self.term.grid().history_size());
+        self.shift_absolute_lines(dropped as i64);
+        self.selection_damaged = true;
+    }
+
+    fn shift_absolute_lines(&mut self, dropped: i64) {
+        if dropped <= 0 {
+            return;
+        }
+        self.graphics.shift_lines(dropped);
+        self.search_matches.retain_mut(|m| {
+            m.absolute_line -= dropped;
+            m.absolute_line >= 0
+        });
+        self.search_active = None;
+        let shift_block = |block: &mut Block| {
+            block.start_line -= dropped;
+            block.end_line = block.end_line.map(|line| line - dropped);
+            block.command_start = block.command_start.map(|(line, col)| (line - dropped, col));
+            block.output_start_line = block.output_start_line.map(|line| line - dropped);
+        };
+        for block in self.blocks.iter_mut().chain(self.finished_blocks.iter_mut()) {
+            shift_block(block);
+        }
+        self.blocks.retain(|block| block.end_line.is_none_or(|end| end >= 0));
+        self.finished_blocks.retain(|block| block.end_line.is_none_or(|end| end >= 0));
+    }
+
+    fn feed_segment(&mut self, bytes: &[u8], now: Instant) {
         let mut cursor = 0usize;
         let mut signals: Vec<AgentSignal> = Vec::new();
         for (idx, &byte) in bytes.iter().enumerate() {
@@ -1858,9 +1938,10 @@ impl Vt {
 
     pub fn scroll_metrics(&self) -> ScrollMetrics {
         let grid = self.term.grid();
+        let history = grid.history_size().min(self.scrollback_user_limit);
         ScrollMetrics {
-            history: grid.history_size(),
-            offset: grid.display_offset(),
+            history,
+            offset: grid.display_offset().min(history),
             rows: grid.screen_lines(),
         }
     }
@@ -2182,20 +2263,26 @@ impl Vt {
     }
 
     pub fn set_scrollback_lines(&mut self, lines: usize) {
-        if self.term_options.scrolling_history == lines {
+        if self.scrollback_user_limit == lines {
             return;
         }
-        self.term_options.scrolling_history = lines;
+        let before = (!self.alt_screen_active()).then(|| self.term.grid().history_size());
+        self.scrollback_user_limit = lines;
+        self.term_options.scrolling_history = engine_history(lines);
         self.term.set_options(self.term_options.clone());
+        if let Some(before) = before {
+            let dropped = before.saturating_sub(self.term.grid().history_size());
+            self.shift_absolute_lines(dropped as i64);
+        }
         self.selection_damaged = true;
     }
 
     pub fn scrollback_limit(&self) -> usize {
-        self.term_options.scrolling_history
+        self.scrollback_user_limit
     }
 
     pub fn scrollback_len(&self) -> usize {
-        self.term.grid().history_size()
+        self.term.grid().history_size().min(self.scrollback_user_limit)
     }
 
     pub fn set_word_chars(&mut self, word_chars: &str) {
