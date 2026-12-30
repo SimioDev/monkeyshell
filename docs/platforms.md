@@ -3,7 +3,7 @@
 | Platform | Status | What you get today |
 |---|---|---|
 | Linux (GNOME, Wayland and X11) | Stable | Everything: release tarball, `.deb`, AUR, `monkeyshell update`. |
-| Windows 10 1809+ / 11 (x86_64) | Experimental | The code compiles in CI. No usable terminal yet. |
+| Windows 10 1809+ / 11 (x86_64) | Experimental | A ConPTY terminal, single instance, clipboard text and notifications, all tested in CI and none tried by hand yet. |
 | macOS 14+ (Apple Silicon and Intel) | Experimental | The code compiles in CI. No usable terminal yet. |
 
 Experimental means: it builds and its pure logic tests run in CI on real GitHub runners, nobody has tested it by hand, and nothing is published for it. Windows and macOS builds will always be unsigned and unnotarized; the project spends no money on signing, accounts or services.
@@ -17,11 +17,17 @@ Experimental means: it builds and its pure logic tests run in CI on real GitHub 
 ## What does not work yet
 
 - Starting a shell. The pseudoterminal backend is Unix only: on macOS it is written but never run, and on Windows `Pty::spawn` returns `platform not supported yet: pty`, so the app exits with that message instead of opening a window.
-- The control socket and one window per user (single instance): unavailable on Windows, so every start is its own instance.
-- Foreground job detection, agent detection and "Duplicate SSH session" (they read `/proc`), desktop notifications, the bell sound, image paste from the clipboard through `wl-paste` or `xclip`, the primary selection, and metrics in `ui_state`.
+- The control socket (`monkeyshell mcp`, `ui_state`, the tools that talk to a running window) on Windows. One window per user does work on Windows through a named pipe (see below), and on macOS through the Unix socket.
+- Foreground job detection, agent detection and "Duplicate SSH session" (they read `/proc`), the bell sound, image paste from the clipboard through `wl-paste` or `xclip`, the primary selection, and metrics in `ui_state`.
 - Windows keyboards that use AltGr, `Cmd` shortcuts and Option as Alt on macOS, bundled fonts, installers, `monkeyshell update`.
 
 All of these are on the roadmap in `docs/superpowers/specs/2026-12-26-cross-platform-port.md`. Phase 0 (this state) only makes the code compile. Phase 1 brings the terminal up (a pseudoterminal on ConPTY and forkpty, fonts, keyboard).
+
+## Windows details (phase 2)
+
+- Clipboard text: copy and paste use the same clipboard crate as Linux (`arboard`, already a dependency, no Windows specific code). A CI test copies and reads back text with accents, CJK and emoji; when the runner has no clipboard the test says so and skips. Pasting turns every line ending into one carriage return. Image paste and the primary selection are not available.
+- Single instance: a named pipe `\\.\pipe\monkeyshell-<hash of your user SID>-<hash of the runtime folder>` created with a descriptor that allows only your user and refuses remote clients, an exclusive `LockFileEx` lock on `%LOCALAPPDATA%\monkeyshell\main.lock`, and the same JSON protocol as Unix. The client and the server each check that the other end runs as your user. If the primary does not answer in time the new start runs on its own. Tested in CI with real pipes, including concurrent starts, malformed and oversized requests and timeouts.
+- Notifications: a toast shown by `powershell.exe` using its own application id. CI proves the script is valid and launches; nobody has confirmed the toast appears on a real desktop, and Focus Assist or disabled notifications for PowerShell hide it.
 
 ## How the code is organized
 

@@ -7,6 +7,7 @@ pub mod instance;
 pub mod ipc;
 pub mod notify;
 pub mod open;
+pub mod pipe;
 pub mod process;
 pub mod random;
 pub mod shell;
