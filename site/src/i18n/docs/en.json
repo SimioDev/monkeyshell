@@ -1664,6 +1664,10 @@
       "restore": {
         "range": "off, ask or on",
         "d": "Off (the default) saves and restores nothing. ask shows Restore previous session with the buttons Restore and Start clean and saves nothing while the question is open; it needs [ui] toasts. on restores without asking. The file is $XDG_STATE_HOME/monkeyshell/session.json, private, written when the last window closes and every 10 seconds if the arrangement changed. An unknown value means off."
+      },
+      "keep_running": {
+        "range": "true or false",
+        "d": "Off by default. With restore set to ask or on, every new pane runs its shell in a small background process, so closing the window does not stop it and the next window reconnects each pane to the same shell with its screen. Closing a pane or typing exit still ends it. Linux and macOS only; monkeyshell session hosts lists the background sessions and session stop-hosts ends them."
       }
     }
   },

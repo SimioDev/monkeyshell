@@ -64,8 +64,10 @@ fn host_args(socket: &Path, rows: u16, cols: u16, spec: &SpawnSpec) -> Vec<std::
         args.push("--env".into());
         args.push(pair);
     }
-    args.push("--".into());
-    args.extend(spec.argv.iter().cloned());
+    for arg in &spec.argv {
+        args.push("--arg".into());
+        args.push(arg.clone());
+    }
     args
 }
 

@@ -2207,6 +2207,14 @@ close_dont_ask_again: false,
     }
 
     pub(crate) fn spawn_saved_tabs(&mut self, saved: &[saved_layouts::SavedTab]) -> Option<usize> {
+        self.spawn_saved_tabs_with_hosts(saved, &[])
+    }
+
+    pub(crate) fn spawn_saved_tabs_with_hosts(
+        &mut self,
+        saved: &[saved_layouts::SavedTab],
+        hosts: &[Vec<Option<session::RestoredHost>>],
+    ) -> Option<usize> {
         let (rows, cols) = self
             .tabs
             .get(self.active_tab)
@@ -2216,13 +2224,15 @@ close_dont_ask_again: false,
             .unwrap_or((24, 80));
         let pre_existing_pane_ids: std::collections::HashSet<PaneId> = self.panes.keys().copied().collect();
         let first_new_index = self.tabs.len();
-        for saved_tab in saved {
-            let Ok(tab) = saved_layouts::spawn_tab(
+        for (index, saved_tab) in saved.iter().enumerate() {
+            let tab_hosts = hosts.get(index).map(Vec::as_slice).unwrap_or(&[]);
+            let Ok(tab) = saved_layouts::spawn_tab_with_hosts(
                 saved_tab,
                 rows,
                 cols,
                 &self.config,
                 &mut self.panes,
+                tab_hosts,
             ) else {
                 break;
             };

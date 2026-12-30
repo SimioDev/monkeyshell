@@ -60,7 +60,7 @@ def proc_children(pid):
 class MonkeyShell:
     def __init__(self, binary=None, config_text="", env=None, display=None, headless=False,
                  size=None, workdir=None, headless_size="1280x800", use_installed=False,
-                 software_gpu=False, startup_timeout=45.0, args=()):
+                 software_gpu=False, startup_timeout=45.0, args=(), primary=False):
         if binary is None:
             binary = INSTALLED_BINARY if use_installed else DEFAULT_BINARY
         self.binary = Path(binary)
@@ -73,6 +73,7 @@ class MonkeyShell:
         self.software_gpu = software_gpu
         self.startup_timeout = startup_timeout
         self.args = list(args)
+        self.primary = primary
         self.workdir = Path(workdir) if workdir else Path(tempfile.mkdtemp(prefix="msui-"))
         self._owns_workdir = workdir is None
         self.compositor = None
@@ -107,7 +108,7 @@ class MonkeyShell:
         env.update(self.extra_env)
         stderr = open(self.stderr_path, "wb")
         self.proc = subprocess.Popen(
-            [str(self.binary), "--new-instance", *self.args], env=env, stdout=subprocess.DEVNULL, stderr=stderr,
+            [str(self.binary), *([] if self.primary else ["--new-instance"]), *self.args], env=env, stdout=subprocess.DEVNULL, stderr=stderr,
             stdin=subprocess.DEVNULL, cwd=str(self.workdir), start_new_session=True,
         )
         self._connect()

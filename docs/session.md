@@ -1,6 +1,6 @@
 # Restoring the session
 
-MonkeyShell can bring back the arrangement you had when you last used it: the tabs, how each one is split, and the folder of every pane. It does not keep processes alive. Every restored pane starts a new shell in its folder; what was running, and what was on screen, is gone. Keeping processes across restarts is a different feature (a session daemon) and is not part of this one.
+MonkeyShell can bring back the arrangement you had when you last used it: the tabs, how each one is split, and the folder of every pane. By default it does not keep processes alive: every restored pane starts a new shell in its folder, and what was running and what was on screen is gone. The option `keep_running` (below) changes that on Linux and macOS.
 
 ## Turning it on
 
@@ -16,6 +16,27 @@ The same choice is in Preferences, Terminal, Session.
 - `on`: the session is restored at startup without asking. A warning appears only if some folders no longer exist.
 
 An unknown value means `off`.
+
+## Keeping programs running
+
+```toml
+[session]
+restore = "on"
+keep_running = true   # default false; also in Preferences, Terminal, Session
+```
+
+With `keep_running` on (and `restore` set to `ask` or `on`), every new pane runs its shell inside a small background process, `monkeyshell host`, that owns the real pseudoterminal and keeps a copy of the screen. Closing the window detaches from those processes instead of ending them, and the next window reconnects each pane to its own shell: the same programs, the same environment, and the screen and scrollback redrawn as they were (colors, wide characters, the cursor and the input modes of full screen programs included). A build or an ssh connection keeps going while no window is open.
+
+- Closing a pane, typing `exit` or ending the program still ends it, and then the background process ends too.
+- A pane whose background process is gone (the machine restarted, you ran `monkeyshell session stop-hosts`) opens a fresh shell in its folder, as without the option.
+- Each background process serves one window at a time, listens on a socket with mode 0600 inside your runtime directory and refuses any other user. A process nobody reconnects to for 7 days ends itself and its shell.
+- Only panes created while the option was on are kept; panes that run a command (`-e`, a profile with `command`, `ssh`) and the shell that restarts after an exit are normal panes.
+- Not kept yet: the scrollback of a full screen program (only its screen), the colors of the palette if you change theme while detached, and Windows (the option does nothing there).
+
+```sh
+monkeyshell session hosts        # background sessions that are running
+monkeyshell session stop-hosts   # end all of them (do it with no window open)
+```
 
 ## What is saved
 

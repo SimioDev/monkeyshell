@@ -19,7 +19,10 @@ pub struct HostSpec {
     pub rows: u16,
     pub cols: u16,
     pub spawn: SpawnSpec,
+    pub abandoned_after: Duration,
 }
+
+pub const DEFAULT_ABANDONED_AFTER: Duration = Duration::from_secs(7 * 24 * 3600);
 
 struct Client {
     stream: UnixStream,
@@ -89,6 +92,7 @@ fn serve(spec: &HostSpec, listener: &UnixListener, pty: &mut Pty) -> io::Result<
     let mut raw_status: Option<i32> = None;
     let mut exited_at: Option<Instant> = None;
     let mut delivered_at: Option<Instant> = None;
+    let mut unattended_since = Instant::now();
     let mut buf = vec![0u8; 64 * 1024];
 
     loop {
@@ -240,6 +244,11 @@ fn serve(spec: &HostSpec, listener: &UnixListener, pty: &mut Pty) -> io::Result<
         if drop_client {
             client = None;
             last_status = None;
+        }
+        if client.is_some() {
+            unattended_since = Instant::now();
+        } else if unattended_since.elapsed() > spec.abandoned_after {
+            return Ok(());
         }
 
         if raw_status.is_some()

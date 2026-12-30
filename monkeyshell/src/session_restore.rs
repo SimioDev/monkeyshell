@@ -50,12 +50,18 @@ fn pane_session_hint(pane: &Pane) -> Option<String> {
 
 impl App {
     pub(crate) fn capture_session(&self) -> Session {
-        session_state::capture(
+        session_state::capture_with_hosts(
             &self.tabs,
             self.active_tab,
             &|id| self.panes.get(&id).and_then(pane_session_cwd),
             &|id| self.panes.get(&id).and_then(pane_session_hint),
             &|id| self.panes.get(&id).is_some_and(|pane| pane.broadcast_group_member),
+            &|id| {
+                self.panes
+                    .get(&id)
+                    .and_then(|pane| pane.host_socket.as_ref())
+                    .map(|socket| socket.to_string_lossy().into_owned())
+            },
         )
     }
 
@@ -91,6 +97,11 @@ impl App {
     pub(crate) fn save_session_on_exit(&mut self) {
         if self.session_saving_enabled() {
             self.submit_session_snapshot();
+            if self.config.session.keep_running {
+                for pane in self.panes.values_mut() {
+                    pane.detach_from_host();
+                }
+            }
         }
         self.session_writer.finish();
     }
@@ -107,7 +118,23 @@ impl App {
                 tab
             })
             .collect();
-        let first = self.spawn_saved_tabs(&saved)?;
+        let hosts: Vec<Vec<Option<session::RestoredHost>>> = session
+            .tabs
+            .iter()
+            .map(|entry| {
+                entry
+                    .leaves
+                    .iter()
+                    .map(|meta| {
+                        meta.host.as_ref().map(|socket| session::RestoredHost {
+                            socket: std::path::PathBuf::from(socket),
+                            pane_id: meta.host_pane,
+                        })
+                    })
+                    .collect()
+            })
+            .collect();
+        let first = self.spawn_saved_tabs_with_hosts(&saved, &hosts)?;
         let spawned = self.tabs.len() - first;
         let mut panes = 0;
         for (offset, entry) in session.tabs.iter().enumerate().take(spawned) {

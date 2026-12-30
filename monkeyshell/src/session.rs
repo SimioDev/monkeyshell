@@ -22,9 +22,37 @@ pub enum PaneExit {
 }
 
 static NEXT_PANE_ID: AtomicU64 = AtomicU64::new(1);
+static CLAIMED_PANE_IDS: std::sync::Mutex<Vec<u64>> = std::sync::Mutex::new(Vec::new());
 
 pub fn reserve_pane_id() -> u64 {
-    NEXT_PANE_ID.fetch_add(1, Ordering::Relaxed)
+    loop {
+        let id = NEXT_PANE_ID.fetch_add(1, Ordering::Relaxed);
+        let claimed = CLAIMED_PANE_IDS.lock().map(|ids| ids.contains(&id)).unwrap_or(false);
+        if !claimed {
+            return id;
+        }
+    }
+}
+
+pub fn claim_pane_id(wanted: Option<u64>) -> u64 {
+    let Some(wanted) = wanted.filter(|id| *id > 0) else {
+        return reserve_pane_id();
+    };
+    let Ok(mut claimed) = CLAIMED_PANE_IDS.lock() else {
+        return reserve_pane_id();
+    };
+    if claimed.contains(&wanted) || wanted < NEXT_PANE_ID.load(Ordering::Relaxed) {
+        drop(claimed);
+        return reserve_pane_id();
+    }
+    claimed.push(wanted);
+    wanted
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RestoredHost {
+    pub socket: PathBuf,
+    pub pane_id: Option<u64>,
 }
 
 pub const ENV_PANE_ID: &str = "MONKEYSHELL_PANE_ID";
@@ -68,6 +96,7 @@ pub struct Pane {
     pub exit_code: Option<i32>,
     pub launch: Option<PaneLaunch>,
     pub scrollbar: monkeyshell_ui::scrollbar::ScrollbarState,
+    pub host_socket: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -168,8 +197,32 @@ impl Pane {
         env_shell: Option<&str>,
     ) -> io::Result<Pane> {
         let id = reserve_pane_id();
+        if config.session.keep_running && config.session.restore != monkeyshell_config::RestoreMode::Off {
+            let spec = with_pane_env(launch_spec(&config.terminal, env_shell, cwd), id);
+            if let Some((pty, socket)) = persistent_pty(rows, cols, &spec) {
+                let mut pane = Pane::from_pty(id, rows, cols, config, pty, None);
+                pane.host_socket = Some(socket);
+                return Ok(pane);
+            }
+        }
         let (pty, notice) = spawn_pty(id, rows, cols, &config.terminal, cwd, env_shell)?;
         Ok(Pane::from_pty(id, rows, cols, config, pty, notice))
+    }
+
+    pub fn attach_host(rows: u16, cols: u16, config: &Config, host: &RestoredHost) -> io::Result<Pane> {
+        let pty = attach_pty(&host.socket, rows, cols)?;
+        let id = claim_pane_id(host.pane_id);
+        let mut pane = Pane::from_pty(id, rows, cols, config, pty, None);
+        pane.host_socket = Some(host.socket.clone());
+        Ok(pane)
+    }
+
+    pub fn detach_from_host(&mut self) -> bool {
+        if self.host_socket.is_none() {
+            return false;
+        }
+        self.pty.detach();
+        true
     }
 
     fn from_pty(id: u64, rows: u16, cols: u16, config: &Config, pty: Pty, notice: Option<String>) -> Pane {
@@ -211,6 +264,7 @@ impl Pane {
             restart_tracker: RestartTracker::default(),
             exit_code: None,
             launch: None,
+            host_socket: None,
         }
     }
 
@@ -298,6 +352,7 @@ impl Pane {
                             self.vt.feed(notice.as_bytes());
                         }
                         self.pty = pty;
+                        self.host_socket = None;
                         self.spawned_at = Instant::now();
                         self.pending_write.clear();
                         PaneExit::Restarted
@@ -364,6 +419,27 @@ pub fn configured_working_directory(terminal: &TerminalSettings) -> Option<PathB
 pub fn launch_spec(terminal: &TerminalSettings, env_shell: Option<&str>, cwd: Option<&Path>) -> SpawnSpec {
     let shell = resolve_shell(&terminal.shell, env_shell);
     shell_spec(&shell, terminal.login_shell, &terminal.command).with_cwd(cwd.map(Path::to_path_buf))
+}
+
+#[cfg(unix)]
+fn persistent_pty(rows: u16, cols: u16, spec: &SpawnSpec) -> Option<(Pty, PathBuf)> {
+    let exe = std::env::current_exe().ok()?;
+    monkeyshell_host::launch_and_attach(&exe, rows, cols, spec).ok()
+}
+
+#[cfg(not(unix))]
+fn persistent_pty(_rows: u16, _cols: u16, _spec: &SpawnSpec) -> Option<(Pty, PathBuf)> {
+    None
+}
+
+#[cfg(unix)]
+fn attach_pty(socket: &Path, rows: u16, cols: u16) -> io::Result<Pty> {
+    Pty::attach(socket, rows, cols)
+}
+
+#[cfg(not(unix))]
+fn attach_pty(_socket: &Path, _rows: u16, _cols: u16) -> io::Result<Pty> {
+    Err(io::Error::new(io::ErrorKind::Unsupported, "persistent sessions are not available on this system"))
 }
 
 fn spawn_pty(

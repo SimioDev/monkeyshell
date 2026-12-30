@@ -63,6 +63,7 @@ mod plugin_shortcuts;
 mod plugins;
 mod saved_layouts;
 mod session;
+mod host_cmd;
 mod session_cmd;
 mod session_restore;
 mod session_state;
@@ -895,6 +896,9 @@ fn run() -> i32 {
     }
     if let Some(cli::Command::Config { action }) = cli.command {
         return config_cmd::run(action, &config_path_from_env());
+    }
+    if let Some(cli::Command::Host { socket, rows, cols, cwd, env, argv }) = cli.command {
+        return host_cmd::run(socket, rows, cols, cwd, env, argv);
     }
     if let Some(cli::Command::Mcp) = cli.command {
         let config_path = config_path_from_env();

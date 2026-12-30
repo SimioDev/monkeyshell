@@ -1693,6 +1693,7 @@ dependencies = [
  "criterion",
  "egui",
  "monkeyshell_config",
+ "monkeyshell_host",
  "monkeyshell_panel",
  "monkeyshell_platform",
  "monkeyshell_plugin",

@@ -60,6 +60,7 @@ pub(crate) const SETTINGS: &[SettingEntry] = &[
     entry(2, "prefs.scrollbar", Some("prefs.scrollbar_desc")),
     entry(2, "prefs.completion_mode", Some("prefs.completion_mode_desc")),
     entry(2, "prefs.session_restore", Some("prefs.session_restore_desc")),
+    entry(2, "prefs.session_keep_running", Some("prefs.session_keep_running_desc")),
     entry(2, "prefs.completion_max", Some("prefs.completion_max_desc")),
     entry(2, "prefs.completion_git", Some("prefs.completion_git_desc")),
     entry(2, "prefs.completion_npm", Some("prefs.completion_npm_desc")),
@@ -447,6 +448,12 @@ fn page_terminal(ui: &mut egui::Ui, d: &mut Draft) {
             &mut session.restore,
             &modes,
             170.0,
+        );
+        prefs::switch_row(
+            ui,
+            tr("prefs.session_keep_running"),
+            Some(tr("prefs.session_keep_running_desc")),
+            &mut session.keep_running,
         );
     });
 }

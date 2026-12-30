@@ -13,6 +13,11 @@ pub(crate) fn run(command: SessionCommand, path: Option<&Path>) -> i32 {
 }
 
 pub(crate) fn execute(command: SessionCommand, path: Option<&Path>, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
+    match command {
+        SessionCommand::Hosts => return hosts(out),
+        SessionCommand::StopHosts => return stop_hosts(out),
+        _ => {}
+    }
     let Some(path) = path else {
         let _ = writeln!(err, "monkeyshell: {}", tr("session.no_state_dir"));
         return 1;
@@ -20,7 +25,47 @@ pub(crate) fn execute(command: SessionCommand, path: Option<&Path>, out: &mut dy
     match command {
         SessionCommand::Show { json } => show(path, json, out, err),
         SessionCommand::Clear => clear(path, out, err),
+        SessionCommand::Hosts | SessionCommand::StopHosts => 0,
     }
+}
+
+#[cfg(unix)]
+fn hosts(out: &mut dyn Write) -> i32 {
+    let found = monkeyshell_host::list_hosts();
+    if found.is_empty() {
+        let _ = writeln!(out, "{}", tr("session.hosts_none"));
+        return 0;
+    }
+    let _ = writeln!(out, "{}", tr_args("session.hosts_count", &[("count", &found.len().to_string())]));
+    for host in found {
+        let _ = writeln!(out, "  {}", host.socket.display());
+    }
+    0
+}
+
+#[cfg(unix)]
+fn stop_hosts(out: &mut dyn Write) -> i32 {
+    let mut stopped = 0usize;
+    for host in monkeyshell_host::list_hosts() {
+        if let Ok(pty) = monkeyshell_pty::Pty::attach(&host.socket, 24, 80) {
+            drop(pty);
+            stopped += 1;
+        }
+    }
+    let _ = writeln!(out, "{}", tr_args("session.hosts_stopped", &[("count", &stopped.to_string())]));
+    0
+}
+
+#[cfg(not(unix))]
+fn hosts(out: &mut dyn Write) -> i32 {
+    let _ = writeln!(out, "{}", tr("session.hosts_none"));
+    0
+}
+
+#[cfg(not(unix))]
+fn stop_hosts(out: &mut dyn Write) -> i32 {
+    let _ = writeln!(out, "{}", tr_args("session.hosts_stopped", &[("count", "0")]));
+    0
 }
 
 fn show(path: &Path, json: bool, out: &mut dyn Write, err: &mut dyn Write) -> i32 {

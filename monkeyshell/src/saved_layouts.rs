@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use monkeyshell_config::Config;
 
 use crate::layout::{Orientation, PaneId, SplitNode};
-use crate::session::{Pane, Tab};
+use crate::session::{Pane, RestoredHost, Tab};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -101,11 +101,19 @@ fn spawn_node(
     cols: u16,
     config: &Config,
     panes: &mut HashMap<PaneId, Pane>,
+    hosts: &[Option<RestoredHost>],
+    leaf_index: &mut usize,
 ) -> io::Result<SplitNode> {
     match node {
         SavedNode::Leaf { cwd } => {
             let cwd_path = cwd.as_deref().map(Path::new);
-            let pane = Pane::spawn_in(rows, cols, config, cwd_path)?;
+            let host = hosts.get(*leaf_index).and_then(|entry| entry.as_ref());
+            *leaf_index += 1;
+            let attached = host.and_then(|host| Pane::attach_host(rows, cols, config, host).ok());
+            let pane = match attached {
+                Some(pane) => pane,
+                None => Pane::spawn_in(rows, cols, config, cwd_path)?,
+            };
             let id = PaneId::new(pane.id);
             panes.insert(id, pane);
             Ok(SplitNode::Leaf(id))
@@ -113,7 +121,7 @@ fn spawn_node(
         SavedNode::Split { orientation, children } => {
             let mut built = Vec::with_capacity(children.len());
             for child in children {
-                let child_node = spawn_node(&child.node, rows, cols, config, panes)?;
+                let child_node = spawn_node(&child.node, rows, cols, config, panes, hosts, leaf_index)?;
                 built.push((child_node, child.ratio));
             }
             Ok(SplitNode::Split { orientation: (*orientation).into(), children: built })
@@ -121,6 +129,7 @@ fn spawn_node(
     }
 }
 
+#[cfg(test)]
 pub fn spawn_tab(
     saved: &SavedTab,
     rows: u16,
@@ -128,7 +137,19 @@ pub fn spawn_tab(
     config: &Config,
     panes: &mut HashMap<PaneId, Pane>,
 ) -> io::Result<Tab> {
-    let mut root = spawn_node(&saved.root, rows, cols, config, panes)?;
+    spawn_tab_with_hosts(saved, rows, cols, config, panes, &[])
+}
+
+pub fn spawn_tab_with_hosts(
+    saved: &SavedTab,
+    rows: u16,
+    cols: u16,
+    config: &Config,
+    panes: &mut HashMap<PaneId, Pane>,
+    hosts: &[Option<RestoredHost>],
+) -> io::Result<Tab> {
+    let mut leaf_index = 0usize;
+    let mut root = spawn_node(&saved.root, rows, cols, config, panes, hosts, &mut leaf_index)?;
     root.sanitize();
     let pane_ids = root.panes();
     let Some(&focused) = pane_ids.first() else {
@@ -282,7 +303,7 @@ mod tests {
         let saved = SavedNode::Leaf { cwd: Some("/this/path/does/not/exist/monkeyshell".to_string()) };
         let mut panes = HashMap::new();
 
-        let node = spawn_node(&saved, 24, 80, &config, &mut panes)
+        let node = spawn_node(&saved, 24, 80, &config, &mut panes, &[], &mut 0)
             .expect("spawning with an invalid cwd must fall back, not fail");
         assert_eq!(panes.len(), 1);
         assert!(matches!(node, SplitNode::Leaf(_)));

@@ -17,7 +17,13 @@ fn start_host(dir: &Path, script: &str) -> (std::path::PathBuf, JoinHandle<io::R
         "sh",
         vec!["sh".into(), "-c".into(), script.into()],
     );
-    let spec = HostSpec { socket: socket.clone(), rows: 10, cols: 40, spawn };
+    let spec = HostSpec {
+        socket: socket.clone(),
+        rows: 10,
+        cols: 40,
+        spawn,
+        abandoned_after: monkeyshell_host::DEFAULT_ABANDONED_AFTER,
+    };
     let handle = std::thread::spawn(move || run(spec));
     let start = Instant::now();
     while !socket.exists() && start.elapsed() < DEADLINE {
@@ -152,6 +158,40 @@ fn resizing_the_client_resizes_the_session() {
     assert!(pump_until(&mut pty, &mut vt, "up"));
     pty.resize(20, 60);
     assert!(pump_until(&mut pty, &mut vt, "size=20 60"));
+    drop(pty);
+    handle.join().unwrap().unwrap();
+}
+
+#[test]
+fn a_host_nobody_returns_to_ends_itself_and_its_shell() {
+    let dir = tempfile::tempdir().unwrap();
+    let socket = dir.path().join("abandoned.sock");
+    let spawn = SpawnSpec::new("sh", vec!["sh".into(), "-c".into(), "exec cat".into()]);
+    let spec = HostSpec { socket: socket.clone(), rows: 10, cols: 40, spawn, abandoned_after: Duration::from_millis(600) };
+    let handle = std::thread::spawn(move || run(spec));
+    let start = Instant::now();
+    while !handle.is_finished() && start.elapsed() < DEADLINE {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(handle.is_finished());
+    handle.join().unwrap().unwrap();
+    assert!(!socket.exists());
+}
+
+#[test]
+fn a_host_with_a_returning_client_is_not_considered_abandoned() {
+    let dir = tempfile::tempdir().unwrap();
+    let socket = dir.path().join("kept.sock");
+    let spawn = SpawnSpec::new("sh", vec!["sh".into(), "-c".into(), "exec cat".into()]);
+    let spec = HostSpec { socket: socket.clone(), rows: 10, cols: 40, spawn, abandoned_after: Duration::from_millis(900) };
+    let handle = std::thread::spawn(move || run(spec));
+    let start = Instant::now();
+    while !socket.exists() && start.elapsed() < DEADLINE {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let pty = Pty::attach(&socket, 10, 40).unwrap();
+    std::thread::sleep(Duration::from_millis(1500));
+    assert!(!handle.is_finished());
     drop(pty);
     handle.join().unwrap().unwrap();
 }

@@ -108,6 +108,21 @@ pub enum Command {
         #[command(subcommand)]
         action: SessionCommand,
     },
+    #[command(name = "host", hide = true, about = "Keep one shell alive in the background for a MonkeyShell window")]
+    Host {
+        #[arg(long)]
+        socket: std::path::PathBuf,
+        #[arg(long, default_value_t = 24)]
+        rows: u16,
+        #[arg(long, default_value_t = 80)]
+        cols: u16,
+        #[arg(long)]
+        cwd: Option<std::path::PathBuf>,
+        #[arg(long = "env", value_name = "KEY=VALUE")]
+        env: Vec<String>,
+        #[arg(long = "arg", required = true, allow_hyphen_values = true, value_name = "ARG")]
+        argv: Vec<std::ffi::OsString>,
+    },
     #[command(name = "update", about = "Check for a newer release and install it")]
     Update {
         #[arg(long, help = "Only report whether a newer release exists; download nothing")]
@@ -126,6 +141,14 @@ pub enum SessionCommand {
     },
     #[command(about = "Remove the saved session")]
     Clear,
+    #[command(about = "List the background sessions kept alive by \"Keep programs running\"")]
+    Hosts,
+    #[command(
+        name = "stop-hosts",
+        about = "End every background session and the programs running in them",
+        after_help = "Use it when no MonkeyShell window is open: a window that is open loses its panes."
+    )]
+    StopHosts,
 }
 
 #[derive(Debug, Subcommand)]
@@ -365,6 +388,20 @@ mod tests {
         assert!(matches!(cli.command, Some(Command::Session { action: SessionCommand::Show { json: true } })));
         let cli = parse(&["session", "clear"]).unwrap();
         assert!(matches!(cli.command, Some(Command::Session { action: SessionCommand::Clear })));
+        let cli = Cli::try_parse_from(["monkeyshell", "session", "hosts"]).unwrap();
+        assert!(matches!(cli.command, Some(Command::Session { action: SessionCommand::Hosts })));
+        let cli = Cli::try_parse_from(["monkeyshell", "session", "stop-hosts"]).unwrap();
+        assert!(matches!(cli.command, Some(Command::Session { action: SessionCommand::StopHosts })));
+        let cli = Cli::try_parse_from([
+            "monkeyshell", "host", "--socket", "/tmp/x.sock", "--rows", "30", "--cols", "100", "--env", "A=b",
+            "--arg", "sh", "--arg", "-c", "--arg", "echo hi",
+        ])
+        .unwrap();
+        let Some(Command::Host { rows, cols, env, argv, .. }) = cli.command else { panic!("host expected") };
+        assert_eq!((rows, cols), (30, 100));
+        assert_eq!(env, vec!["A=b".to_string()]);
+        assert_eq!(argv.len(), 3);
+        assert!(Cli::try_parse_from(["monkeyshell", "host", "--socket", "/tmp/x.sock"]).is_err());
         assert!(parse(&["session"]).is_err());
         assert!(parse(&["session", "bogus"]).is_err());
         assert_eq!(command_of(&["-T", "session"]), None);

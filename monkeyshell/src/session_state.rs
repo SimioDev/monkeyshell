@@ -54,6 +54,10 @@ pub struct LeafMeta {
     pub group: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hint: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_pane: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -239,11 +243,29 @@ impl Session {
     }
 }
 
+#[cfg(test)]
 pub fn capture<C, H, G>(tabs: &[Tab], active_tab: usize, cwd_of: &C, hint_of: &H, in_group: &G) -> Session
 where
     C: Fn(PaneId) -> Option<String>,
     H: Fn(PaneId) -> Option<String>,
     G: Fn(PaneId) -> bool,
+{
+    capture_with_hosts(tabs, active_tab, cwd_of, hint_of, in_group, &|_| None)
+}
+
+pub fn capture_with_hosts<C, H, G, K>(
+    tabs: &[Tab],
+    active_tab: usize,
+    cwd_of: &C,
+    hint_of: &H,
+    in_group: &G,
+    host_of: &K,
+) -> Session
+where
+    C: Fn(PaneId) -> Option<String>,
+    H: Fn(PaneId) -> Option<String>,
+    G: Fn(PaneId) -> bool,
+    K: Fn(PaneId) -> Option<String>,
 {
     let mut captured = Vec::new();
     let mut active = 0;
@@ -263,7 +285,15 @@ where
             zoomed: tab.zoomed.and_then(|zoomed| panes.iter().position(|id| *id == zoomed)),
             leaves: panes
                 .iter()
-                .map(|id| LeafMeta { group: in_group(*id), hint: hint_of(*id).and_then(|hint| clean_hint(&hint)) })
+                .map(|id| {
+                    let host = host_of(*id);
+                    LeafMeta {
+                        group: in_group(*id),
+                        hint: hint_of(*id).and_then(|hint| clean_hint(&hint)),
+                        host_pane: host.is_some().then(|| id.raw()),
+                        host,
+                    }
+                })
                 .collect(),
         });
     }
@@ -645,6 +675,40 @@ mod tests {
         let mut session =
             Session { version: 1, active_tab: 0, tabs: (0..5).map(|_| leaf_tab(MAX_PANES_PER_TAB)).collect() };
         assert_eq!(session.normalize(), Err(Reason::TooManyPanes));
+    }
+
+    #[test]
+    fn the_background_session_of_each_pane_is_saved_and_read_back() {
+        let tab = two_pane_tab();
+        let session = capture_with_hosts(
+            &[tab],
+            0,
+            &|_| None,
+            &|_| None,
+            &|_| false,
+            &|id| (id == PaneId::new(1)).then(|| "/run/user/1000/monkeyshell/hosts/ab.sock".to_string()),
+        );
+        assert_eq!(session.tabs[0].leaves[0].host, None);
+        assert_eq!(session.tabs[0].leaves[1].host.as_deref(), Some("/run/user/1000/monkeyshell/hosts/ab.sock"));
+        assert_eq!(session.tabs[0].leaves[1].host_pane, Some(1));
+        let decoded = decode(&encode(&session).unwrap()).unwrap();
+        assert_eq!(decoded.tabs[0].leaves, session.tabs[0].leaves);
+    }
+
+    #[test]
+    fn sessions_saved_before_background_sessions_still_load_without_them() {
+        let json = r#"{"version":1,"tabs":[{"tab":{"name":"x","root":{"kind":"leaf","cwd":"/a"}},"leaves":[{"group":true,"hint":"ls"}]}]}"#;
+        let session = decode(json.as_bytes()).unwrap();
+        assert_eq!(session.tabs[0].leaves[0].host, None);
+        assert_eq!(session.tabs[0].leaves[0].host_pane, None);
+        assert!(session.tabs[0].leaves[0].group);
+    }
+
+    #[test]
+    fn a_session_without_background_sessions_does_not_write_the_fields() {
+        let session = capture(&[Tab::single_pane("1", PaneId::new(0))], 0, &|_| None, &|_| None, &|_| false);
+        let text = String::from_utf8(encode(&session).unwrap()).unwrap();
+        assert!(!text.contains("host"));
     }
 
     #[test]

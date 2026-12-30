@@ -33,22 +33,34 @@ impl RestoreMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct SessionSettings {
     pub restore: RestoreMode,
+    pub keep_running: bool,
 }
 
 #[derive(Deserialize, Serialize, Default)]
 pub(crate) struct RawSession {
     #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
     restore: Option<String>,
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    keep_running: Option<bool>,
 }
 
 impl SessionSettings {
     pub(crate) fn resolve(raw: Option<RawSession>) -> SessionSettings {
-        let restore = raw.and_then(|raw| raw.restore).map(|text| RestoreMode::parse(&text));
-        SessionSettings { restore: restore.unwrap_or_default() }
+        let (restore, keep_running) = match raw {
+            Some(raw) => (raw.restore, raw.keep_running),
+            None => (None, None),
+        };
+        SessionSettings {
+            restore: restore.map(|text| RestoreMode::parse(&text)).unwrap_or_default(),
+            keep_running: keep_running.unwrap_or_default(),
+        }
     }
 
     pub(crate) fn raw_form(&self) -> Option<RawSession> {
-        (*self != SessionSettings::default()).then(|| RawSession { restore: Some(self.restore.as_str().to_string()) })
+        (*self != SessionSettings::default()).then(|| RawSession {
+            restore: (self.restore != RestoreMode::default()).then(|| self.restore.as_str().to_string()),
+            keep_running: self.keep_running.then_some(true),
+        })
     }
 }
 
@@ -79,6 +91,27 @@ mod tests {
         assert_eq!(load("[session]\nrestore = \"always\"\n").session.restore, RestoreMode::Off);
         assert_eq!(load("[session]\nrestore = 3\n").session.restore, RestoreMode::Off);
         assert_eq!(load("session = 5\n").session.restore, RestoreMode::Off);
+    }
+
+    #[test]
+    fn keeping_sessions_running_is_off_by_default_and_tolerates_bad_values() {
+        assert!(!load("font_size = 14\n").session.keep_running);
+        assert!(load("[session]\nkeep_running = true\n").session.keep_running);
+        assert!(!load("[session]\nkeep_running = \"yes\"\n").session.keep_running);
+        assert!(!load("[session]\nkeep_running = 1\n").session.keep_running);
+        assert_eq!(load("[session]\nkeep_running = true\n").session.restore, RestoreMode::Off);
+    }
+
+    #[test]
+    fn keeping_sessions_running_survives_a_save_and_reload() {
+        let path = std::env::temp_dir().join(format!("ms_session_keep_{}.toml", std::process::id()));
+        let mut config = Config::default();
+        config.session.keep_running = true;
+        config.save(&path).unwrap();
+        let reloaded = Config::load_or_default(&path);
+        assert!(reloaded.session.keep_running);
+        assert_eq!(reloaded.session.restore, RestoreMode::Off);
+        std::fs::remove_file(&path).ok();
     }
 
     #[test]
