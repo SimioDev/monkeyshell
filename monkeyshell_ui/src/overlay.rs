@@ -398,7 +398,7 @@ pub fn show_with_margin<R>(
             .interactable(true)
             .show(ctx, |ui| {
                 let (scrim_rect, response) =
-                    ui.allocate_exact_size(window.size(), Sense::click_and_drag());
+                    ui.allocate_exact_size(window.size(), Sense::CLICK | Sense::DRAG);
                 ui.painter()
                     .rect_filled(scrim_rect, CornerRadius::ZERO, scrim_color(&tokens));
                 response
