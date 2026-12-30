@@ -112,14 +112,14 @@ fn resizing_reaches_the_console_of_the_child() {
 #[test]
 fn dropping_the_pty_terminates_the_whole_process_tree() {
     let script = "$p = Start-Process -PassThru -WindowStyle Hidden ping -ArgumentList '-n','120','127.0.0.1'; \
-                  Write-Output ('child=' + $p.Id + ';'); Start-Sleep -Seconds 120";
+                  Write-Output ('child=' + $p.Id + '=end'); Start-Sleep -Seconds 120";
     let mut pty = Pty::spawn_spec(24, 80, &spec("powershell.exe", &["-NoProfile", "-Command", script])).unwrap();
-    let (seen, out) = read_until(&mut pty, ";");
+    let (seen, out) = read_until(&mut pty, "=end");
     assert!(seen, "output was: {out:?}");
     let pid: u32 = out
         .split("child=")
         .nth(1)
-        .and_then(|rest| rest.split(';').next())
+        .and_then(|rest| rest.split('=').next())
         .and_then(|digits| digits.trim().parse().ok())
         .unwrap_or_else(|| panic!("no child pid in {out:?}"));
     assert!(process_alive(pid), "the grandchild should be running before the drop");
@@ -139,12 +139,18 @@ fn process_alive(pid: u32) -> bool {
 fn the_default_shell_starts_with_the_integration_marks() {
     let shell = resolve_shell("", std::env::var("COMSPEC").ok().as_deref());
     let mut pty = Pty::spawn_spec(24, 80, &shell_spec(&shell, false, "")).unwrap();
-    let (seen, out) = read_until(&mut pty, "]133;A");
-    assert!(seen, "shell {shell}: output was: {out:?}");
-    if shell.to_ascii_lowercase().contains("powershell") || shell.to_ascii_lowercase().contains("pwsh") {
-        let (cwd_seen, out) = read_until(&mut pty, "]7;file:///");
-        assert!(cwd_seen, "shell {shell}: no OSC 7 in {out:?}");
+    let lower = shell.to_ascii_lowercase();
+    let mut markers = vec!["]133;A"];
+    if lower.contains("powershell") || lower.contains("pwsh") {
+        markers.push("]7;file:///");
     }
+    let mut out = Vec::new();
+    let seen = wait_until(|| {
+        pump(&mut pty, &mut out);
+        let text = String::from_utf8_lossy(&out);
+        markers.iter().all(|marker| text.contains(marker))
+    });
+    assert!(seen, "shell {shell}: expected {markers:?} in {:?}", String::from_utf8_lossy(&out));
 }
 
 #[test]

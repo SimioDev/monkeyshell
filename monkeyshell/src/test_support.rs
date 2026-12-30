@@ -53,7 +53,7 @@ impl TestDir {
             .unwrap()
             .as_nanos();
         let sequence = COUNTER.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
+        let path = monkeyshell_platform::dirs::short_temp_dir().join(format!(
             "monkeyshell-test-{tag}-{}-{nanos}-{sequence}",
             std::process::id()
         ));
@@ -140,7 +140,7 @@ pub(crate) fn start_foreground_job(app: &mut App, tab_index: usize) {
             return false;
         };
         group != pane.pty.pid() as i32
-            && std::fs::read_to_string(format!("/proc/{group}/comm")).is_ok_and(|name| name.trim() == "sleep")
+            && monkeyshell_platform::process::command_name_of(group).is_some_and(|name| name == "sleep")
     });
     assert!(started, "the foreground sleep never started");
 }

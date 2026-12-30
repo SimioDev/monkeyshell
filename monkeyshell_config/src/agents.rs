@@ -391,7 +391,7 @@ mod tests {
     use crate::Config;
 
     fn load(body: &str) -> Config {
-        let dir = std::env::temp_dir().join(format!("monkeyshell_config_agents_{}_{}", std::process::id(), body.len()));
+        let dir = std::env::temp_dir().join(format!("monkeyshell_config_agents_{}_{}", std::process::id(), crate::test_unique()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("monkeyshell.toml");
         std::fs::write(&path, body).unwrap();

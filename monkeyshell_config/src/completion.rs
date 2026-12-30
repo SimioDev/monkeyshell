@@ -157,7 +157,8 @@ mod tests {
     use crate::Config;
 
     fn load(body: &str) -> Config {
-        let path = std::env::temp_dir().join(format!("ms_completion_{}_{}.toml", std::process::id(), body.len()));
+        let unique = crate::test_unique();
+        let path = std::env::temp_dir().join(format!("ms_completion_{}_{}.toml", std::process::id(), unique));
         std::fs::write(&path, body).unwrap();
         let config = Config::load_or_default(&path);
         std::fs::remove_file(&path).ok();

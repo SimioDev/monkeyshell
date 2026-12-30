@@ -359,7 +359,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_real_connection_from_this_same_process_reports_our_own_uid_via_so_peercred() {
-        let dir = std::env::temp_dir().join(format!("monkeyshell-control-socket-test-{}", std::process::id()));
+        let dir = monkeyshell_platform::dirs::short_temp_dir().join(format!("monkeyshell-control-socket-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let socket_path = dir.join("test.sock");
         let _ = std::fs::remove_file(&socket_path);
@@ -395,7 +395,7 @@ mod tests {
 
     #[test]
     fn bind_and_serve_creates_a_socket_with_owner_only_permissions() {
-        let dir = std::env::temp_dir().join(format!("monkeyshell-control-socket-perm-test-{}", std::process::id()));
+        let dir = monkeyshell_platform::dirs::short_temp_dir().join(format!("monkeyshell-control-socket-perm-test-{}", std::process::id()));
         let socket_path = dir.join("control.sock");
         let _ = std::fs::remove_dir_all(&dir);
 
@@ -409,7 +409,7 @@ mod tests {
 
     #[test]
     fn bind_and_serve_removes_a_stale_socket_file_left_over_from_a_previous_run() {
-        let dir = std::env::temp_dir().join(format!("monkeyshell-control-socket-stale-test-{}", std::process::id()));
+        let dir = monkeyshell_platform::dirs::short_temp_dir().join(format!("monkeyshell-control-socket-stale-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let socket_path = dir.join("control.sock");
         std::fs::write(&socket_path, b"not a real socket").unwrap();
@@ -424,7 +424,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn an_unauthenticated_malformed_line_gets_an_error_response_and_the_connection_stays_open() {
-        let dir = std::env::temp_dir().join(format!("monkeyshell-control-socket-e2e-test-{}", std::process::id()));
+        let dir = monkeyshell_platform::dirs::short_temp_dir().join(format!("monkeyshell-control-socket-e2e-test-{}", std::process::id()));
         let socket_path = dir.join("control.sock");
         let _ = std::fs::remove_dir_all(&dir);
 
@@ -455,7 +455,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn an_mcp_call_travels_over_the_socket_and_the_reply_comes_back() {
-        let dir = std::env::temp_dir().join(format!("monkeyshell-control-socket-mcp-test-{}", std::process::id()));
+        let dir = monkeyshell_platform::dirs::short_temp_dir().join(format!("monkeyshell-control-socket-mcp-test-{}", std::process::id()));
         let socket_path = dir.join("control.sock");
         let _ = std::fs::remove_dir_all(&dir);
         let server = bind_and_serve(socket_path.clone()).unwrap();
@@ -480,7 +480,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_malformed_mcp_call_is_an_invalid_error_and_a_vanished_client_raises_the_cancel_flag() {
-        let dir = std::env::temp_dir().join(format!("monkeyshell-control-socket-mcp-cancel-{}", std::process::id()));
+        let dir = monkeyshell_platform::dirs::short_temp_dir().join(format!("monkeyshell-control-socket-mcp-cancel-{}", std::process::id()));
         let socket_path = dir.join("control.sock");
         let _ = std::fs::remove_dir_all(&dir);
         let server = bind_and_serve(socket_path.clone()).unwrap();

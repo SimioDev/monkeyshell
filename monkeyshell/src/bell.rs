@@ -151,7 +151,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn sound_command_prefers_canberra_then_paplay_then_nothing() {
-        let dir = std::env::temp_dir().join(format!("monkeyshell-bell-test-{}", std::process::id()));
+        let dir = monkeyshell_platform::dirs::short_temp_dir().join(format!("monkeyshell-bell-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let make = |name: &str| {
             #[cfg(unix)]

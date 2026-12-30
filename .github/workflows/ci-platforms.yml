@@ -45,8 +45,8 @@ jobs:
       - name: Tests
         if: matrix.run_tests
         run: cargo test --workspace --exclude monkeyshell_renderer --locked --no-fail-fast
-      - name: Build the binary (Windows)
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
+      - name: Build the binary
+        if: ${{ !cancelled() }}
         run: cargo build -p monkeyshell --locked
       - name: Smoke test the binary (Windows)
         if: ${{ !cancelled() && runner.os == 'Windows' }}
@@ -64,3 +64,60 @@ jobs:
         timeout-minutes: 15
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         run: cargo test -p monkeyshell_pty --test windows_conpty --locked -- --test-threads=1 --nocapture
+      - name: Open a real window (Windows)
+        id: window_windows
+        timeout-minutes: 5
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force window | Out-Null
+          $marker = "$env:RUNNER_TEMP\shell-ran.txt"
+          $script = "$env:RUNNER_TEMP\inside.cmd"
+          Set-Content -Encoding ascii -Path $script -Value @("@echo off", "echo MONKEYSHELL WINDOW TEST", "echo ran > `"$marker`"", "ping -n 90 127.0.0.1 > nul")
+          $app = Start-Process -PassThru -FilePath "target\debug\monkeyshell.exe" -ArgumentList @("--new-instance", "-e", "cmd.exe", "/c", $script) -RedirectStandardOutput window\stdout.txt -RedirectStandardError window\stderr.txt
+          for ($i = 0; $i -lt 60 -and -not (Test-Path $marker) -and -not $app.HasExited; $i++) { Start-Sleep 1 }
+          Start-Sleep 5
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $image = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+          [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+          $image.Save("$PWD\window\screen.png")
+          $app.Refresh()
+          $exited = $app.HasExited
+          $title = $app.MainWindowTitle
+          $handle = $app.MainWindowHandle
+          if (-not $exited) { $app.Kill() }
+          Get-Content window\stdout.txt, window\stderr.txt
+          "exited=$exited handle=$handle title=$title marker=$(Test-Path $marker)"
+          if ($exited) { throw "the app exited" }
+          if ($handle -eq 0) { throw "there is no window" }
+          if (-not (Test-Path $marker)) { throw "the shell never ran" }
+      - name: Open a real window (macOS)
+        timeout-minutes: 5
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        run: |
+          mkdir -p window
+          marker="$RUNNER_TEMP/shell-ran.txt"
+          target/debug/monkeyshell --new-instance -e /bin/sh -c "echo MONKEYSHELL WINDOW TEST; echo ran > '$marker'; sleep 90" > window/output.txt 2>&1 &
+          app=$!
+          for _ in $(seq 60); do
+            [ -f "$marker" ] && break
+            kill -0 "$app" 2>/dev/null || break
+            sleep 1
+          done
+          sleep 5
+          screencapture -x window/screen.png || true
+          alive=no
+          kill -0 "$app" 2>/dev/null && alive=yes
+          kill "$app" 2>/dev/null || true
+          cat window/output.txt
+          echo "alive=$alive marker=$([ -f "$marker" ] && echo yes || echo no)"
+          [ "$alive" = yes ] && [ -f "$marker" ]
+      - name: Keep the screenshot
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: window-${{ matrix.os }}
+          path: window
+          if-no-files-found: ignore
+          retention-days: 7

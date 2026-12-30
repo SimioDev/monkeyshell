@@ -844,6 +844,67 @@ fn palette_row(
 mod tests {
     use super::*;
 
+    fn prompt_pass(ctx: &egui::Context, time: f64, keys: &[Key], spec: &McpPromptSpec) -> McpPromptOutcome {
+        let events = keys
+            .iter()
+            .flat_map(|key| {
+                [true, false].map(|pressed| egui::Event::Key {
+                    key: *key,
+                    physical_key: None,
+                    pressed,
+                    repeat: false,
+                    modifiers: Modifiers::NONE,
+                })
+            })
+            .collect();
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 700.0))),
+            time: Some(time),
+            events,
+            ..Default::default()
+        };
+        let mut outcome = McpPromptOutcome::Pending;
+        let mut text = String::new();
+        let mut output = ctx.run_pass(input, |ctx| outcome = mcp_prompt(ctx, spec, &mut text));
+        output.textures_delta.clear();
+        outcome
+    }
+
+    fn outcome_after_tabs(tabs: usize) -> McpPromptOutcome {
+        let ctx = egui::Context::default();
+        ctx.set_fonts(fonts::definitions());
+        let spec = McpPromptSpec {
+            title: "Run",
+            agent: "agent",
+            body: "body",
+            detail: Some("ls"),
+            kind: McpPromptKind::Permission { allow_remember: true },
+        };
+        let mut time = 0.0;
+        let mut step = |keys: &[Key]| {
+            time += 0.1;
+            prompt_pass(&ctx, time, keys, &spec)
+        };
+        step(&[]);
+        step(&[]);
+        for _ in 0..tabs {
+            step(&[Key::Tab]);
+            step(&[]);
+        }
+        step(&[Key::Enter])
+    }
+
+    #[test]
+    fn tab_moves_between_the_permission_buttons_starting_on_deny() {
+        assert_eq!(outcome_after_tabs(0), McpPromptOutcome::Deny);
+        let one = outcome_after_tabs(1);
+        let two = outcome_after_tabs(2);
+        let mut seen = [one, two];
+        seen.sort_by_key(|outcome| format!("{outcome:?}"));
+        assert_eq!(seen, [McpPromptOutcome::AllowOnce, McpPromptOutcome::AllowSession]);
+        assert_eq!(outcome_after_tabs(3), McpPromptOutcome::Deny);
+    }
+
     #[test]
     fn shortcuts_split_into_capitalized_keycaps() {
         assert_eq!(shortcut_keys("ctrl+shift+e"), vec!["Ctrl", "Shift", "E"]);

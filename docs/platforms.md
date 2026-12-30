@@ -3,25 +3,34 @@
 | Platform | Status | What you get today |
 |---|---|---|
 | Linux (GNOME, Wayland and X11) | Stable | Everything: release tarball, `.deb`, AUR, `monkeyshell update`. |
-| Windows 10 1809+ / 11 (x86_64) | Experimental | The code compiles in CI. No usable terminal yet. |
-| macOS 14+ (Apple Silicon and Intel) | Experimental | The code compiles in CI. No usable terminal yet. |
+| Windows 10 1809+ / 11 (x86_64) | Experimental | A ConPTY terminal, single instance, clipboard text and notifications, all tested in CI and none tried by hand yet. |
+| macOS 14+ (Apple Silicon and Intel) | Experimental | The whole test suite (except the renderer) passes on an Apple Silicon runner; Intel only compiles. Nobody has opened a window yet. |
 
 Experimental means: it builds and its pure logic tests run in CI on real GitHub runners, nobody has tested it by hand, and nothing is published for it. Windows and macOS builds will always be unsigned and unnotarized; the project spends no money on signing, accounts or services.
 
 ## What works today on Windows and macOS
 
 - The whole workspace type checks, including the tests, for `x86_64-pc-windows-msvc`, `aarch64-apple-darwin` and `x86_64-apple-darwin` (workflow `ci-platforms.yml`, which never blocks Linux CI or a release).
-- Tests of pure logic (VT parsing, config, layout, completion parsing, plugin manifests, SSH host parsing) run on the Windows and Apple Silicon runners.
+- Tests run on the Windows and Apple Silicon runners. On Apple Silicon this includes the tests that spawn real shells and processes (pty, single instance, control socket, foreground job and agent detection, session restore); Intel macOS only type checks. The renderer suite is not run on either platform.
+- Process inspection on macOS (command name, command line, working directory, parent, process group, liveness, own memory, threads and open files) through libproc and sysctl, with no procfs.
 - Config path (`%APPDATA%\monkeyshell\monkeyshell.toml` on Windows, `~/.config/monkeyshell/monkeyshell.toml` on macOS), opening links, and the file permission helpers.
 
 ## What does not work yet
 
-- Starting a shell. The pseudoterminal backend is Unix only: on macOS it is written but never run, and on Windows `Pty::spawn` returns `platform not supported yet: pty`, so the app exits with that message instead of opening a window.
-- The control socket and one window per user (single instance): unavailable on Windows, so every start is its own instance.
-- Foreground job detection, agent detection and "Duplicate SSH session" (they read `/proc`), desktop notifications, the bell sound, image paste from the clipboard through `wl-paste` or `xclip`, the primary selection, and metrics in `ui_state`.
-- Windows keyboards that use AltGr, `Cmd` shortcuts and Option as Alt on macOS, bundled fonts, installers, `monkeyshell update`.
+- A verified window. The pseudoterminals (ConPTY on Windows, forkpty on macOS) start real shells in CI, but nobody has used the app on a real desktop of either system.
+- The control socket (`monkeyshell mcp`, `ui_state`, the tools that talk to a running window) on Windows. One window per user does work on Windows through a named pipe (see below), and on macOS through the Unix socket.
+- On Windows: foreground job detection, agent detection and "Duplicate SSH session". On macOS these are implemented and tested in CI, but nobody has used them in a real window; only the terminal lookup of the agent status command (it follows `/dev/pts`) is unsupported there.
+- On macOS: desktop notifications.
+- On both: the bell sound, image paste from the clipboard through `wl-paste` or `xclip`, the primary selection, and metrics in `ui_state`.
+- `Cmd` shortcuts and Option as Alt on macOS, bundled fonts, installers, `monkeyshell update`.
 
-All of these are on the roadmap in `docs/superpowers/specs/2026-12-26-cross-platform-port.md`. Phase 0 (this state) only makes the code compile. Phase 1 brings the terminal up (a pseudoterminal on ConPTY and forkpty, fonts, keyboard).
+All of these are on the roadmap in `docs/superpowers/specs/2026-12-26-cross-platform-port.md`. Phases 0 and 1 (it compiles, a shell runs) are done in CI on both systems, and part of phase 2 on Windows.
+
+## Windows details (phase 2)
+
+- Clipboard text: copy and paste use the same clipboard crate as Linux (`arboard`, already a dependency, no Windows specific code). A CI test copies and reads back text with accents, CJK and emoji; when the runner has no clipboard the test says so and skips. Pasting turns every line ending into one carriage return. Image paste and the primary selection are not available.
+- Single instance: a named pipe `\\.\pipe\monkeyshell-<hash of your user SID>-<hash of the runtime folder>` created with a descriptor that allows only your user and refuses remote clients, an exclusive `LockFileEx` lock on `%LOCALAPPDATA%\monkeyshell\main.lock`, and the same JSON protocol as Unix. The client and the server each check that the other end runs as your user. If the primary does not answer in time the new start runs on its own. Tested in CI with real pipes, including concurrent starts, malformed and oversized requests and timeouts.
+- Notifications: a toast shown by `powershell.exe` using its own application id. CI proves the script is valid and launches; nobody has confirmed the toast appears on a real desktop, and Focus Assist or disabled notifications for PowerShell hide it.
 
 ## How the code is organized
 
@@ -31,12 +40,13 @@ Tests that assume a Unix shell, symlinks or Unix permissions carry `#[cfg(unix)]
 
 ## Helping to test
 
-If you have a Windows or macOS machine, you can help without writing code. Until Phase 1 lands there is nothing to run, so for now the useful report is a build log:
+If you have a Windows or macOS machine, you can help without writing code. Nothing is published for these systems yet, so build it from source:
 
 1. Install Rust with `rustup`, clone the repository and run `cargo build --workspace` and `cargo test --workspace --exclude monkeyshell_renderer`.
-2. Open an issue with the OS version, CPU, GPU and the full output of any failure.
+2. Run `cargo run --release -p monkeyshell` and go through the checklist below.
+3. Open an issue with the OS version, CPU, GPU and the full output of any failure.
 
-When a build with a working terminal exists, this checklist will be the acceptance test (it comes from the port spec):
+The acceptance checklist (it comes from the port spec):
 
 1. Install, start, and uninstall leaving no processes or files behind.
 2. Open the default shell (`pwsh`, `powershell` or `cmd` on Windows, `zsh` on macOS); `echo ñ ü 日本 😀` renders correctly.

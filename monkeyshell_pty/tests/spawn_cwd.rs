@@ -5,7 +5,7 @@ use common::{read_until, sh_pty_in};
 
 #[test]
 fn spawn_in_dir_starts_the_shell_in_the_given_directory() {
-    let dir = std::env::temp_dir();
+    let dir = monkeyshell_platform::dirs::short_temp_dir();
     let canonical = std::fs::canonicalize(&dir).unwrap_or_else(|_| dir.clone());
     let marker = format!("monkeyshell-cwd-marker-{}", canonical.display());
     let mut pty = sh_pty_in(24, 80, Some(dir.as_path()));

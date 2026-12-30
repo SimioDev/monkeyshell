@@ -48,5 +48,5 @@ pub fn wait_until(mut condition: impl FnMut() -> bool) -> bool {
 
 pub fn foreground_command_name(pty: &Pty) -> Option<String> {
     let group = pty.foreground_pgid()?;
-    std::fs::read_to_string(format!("/proc/{group}/comm")).ok().map(|name| name.trim().to_string())
+    monkeyshell_platform::process::command_name_of(group)
 }

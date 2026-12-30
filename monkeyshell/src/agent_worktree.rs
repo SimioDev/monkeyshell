@@ -233,7 +233,7 @@ mod tests {
         fn new(tag: &str) -> TempRepo {
             let nanos =
                 std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-            let dir = std::env::temp_dir().join(format!("monkeyshell-agent-worktree-test-{tag}-{nanos}"));
+            let dir = monkeyshell_platform::dirs::short_temp_dir().join(format!("monkeyshell-agent-worktree-test-{tag}-{nanos}"));
             std::fs::create_dir_all(&dir).unwrap();
             let run = |args: &[&str]| {
                 let status = Command::new("git").arg("-C").arg(&dir).args(args).status().unwrap();
@@ -303,7 +303,7 @@ mod tests {
 
     #[test]
     fn repo_toplevel_on_a_plain_directory_returns_none_instead_of_failing() {
-        let dir = std::env::temp_dir().join(format!("monkeyshell-not-a-repo-{}", std::process::id()));
+        let dir = monkeyshell_platform::dirs::short_temp_dir().join(format!("monkeyshell-not-a-repo-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         assert_eq!(repo_toplevel(&dir), None);
         let _ = std::fs::remove_dir_all(&dir);
@@ -318,7 +318,7 @@ mod tests {
 
     #[test]
     fn create_agent_worktree_fails_clearly_outside_a_git_repository() {
-        let dir = std::env::temp_dir().join(format!("monkeyshell-no-repo-{}", std::process::id()));
+        let dir = monkeyshell_platform::dirs::short_temp_dir().join(format!("monkeyshell-no-repo-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let result = create_agent_worktree(&dir, "my-task");
         assert_eq!(result, Err(WorktreeError::NotAGitRepository));
@@ -348,7 +348,7 @@ mod tests {
     #[test]
     fn create_agent_worktree_reports_a_conflict_when_the_path_exists_but_is_not_a_worktree() {
         let repo = TempRepo::new("conflict");
-        let target = agent_worktrees_root(repo.path()).join("taken");
+        let target = agent_worktrees_root(&repo_toplevel(repo.path()).unwrap()).join("taken");
         std::fs::create_dir_all(&target).unwrap();
         std::fs::write(target.join("not-a-worktree.txt"), b"hi").unwrap();
 

@@ -44,9 +44,13 @@ mod pane_titles;
 mod palette;
 mod preferences_panel;
 mod remote_session;
+mod single_instance_common;
 #[cfg(unix)]
 mod single_instance;
-#[cfg(not(unix))]
+#[cfg(windows)]
+#[path = "single_instance_windows.rs"]
+mod single_instance;
+#[cfg(not(any(unix, windows)))]
 #[path = "single_instance_unsupported.rs"]
 mod single_instance;
 mod ssh_hosts;
@@ -483,11 +487,20 @@ fn read_primary(_clipboard: &mut Option<arboard::Clipboard>) -> Option<String> {
     None
 }
 
+fn carriage_return_newlines(text: &str) -> String {
+    text.replace("\r\n", "\r").replace('\n', "\r")
+}
+
 fn paste_payload(bracketed: bool, text: &str) -> Vec<u8> {
+    paste_payload_for(cfg!(windows), bracketed, text)
+}
+
+fn paste_payload_for(windows: bool, bracketed: bool, text: &str) -> Vec<u8> {
+    let text = if windows { std::borrow::Cow::Owned(carriage_return_newlines(text)) } else { std::borrow::Cow::Borrowed(text) };
     if !bracketed {
         return text.as_bytes().to_vec();
     }
-    let mut body = text.to_owned();
+    let mut body = text.into_owned();
     while body.contains("\x1b[200~") || body.contains("\x1b[201~") {
         body = body.replace("\x1b[200~", "").replace("\x1b[201~", "");
     }
@@ -1699,6 +1712,35 @@ mod paste_payload_tests {
     use super::*;
 
     #[test]
+    fn windows_paste_turns_every_line_ending_into_a_single_carriage_return() {
+        assert_eq!(paste_payload_for(true, false, "a\r\nb\nc\r"), b"a\rb\rc\r".to_vec());
+        assert_eq!(paste_payload_for(true, false, "\r\n\r\n"), b"\r\r".to_vec());
+    }
+
+    #[test]
+    fn other_platforms_keep_pasted_line_endings_untouched() {
+        assert_eq!(paste_payload_for(false, false, "a\r\nb\nc"), b"a\r\nb\nc".to_vec());
+    }
+
+    #[test]
+    fn windows_bracketed_paste_normalizes_before_wrapping() {
+        assert_eq!(paste_payload_for(true, true, "a\r\nb"), b"\x1b[200~a\rb\x1b[201~".to_vec());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn text_survives_a_round_trip_through_the_windows_clipboard() {
+        let mut clipboard = None;
+        if clipboard_handle(&mut clipboard).is_none() {
+            eprintln!("skipped: the runner has no accessible clipboard");
+            return;
+        }
+        let text = format!("monkeyshell clipboard ñ 日本 😀 {}", std::process::id());
+        copy_to_clipboard(&mut clipboard, &text);
+        assert_eq!(read_clipboard(&mut clipboard), Some(text));
+    }
+
+    #[test]
     fn plain_paste_sends_text_unmodified() {
         assert_eq!(paste_payload(false, "hello"), b"hello".to_vec());
     }
@@ -2544,7 +2586,7 @@ mod agent_worktree_app_tests {
         fn new(tag: &str) -> TempRepo {
             let nanos =
                 std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-            let dir = std::env::temp_dir().join(format!("monkeyshell-app-agent-worktree-{tag}-{nanos}"));
+            let dir = monkeyshell_platform::dirs::short_temp_dir().join(format!("monkeyshell-app-agent-worktree-{tag}-{nanos}"));
             std::fs::create_dir_all(&dir).unwrap();
             let run = |args: &[&str]| {
                 let status = std::process::Command::new("git").arg("-C").arg(&dir).args(args).status().unwrap();
@@ -3334,7 +3376,7 @@ mod search_tests {
         #[cfg(unix)]
         #[cfg(unix)]
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("monkeyshell_fake_claude_{tag}_{}", std::process::id()));
+        let dir = monkeyshell_platform::dirs::short_temp_dir().join(format!("monkeyshell_fake_claude_{tag}_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("claude.sh");
         std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();

@@ -456,8 +456,17 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn queue_write_keeps_the_remainder_queued_under_real_backpressure_and_drains_once_read() {
-        let config = crate::test_support::test_config();
+        let mut config = crate::test_support::test_config();
+        config.terminal.command = "stty raw -echo; echo ready; exec cat >/dev/null".to_string();
         let mut pane = Pane::spawn(24, 80, &config).expect("spawning a real shell should succeed");
+        let mut ready = Vec::new();
+        let mut probe = [0u8; 4096];
+        assert!(crate::test_support::wait_until(crate::test_support::test_timeout(), || {
+            if let Ok(n) = pane.pty.read(&mut probe) {
+                ready.extend_from_slice(&probe[..n]);
+            }
+            String::from_utf8_lossy(&ready).contains("ready")
+        }));
 
         let chunk = vec![b'a'; 1024 * 1024];
         let fill_deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
@@ -523,7 +532,7 @@ mod tests {
     #[test]
     fn spawn_in_starts_the_pane_in_the_requested_directory() {
         let config = crate::test_support::test_config();
-        let dir = std::env::temp_dir();
+        let dir = monkeyshell_platform::dirs::short_temp_dir();
         let canonical = std::fs::canonicalize(&dir).unwrap_or_else(|_| dir.clone());
         let marker = format!("monkeyshell-pane-cwd-{}", canonical.display());
         let mut pane = Pane::spawn_in(24, 80, &config, Some(dir.as_path()))
@@ -579,7 +588,7 @@ mod tests {
         #[cfg(unix)]
         #[cfg(unix)]
         use std::os::unix::fs::PermissionsExt;
-        let script = std::env::temp_dir().join(format!("monkeyshell-session-broken-shebang-{}", std::process::id()));
+        let script = monkeyshell_platform::dirs::short_temp_dir().join(format!("monkeyshell-session-broken-shebang-{}", std::process::id()));
         std::fs::write(&script, "#!/nonexistent/interpreter\n").unwrap();
         std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
         let mut config = crate::test_support::test_config();
@@ -797,7 +806,7 @@ mod tests {
     #[test]
     fn a_launch_without_a_command_starts_the_configured_shell_in_the_given_directory() {
         let config = crate::test_support::test_config();
-        let dir = std::fs::canonicalize(std::env::temp_dir()).unwrap();
+        let dir = std::fs::canonicalize(monkeyshell_platform::dirs::short_temp_dir()).unwrap();
         let launch = PaneLaunch { cwd: Some(dir.clone()), spec: None, exit_action: None };
         let mut pane = Pane::spawn_with(24, 80, &config, &launch).unwrap();
         pane.pty.write(b"echo launch-cwd-$(pwd)\n").unwrap();
