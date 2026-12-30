@@ -42,6 +42,7 @@ use std::str;
 use std::time::{Duration, Instant};
 
 mod graphics;
+pub use graphics::{CellSize, Image, Placement};
 mod heuristics;
 pub use heuristics::{HeuristicProfile, HeuristicTracker};
 use heuristics::{AgentSignal, AttentionScanner};
@@ -1253,6 +1254,22 @@ impl EventListener for TermEventSink {
     }
 }
 
+#[derive(Clone, Debug)]
+pub struct ImagePlacement {
+    pub image: Image,
+    pub viewport_row: i32,
+    pub col: u16,
+    pub cols: u16,
+    pub rows: u16,
+    pub src_x: u32,
+    pub src_y: u32,
+    pub src_w: u32,
+    pub src_h: u32,
+    pub offset_x: u32,
+    pub offset_y: u32,
+    pub z: i32,
+}
+
 /// VT100/xterm engine instance: a grid of cells driven by an ANSI parser.
 pub struct Vt {
     term: Term<TermEventSink>,
@@ -1278,6 +1295,8 @@ pub struct Vt {
     cwd_scanner: CwdScanner,
     search_matches: Vec<SearchMatch>,
     search_active: Option<usize>,
+    apc_scanner: graphics::ApcScanner,
+    graphics: graphics::GraphicsState,
     kitty_scanner: KittyScanner,
     kitty_main_stack: Vec<u8>,
     kitty_alt_stack: Vec<u8>,
@@ -1319,6 +1338,8 @@ impl Vt {
             cwd_scanner: CwdScanner::default(),
             search_matches: Vec::new(),
             search_active: None,
+            apc_scanner: graphics::ApcScanner::default(),
+            graphics: graphics::GraphicsState::default(),
             kitty_scanner: KittyScanner::default(),
             kitty_main_stack: Vec::new(),
             kitty_alt_stack: Vec::new(),
@@ -1347,7 +1368,8 @@ impl Vt {
             let block_mark = self.block_mark_scanner.feed_byte(byte);
             let kitty_event = self.kitty_scanner.feed_byte(byte);
             let agent_event = self.agent_status_scanner.feed_byte(byte);
-            if block_mark.is_some() || kitty_event.is_some() || agent_event.is_some() {
+            let graphics_event = self.apc_scanner.feed_byte(byte);
+            if block_mark.is_some() || kitty_event.is_some() || agent_event.is_some() || graphics_event.is_some() {
                 self.parser.advance(&mut self.term, &bytes[cursor..=idx]);
                 cursor = idx + 1;
                 self.drain_engine_writes();
@@ -1360,9 +1382,15 @@ impl Vt {
                 if let Some(event) = kitty_event {
                     self.apply_kitty_event(event);
                 }
+                if let Some(event) = graphics_event {
+                    self.apply_graphics_event(event);
+                }
             }
         }
         self.parser.advance(&mut self.term, &bytes[cursor..]);
+        if !self.alt_screen_active() {
+            self.graphics.clear_alt_placements();
+        }
         let new_title = self.events.title.borrow().clone();
         let title_changed = new_title != self.title;
         self.title = new_title;
@@ -1382,6 +1410,107 @@ impl Vt {
         }
         self.drain_engine_writes();
         self.cwd_scanner.feed(bytes, &mut self.cwd);
+    }
+
+    fn apply_graphics_event(&mut self, event: graphics::ScanEvent) {
+        match event {
+            graphics::ScanEvent::EraseDisplay(mode) => {
+                let alt = self.alt_screen_active();
+                let from_line = (mode == 2).then(|| self.term.grid().history_size() as i64);
+                self.graphics.erase_screen(alt, from_line);
+            }
+            graphics::ScanEvent::Graphics(payload) => {
+                let outcome = self.graphics.handle(&payload);
+                if let Some(reply) = outcome.reply {
+                    self.pending_writes.extend_from_slice(&reply);
+                }
+                if let Some((mode, image_id, placement_id)) = outcome.delete {
+                    let line = self.current_absolute_cursor_line();
+                    let col = self.current_cursor_column();
+                    self.graphics.delete(mode, image_id, placement_id, line, col);
+                }
+                if let Some(request) = outcome.place {
+                    self.place_image(request);
+                }
+            }
+        }
+    }
+
+    fn place_image(&mut self, request: graphics::PlaceRequest) {
+        let Some((cols, rows)) = self.graphics.resolve_size(&request) else {
+            return;
+        };
+        let line = self.current_absolute_cursor_line();
+        let col = self.current_cursor_column();
+        self.graphics.add_placement(Placement {
+            image_id: request.image_id,
+            placement_id: request.placement_id,
+            line,
+            col,
+            cols,
+            rows,
+            src_x: request.src_x,
+            src_y: request.src_y,
+            src_w: request.src_w,
+            src_h: request.src_h,
+            offset_x: request.offset_x,
+            offset_y: request.offset_y,
+            z: request.z,
+            alt_screen: self.alt_screen_active(),
+        });
+        if !request.keep_cursor {
+            let mut advance = vec![b'\n'; rows.saturating_sub(1) as usize];
+            advance.extend_from_slice(format!("\x1b[{cols}C").as_bytes());
+            self.parser.advance(&mut self.term, &advance);
+        }
+    }
+
+    pub fn set_cell_size(&mut self, width: u32, height: u32) {
+        self.graphics.cell = CellSize {
+            width: width.max(1),
+            height: height.max(1),
+        };
+    }
+
+    pub fn graphics_revision(&self) -> u64 {
+        self.graphics.revision
+    }
+
+    pub fn image_placements(&self) -> Vec<ImagePlacement> {
+        let grid = self.term.grid();
+        let history = grid.history_size() as i64;
+        let offset = grid.display_offset() as i64;
+        let screen_lines = grid.screen_lines() as i64;
+        let alt = self.alt_screen_active();
+        let mut out: Vec<ImagePlacement> = self
+            .graphics
+            .placements
+            .iter()
+            .filter(|placement| placement.alt_screen == alt)
+            .filter_map(|placement| {
+                let row = placement.line - history + offset;
+                if row + placement.rows as i64 <= 0 || row >= screen_lines {
+                    return None;
+                }
+                let image = self.graphics.image(placement.image_id)?;
+                Some(ImagePlacement {
+                    image: image.clone(),
+                    viewport_row: row as i32,
+                    col: placement.col,
+                    cols: placement.cols,
+                    rows: placement.rows,
+                    src_x: placement.src_x,
+                    src_y: placement.src_y,
+                    src_w: placement.src_w,
+                    src_h: placement.src_h,
+                    offset_x: placement.offset_x,
+                    offset_y: placement.offset_y,
+                    z: placement.z,
+                })
+            })
+            .collect();
+        out.sort_by_key(|placement| placement.z);
+        out
     }
 
     fn drain_engine_writes(&mut self) {

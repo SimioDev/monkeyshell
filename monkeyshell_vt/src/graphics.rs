@@ -23,6 +23,7 @@ enum ApcState {
     Ground,
     Escape,
     Introducer,
+    Csi,
     Body,
     BodyEscape,
     Discard,
@@ -33,6 +34,14 @@ enum ApcState {
 pub(crate) struct ApcScanner {
     state: ApcState,
     buf: Vec<u8>,
+    csi_param: u32,
+    csi_plain: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum ScanEvent {
+    Graphics(Vec<u8>),
+    EraseDisplay(u8),
 }
 
 impl Default for ApcScanner {
@@ -40,12 +49,14 @@ impl Default for ApcScanner {
         ApcScanner {
             state: ApcState::Ground,
             buf: Vec::new(),
+            csi_param: 0,
+            csi_plain: true,
         }
     }
 }
 
 impl ApcScanner {
-    pub(crate) fn feed_byte(&mut self, byte: u8) -> Option<Vec<u8>> {
+    pub(crate) fn feed_byte(&mut self, byte: u8) -> Option<ScanEvent> {
         match self.state {
             ApcState::Ground => {
                 if byte == 0x1b {
@@ -56,11 +67,39 @@ impl ApcScanner {
             ApcState::Escape => {
                 self.state = match byte {
                     b'_' => ApcState::Introducer,
+                    b'[' => {
+                        self.csi_param = 0;
+                        self.csi_plain = true;
+                        ApcState::Csi
+                    }
                     0x1b => ApcState::Escape,
                     _ => ApcState::Ground,
                 };
                 None
             }
+            ApcState::Csi => match byte {
+                b'0'..=b'9' => {
+                    self.csi_param = self.csi_param.saturating_mul(10).saturating_add((byte - b'0') as u32);
+                    None
+                }
+                0x20..=0x3f => {
+                    self.csi_plain = false;
+                    None
+                }
+                0x1b => {
+                    self.state = ApcState::Escape;
+                    None
+                }
+                0x40..=0x7e => {
+                    self.state = ApcState::Ground;
+                    (byte == b'J' && self.csi_plain && (self.csi_param == 2 || self.csi_param == 3))
+                        .then_some(ScanEvent::EraseDisplay(self.csi_param as u8))
+                }
+                _ => {
+                    self.state = ApcState::Ground;
+                    None
+                }
+            },
             ApcState::Introducer => {
                 if byte == b'G' {
                     self.buf.clear();
@@ -93,7 +132,7 @@ impl ApcScanner {
             ApcState::BodyEscape => {
                 if byte == b'\\' {
                     self.state = ApcState::Ground;
-                    return Some(std::mem::take(&mut self.buf));
+                    return Some(ScanEvent::Graphics(std::mem::take(&mut self.buf)));
                 }
                 self.buf.clear();
                 self.state = if byte == b'_' {
@@ -663,29 +702,22 @@ impl GraphicsState {
         }
     }
 
+    pub(crate) fn erase_screen(&mut self, alt_screen: bool, from_line: Option<i64>) {
+        let before = self.placements.len();
+        self.placements.retain(|p| {
+            p.alt_screen != alt_screen || from_line.is_some_and(|first| p.line + p.rows as i64 <= first)
+        });
+        if self.placements.len() != before {
+            self.revision += 1;
+        }
+    }
+
     pub(crate) fn clear_alt_placements(&mut self) {
         let before = self.placements.len();
         self.placements.retain(|p| !p.alt_screen);
         if self.placements.len() != before {
             self.revision += 1;
         }
-    }
-
-    pub(crate) fn drop_placements_above(&mut self, first_line: i64) {
-        let before = self.placements.len();
-        self.placements.retain(|p| p.line + p.rows as i64 > first_line);
-        if self.placements.len() != before {
-            self.revision += 1;
-        }
-    }
-
-    pub(crate) fn clear_all(&mut self) {
-        self.images.clear();
-        self.last_used.clear();
-        self.placements.clear();
-        self.pending = None;
-        self.stored_bytes = 0;
-        self.revision += 1;
     }
 
     pub(crate) fn resolve_size(&self, request: &PlaceRequest) -> Option<(u16, u16)> {
@@ -723,7 +755,35 @@ mod tests {
 
     fn scan(bytes: &[u8]) -> Vec<Vec<u8>> {
         let mut scanner = ApcScanner::default();
-        bytes.iter().filter_map(|&byte| scanner.feed_byte(byte)).collect()
+        bytes
+            .iter()
+            .filter_map(|&byte| match scanner.feed_byte(byte) {
+                Some(ScanEvent::Graphics(payload)) => Some(payload),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn erase_events(bytes: &[u8]) -> Vec<u8> {
+        let mut scanner = ApcScanner::default();
+        bytes
+            .iter()
+            .filter_map(|&byte| match scanner.feed_byte(byte) {
+                Some(ScanEvent::EraseDisplay(mode)) => Some(mode),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn scanner_reports_full_and_scrollback_erase_only() {
+        assert_eq!(erase_events(b"\x1b[H\x1b[2J\x1b[3J\x1b[J\x1b[1J\x1b[?2J\x1b[2;3J\x1b[22J"), vec![2, 3]);
+    }
+
+    #[test]
+    fn scanner_erase_detection_survives_interrupted_sequences() {
+        assert_eq!(erase_events(b"\x1b[2\x18\x1b[2J"), vec![2]);
+        assert_eq!(erase_events(b"\x1b[2\x1b[3J"), vec![3]);
     }
 
     fn b64(bytes: &[u8]) -> String {
@@ -746,7 +806,7 @@ mod tests {
         let mut found = Vec::new();
         for chunk in [&b"\x1b"[..], b"_G", b"i=2;QQ", b"==\x1b", b"\\"] {
             for &byte in chunk {
-                if let Some(payload) = scanner.feed_byte(byte) {
+                if let Some(ScanEvent::Graphics(payload)) = scanner.feed_byte(byte) {
                     found.push(payload);
                 }
             }
@@ -770,8 +830,8 @@ mod tests {
         }
         assert!(scanner.feed_byte(0x1b).is_none());
         assert!(scanner.feed_byte(b'\\').is_none());
-        let payload: Vec<Vec<u8>> = b"\x1b_Gi=1;QQ==\x1b\\".iter().filter_map(|&b| scanner.feed_byte(b)).collect();
-        assert_eq!(payload.len(), 1);
+        let events: Vec<ScanEvent> = b"\x1b_Gi=1;QQ==\x1b\\".iter().filter_map(|&b| scanner.feed_byte(b)).collect();
+        assert_eq!(events.len(), 1);
     }
 
     #[test]
@@ -1031,13 +1091,18 @@ mod tests {
     }
 
     #[test]
-    fn placements_scrolled_out_are_dropped() {
+    fn erase_screen_keeps_scrollback_placements_unless_asked() {
         let mut state = GraphicsState::default();
         state.add_placement(placement(1, 0, 0, 0));
-        state.add_placement(placement(1, 0, 10, 0));
-        state.drop_placements_above(5);
+        state.add_placement(placement(1, 0, 20, 0));
+        let mut alt = placement(2, 0, 20, 0);
+        alt.alt_screen = true;
+        state.add_placement(alt);
+        state.erase_screen(false, Some(10));
+        assert_eq!(state.placements.iter().filter(|p| !p.alt_screen).count(), 1);
+        assert_eq!(state.placements.iter().filter(|p| p.alt_screen).count(), 1);
+        state.erase_screen(false, None);
         assert_eq!(state.placements.len(), 1);
-        assert_eq!(state.placements[0].line, 10);
     }
 
     #[test]
