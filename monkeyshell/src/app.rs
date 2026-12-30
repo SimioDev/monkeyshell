@@ -1608,6 +1608,7 @@ close_dont_ask_again: false,
     fn relayout_pane_rect(pane: &mut Pane, rect: PixelRect, title_height: f32) {
         let terminal = pane_titles::terminal_rect_below_title(rect, title_height);
         let content_rect = inset_rect(terminal, monkeyshell_renderer::CONTENT_PADDING_PX);
+        pane.vt.set_cell_size(pane.cell_size.0.round() as u32, pane.cell_size.1.round() as u32);
         let (rows, cols) =
             size_to_grid(content_rect.width as u32, content_rect.height as u32, pane.cell_size);
         if (rows, cols) != (pane.rows, pane.cols) {
@@ -2993,6 +2994,8 @@ close_dont_ask_again: false,
                 dim,
             ));
             pane.vt.reset_damage();
+            pane.vt.set_cell_size(pane.cell_size.0.round() as u32, pane.cell_size.1.round() as u32);
+            renderer.set_pane_images(pane_id.raw(), pane.vt.image_placements());
         }
 
         self.preedit_drawn = preedit_now;

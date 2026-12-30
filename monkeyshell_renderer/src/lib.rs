@@ -11,6 +11,7 @@ mod draw_scrollbars;
 mod draw_panels;
 mod draw_tab_bar;
 mod font_chain;
+mod images;
 mod pipeline;
 
 pub use capture::CapturedFrame;
@@ -359,6 +360,11 @@ pub struct Renderer<'window> {
     scale_factor: f64,
     glyph_cache: GlyphCache,
     quad_pipeline: wgpu::RenderPipeline,
+    image_pipeline: wgpu::RenderPipeline,
+    image_bind_group_layout: wgpu::BindGroupLayout,
+    image_sampler: wgpu::Sampler,
+    image_cache: images::ImageCache,
+    pane_images: HashMap<u64, Vec<monkeyshell_vt::ImagePlacement>>,
     quad_vertex_buffer: wgpu::Buffer,
     quad_instance_buffer: wgpu::Buffer,
     quad_instance_capacity: u64,
@@ -476,6 +482,21 @@ impl<'window> Renderer<'window> {
 
         let quad_pipeline =
             Self::build_quad_pipeline(&device, surface_config.format, premultiplied_alpha);
+        let image_bind_group_layout = images::build_image_bind_group_layout(&device);
+        let image_pipeline = images::build_image_pipeline(
+            &device,
+            &image_bind_group_layout,
+            surface_config.format,
+            premultiplied_alpha,
+        );
+        let image_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("monkeyshell_renderer image sampler"),
+            address_mode_u: wgpu::AddressMode::ClampToEdge,
+            address_mode_v: wgpu::AddressMode::ClampToEdge,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..wgpu::SamplerDescriptor::default()
+        });
 
         let quad_vertex_data: &[u8] = unsafe {
             std::slice::from_raw_parts(
@@ -559,6 +580,11 @@ impl<'window> Renderer<'window> {
             scale_factor,
             glyph_cache: GlyphCache::default(),
             quad_pipeline,
+            image_pipeline,
+            image_bind_group_layout,
+            image_sampler,
+            image_cache: images::ImageCache::default(),
+            pane_images: HashMap::new(),
             quad_vertex_buffer,
             quad_instance_buffer,
             quad_instance_capacity: initial_instance_capacity,
@@ -1216,6 +1242,10 @@ impl<'window> Renderer<'window> {
             )
             .expect("failed to prepare glyphon text");
 
+        let image_cell_sizes: Vec<(f32, f32)> =
+            pane_metrics.iter().map(|&(_, cell_width, cell_height, _)| (cell_width, cell_height)).collect();
+        let image_frame = self.prepare_images(panels, &image_cell_sizes);
+
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -1265,9 +1295,17 @@ impl<'window> Renderer<'window> {
                 pass.draw(0..4, 0..bg_instances.len() as u32);
             }
 
+            if !image_frame.is_empty() {
+                self.draw_image_batch(&mut pass, &image_frame, false);
+            }
+
             self.text_renderer
                 .render(&self.atlas, &self.viewport, &mut pass)
                 .expect("failed to render glyphon text");
+
+            if !image_frame.is_empty() {
+                self.draw_image_batch(&mut pass, &image_frame, true);
+            }
 
             if let Some((paint_jobs, screen_descriptor)) = egui_paint.as_ref() {
                 let mut egui_pass = pass.forget_lifetime();

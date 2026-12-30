@@ -390,7 +390,7 @@ fn decode_pixels(command: &Command, raw: &[u8]) -> Result<(u32, u32, Vec<u8>), S
                 Ok((width, height, bytes.to_vec()))
             } else {
                 let mut rgba = Vec::with_capacity(expected / 3 * 4);
-                for pixel in bytes.chunks_exact(3) {
+                for pixel in bytes.as_chunks::<3>().0 {
                     rgba.extend_from_slice(&[pixel[0], pixel[1], pixel[2], 255]);
                 }
                 Ok((width, height, rgba))
@@ -429,7 +429,7 @@ fn decode_png(bytes: &[u8]) -> Result<(u32, u32, Vec<u8>), String> {
         png::ColorType::Rgba => buffer,
         png::ColorType::Rgb => {
             let mut out = Vec::with_capacity(buffer.len() / 3 * 4);
-            for pixel in buffer.chunks_exact(3) {
+            for pixel in buffer.as_chunks::<3>().0 {
                 out.extend_from_slice(&[pixel[0], pixel[1], pixel[2], 255]);
             }
             out
@@ -443,7 +443,7 @@ fn decode_png(bytes: &[u8]) -> Result<(u32, u32, Vec<u8>), String> {
         }
         png::ColorType::GrayscaleAlpha => {
             let mut out = Vec::with_capacity(buffer.len() * 2);
-            for pair in buffer.chunks_exact(2) {
+            for pair in buffer.as_chunks::<2>().0 {
                 out.extend_from_slice(&[pair[0], pair[0], pair[0], pair[1]]);
             }
             out
@@ -528,7 +528,7 @@ impl GraphicsState {
         let id = self.store(command.image_id, width, height, rgba);
         let result = Ok(());
         let reply = reply_bytes(&command, id, &result);
-        let place = (command.action == b'T').then(|| PlaceRequest {
+        let place = (command.action == b'T').then_some(PlaceRequest {
             image_id: id,
             placement_id: command.placement_id,
             cols: command.cols,
@@ -957,8 +957,10 @@ mod tests {
 
     #[test]
     fn size_defaults_follow_the_cell_size() {
-        let mut state = GraphicsState::default();
-        state.cell = CellSize { width: 10, height: 20 };
+        let mut state = GraphicsState {
+            cell: CellSize { width: 10, height: 20 },
+            ..GraphicsState::default()
+        };
         state.handle(&rgba_payload(1, 25, 45, ""));
         let request = PlaceRequest {
             image_id: 1,

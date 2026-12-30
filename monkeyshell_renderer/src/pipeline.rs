@@ -90,6 +90,12 @@ impl<'window> Renderer<'window> {
         self.reconfigure();
         self.quad_pipeline =
             Self::build_quad_pipeline(&self.device, self.surface_config.format, premultiplied_alpha);
+        self.image_pipeline = images::build_image_pipeline(
+            &self.device,
+            &self.image_bind_group_layout,
+            self.surface_config.format,
+            premultiplied_alpha,
+        );
         self.panel_caches.clear();
     }
 
