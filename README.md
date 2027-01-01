@@ -11,7 +11,16 @@
   <a href="https://simiodev.github.io/monkeyshell/"><img src="https://img.shields.io/badge/website-simiodev.github.io%2Fmonkeyshell-3cf47e" alt="Website"></a>
 </p>
 
-GPU-accelerated terminal emulator for Linux/GNOME/Wayland, built in Rust on top of `alacritty_terminal`, `wgpu` and `glyphon`. Linux is the stable platform; Windows and macOS are Experimental: each release has unsigned downloads that automated tests open on real machines and nobody has used day to day yet (see [docs/platforms.md](docs/platforms.md)).
+GPU-accelerated terminal emulator for Linux, Windows and macOS, built in Rust on top of `alacritty_terminal`, `wgpu` and `glyphon`. Linux is the stable platform; Windows and macOS are Experimental: each release has unsigned downloads that automated tests open on real machines and nobody has used day to day yet (see [docs/platforms.md](docs/platforms.md)).
+
+<p align="center">
+  <img src="assets/screenshots/panes.png" alt="Three split panes: a git log, an inline image drawn with the Kitty graphics protocol and a test run, each with its agent status dot in the title bar" width="900">
+</p>
+
+<p align="center">
+  <img src="assets/screenshots/agents.png" alt="The agents view listing every pane by state: needs you, done, idle" width="445">
+  <img src="assets/screenshots/preferences.png" alt="Preferences with a settings search and ten pages" width="445">
+</p>
 
 ## Quick start
 
@@ -26,6 +35,7 @@ GPU-accelerated terminal emulator for Linux/GNOME/Wayland, built in Rust on top 
 - Each tab shows a dot with the most urgent agent status among its panes (blocked, error, working, done; idle shows nothing), controlled by `agent_status_indicator`.
 - Agents overview (`show_agents`): one list with every pane of every tab, ordered blocked, error, working, done, idle, with state dot and text label, folder and git branch. Arrow keys and Enter or click jump to the pane (un-zooming another pane if needed); it refreshes live while open. `next_attention` (`Ctrl+Shift+H`) cycles through the agents that are blocked or in error, oldest first. A blocked agent's toast has a Jump button, and Approve and Deny buttons appear only for a profile that sets `approve_keys` and `deny_keys` in `[[agents.known]]` (empty by default, see [docs/agents.md](docs/agents.md)).
 - Mouse selection, PRIMARY and CLIPBOARD paste, large-paste safe, clickable links with a right-click menu.
+- Inline images with the Kitty graphics protocol (`tools/kitty_demo.py` prints a test image): RGB, RGBA and PNG, zlib, chunked transfers, cropping and placement by cells, drawn by the GPU with transparency and scrolled with the text. Files and shared memory are refused on purpose. Sixel and animation are not implemented.
 - Mouse reporting (X10, 1000/1002/1003, SGR), bracketed paste, focus events, synchronized updates, OSC 52, OSC 8, OSC 133 and the kitty keyboard protocol.
 - Touch input: tap, drag, long-press as right click, two-finger scroll, pinch to zoom.
 - Rename, duplicate, reorder and close tabs from the mouse or the keyboard; confirmation before closing something that is still running.
