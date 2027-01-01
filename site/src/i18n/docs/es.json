@@ -33,7 +33,7 @@
     "eyebrow": "Documentación",
     "h1": "Todo lo que puedes configurar, atar a una tecla y ampliar.",
     "lede": "Páginas de referencia escritas contra el código fuente, no contra el folleto. Si una página y el código no coinciden, manda el código y la página tiene un error: abre un issue, por favor.",
-    "versionLine": "Escrita para la v0.11.0.",
+    "versionLine": "Escrita para la v0.12.0.",
     "open": "Leer la guía",
     "changelogCard": "Todas las versiones, de la más reciente a la más antigua, cada una con su página, un feed al que suscribirte y enlaces a las descargas.",
     "platformsLine": "En qué sistemas funciona y cuánto avance tiene cada uno: <a href=\"{href}\">la tabla de plataformas</a>."
@@ -1425,7 +1425,7 @@
       },
       "paste_images": {
         "range": "\"path\" o \"off\"",
-        "d": "Si el portapapeles tiene una imagen y no texto, Pegar la guarda en $XDG_RUNTIME_DIR/monkeyshell/images (directorio 0700, archivo 0600, hasta 20 MiB, se borra a las 24 horas) y escribe su ruta entre comillas para que un agente CLI pueda leerla. Necesita wl-paste (Wayland) o xclip. El PNG se guarda como .png; otros formatos comunes conservan su extensión. Un valor desconocido equivale a \"path\"."
+        "d": "Si el portapapeles tiene una imagen y no texto, Pegar la guarda en $XDG_RUNTIME_DIR/monkeyshell/images (directorio 0700, archivo 0600, hasta 20 MiB, se borra a las 24 horas) y escribe su ruta entre comillas para que un agente CLI pueda leerla. En Linux necesita wl-paste (Wayland) o xclip; en Windows y macOS se lee el portapapeles directamente y la imagen se guarda como PNG. En Linux el PNG se guarda como .png y otros formatos comunes conservan su extensión. Un valor desconocido equivale a \"path\"."
       },
       "scrollbar": {
         "range": "\"auto\", \"always\" o \"never\"",

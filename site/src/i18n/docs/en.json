@@ -33,7 +33,7 @@
     "eyebrow": "Documentation",
     "h1": "Everything you can configure, bind and extend.",
     "lede": "Reference pages written against the source code, not the marketing. If a page and the code ever disagree, the code is right and the page is a bug: please open an issue.",
-    "versionLine": "Written for v0.11.0.",
+    "versionLine": "Written for v0.12.0.",
     "open": "Read the guide",
     "changelogCard": "Every release, newest first, with its own page, a feed you can subscribe to and links to the downloads.",
     "platformsLine": "Which systems run it, and how far along each one is: <a href=\"{href}\">the platform table</a>."
@@ -1425,7 +1425,7 @@
       },
       "paste_images": {
         "range": "\"path\" or \"off\"",
-        "d": "When the clipboard has an image and no text, Paste saves it under $XDG_RUNTIME_DIR/monkeyshell/images (directory 0700, file 0600, at most 20 MiB, removed after 24 hours) and types its quoted path so an agent CLI can read it. Needs wl-paste (Wayland) or xclip. PNG is saved as .png; other common formats keep their own extension. An unknown value equals \"path\"."
+        "d": "When the clipboard has an image and no text, Paste saves it under $XDG_RUNTIME_DIR/monkeyshell/images (directory 0700, file 0600, at most 20 MiB, removed after 24 hours) and types its quoted path so an agent CLI can read it. On Linux it needs wl-paste (Wayland) or xclip; on Windows and macOS the clipboard is read directly and the image is saved as a PNG. On Linux PNG is saved as .png and other common formats keep their own extension. An unknown value equals \"path\"."
       },
       "scrollbar": {
         "range": "\"auto\", \"always\" or \"never\"",

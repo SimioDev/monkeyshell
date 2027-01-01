@@ -2,7 +2,7 @@
 
 All notable changes to MonkeyShell are listed here. The project follows semantic versioning while it is below 1.0: minor versions may change behavior.
 
-## Unreleased
+## 0.12.0 - 2027-01-01
 
 - Added: desktop notifications on macOS (long commands finishing, agent states), sent through `osascript` with the title and text in environment variables so they can never be read as script. Not confirmed on a real desktop yet.
 - Added: pasting an image from the clipboard into an agent on Windows and macOS (`Ctrl+Shift+V`, `Cmd+V` on macOS), the same way it works on Linux: the image is saved as a PNG in a private folder (20 MiB at most, removed after 24 hours) and its path is typed. A CI test copies an image to the real clipboard and reads it back on both systems; it is skipped when the runner has no clipboard.

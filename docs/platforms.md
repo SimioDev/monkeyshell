@@ -27,7 +27,7 @@ All of these are on the roadmap in `docs/superpowers/specs/2026-12-26-cross-plat
 
 ## Windows details (phase 2)
 
-- Clipboard text: copy and paste use the same clipboard crate as Linux (`arboard`, already a dependency, no Windows specific code). A CI test copies and reads back text with accents, CJK and emoji; when the runner has no clipboard the test says so and skips. Pasting turns every line ending into one carriage return. Image paste and the primary selection are not available.
+- Clipboard text: copy and paste use the same clipboard crate as Linux (`arboard`, already a dependency, no Windows specific code). A CI test copies and reads back text with accents, CJK and emoji; when the runner has no clipboard the test says so and skips. Pasting turns every line ending into one carriage return. The primary selection is not available.
 - Single instance: a named pipe `\\.\pipe\monkeyshell-<hash of your user SID>-<hash of the runtime folder>` created with a descriptor that allows only your user and refuses remote clients, an exclusive `LockFileEx` lock on `%LOCALAPPDATA%\monkeyshell\main.lock`, and the same JSON protocol as Unix. The client and the server each check that the other end runs as your user. If the primary does not answer in time the new start runs on its own. Tested in CI with real pipes, including concurrent starts, malformed and oversized requests and timeouts.
 - Notifications: a toast shown by `powershell.exe` using its own application id. CI proves the script is valid and launches; nobody has confirmed the toast appears on a real desktop, and Focus Assist or disabled notifications for PowerShell hide it.
 

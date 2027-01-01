@@ -376,7 +376,7 @@
       "expectTitle": "Qué esperar",
       "expect": [
         "No está firmado, porque el proyecto no gasta dinero en firma. SmartScreen te avisará: elige Más información y Ejecutar de todas formas, solo si el SHA-256 coincide.",
-        "Aún no funciona en Windows: <code>monkeyshell mcp</code>, la detección de agentes, la pregunta antes de cerrar una pestaña con un comando en marcha, pegar imágenes y <code>monkeyshell update</code>. Para actualizar, descarga el zip nuevo."
+        "Aún no funciona en Windows: <code>monkeyshell mcp</code>, la detección de agentes, la pregunta antes de cerrar una pestaña con un comando en marcha y <code>monkeyshell update</code>. Para actualizar, descarga el zip nuevo."
       ],
       "follow": "Seguir el progreso",
       "test": "Cuéntanos cómo te fue",
@@ -416,7 +416,7 @@
       "expectTitle": "Qué esperar",
       "expect": [
         "No está firmado por Apple ni notarizado. macOS lo bloquea la primera vez: abre Ajustes del Sistema, Privacidad y seguridad, y elige Abrir igualmente, o ejecuta <code>xattr -d com.apple.quarantine MonkeyShell.app</code>. Hazlo solo si el SHA-256 coincide.",
-        "Aún no funciona en macOS: las notificaciones de escritorio, el sonido de la campana, pegar imágenes y <code>monkeyshell update</code>. Para actualizar, descarga el zip nuevo."
+        "Aún no funciona en macOS: el sonido de la campana y <code>monkeyshell update</code>. Las notificaciones salen por <code>osascript</code> y nadie ha visto una en un escritorio real. Para actualizar, descarga el zip nuevo."
       ],
       "follow": "Seguir el progreso",
       "test": "Cuéntanos cómo te fue",
@@ -499,7 +499,7 @@
         "name": "Windows x64",
         "install": "Zip portátil. Previstos: Scoop y winget.",
         "min": "Windows 10 1809 o posterior, o Windows 11.",
-        "today": "Pestañas, paneles, PowerShell y cmd, texto del portapapeles y una ventana por usuario. Falta: MCP, detección de agentes y actualizaciones."
+        "today": "Pestañas, paneles, PowerShell y cmd, texto e imágenes del portapapeles y una ventana por usuario. Falta: MCP, detección de agentes y actualizaciones."
       },
       "windows-arm64": {
         "name": "Windows ARM64",
@@ -511,13 +511,13 @@
         "name": "macOS Apple Silicon",
         "install": "<code>MonkeyShell.app</code> en un zip. Previsto: un tap de Homebrew.",
         "min": "macOS 14 o posterior.",
-        "today": "Pestañas, paneles, zsh, detección de agentes, MCP y atajos con Cmd. Falta: notificaciones, pegar imágenes y actualizaciones."
+        "today": "Pestañas, paneles, zsh, detección de agentes, MCP y atajos con Cmd. Falta: el sonido de la campana y las actualizaciones."
       },
       "macos-x64": {
         "name": "macOS Intel",
         "install": "<code>MonkeyShell.app</code> en un zip. Previsto: un tap de Homebrew.",
         "min": "macOS 14 o posterior.",
-        "today": "Pestañas, paneles, zsh, detección de agentes, MCP y atajos con Cmd. Falta: notificaciones, pegar imágenes y actualizaciones."
+        "today": "Pestañas, paneles, zsh, detección de agentes, MCP y atajos con Cmd. Falta: el sonido de la campana y las actualizaciones."
       }
     }
   },
@@ -528,8 +528,8 @@
     "items": [
       {
         "small": "Última versión",
-        "h": "v0.11.0",
-        "p": "Imágenes en línea con el protocolo gráfico de kitty; shells que siguen vivas al cerrar la ventana y vuelven con su pantalla (Linux y macOS, opcional); bloques de comandos y coincidencias de búsqueda que se mantienen en su sitio con el scrollback lleno; y la interfaz egui actualizada a la 0.38."
+        "h": "v0.12.0",
+        "p": "Pegar una imagen del portapapeles en un agente ya funciona en Windows y macOS, macOS tiene notificaciones de escritorio y el README lleva capturas. Antes, la 0.11.0 trajo los gráficos de kitty, shells que sobreviven a una ventana cerrada (Linux y macOS, opcional) y el arreglo del scrollback."
       },
       {
         "small": "Dirección",
@@ -539,7 +539,7 @@
       {
         "small": "En curso",
         "h": "Windows y macOS",
-        "p": "Ya están las primeras descargas experimentales, sin firmar. Lo siguiente: MCP y detección de agentes en Windows, notificaciones en macOS y gestores de paquetes. Las sesiones persistentes y los gráficos de kitty ya están, en Linux y macOS."
+        "p": "Ya están las primeras descargas experimentales, sin firmar. Lo siguiente: MCP y detección de agentes en Windows y gestores de paquetes. Las sesiones persistentes y los gráficos de kitty ya están, en Linux y macOS."
       }
     ]
   },
@@ -616,7 +616,7 @@
       "rows": [
         {
           "k": "Versión",
-          "v": "0.11.0"
+          "v": "0.12.0"
         },
         {
           "k": "Licencia",

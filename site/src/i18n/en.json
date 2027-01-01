@@ -376,7 +376,7 @@
       "expectTitle": "What to expect",
       "expect": [
         "It is not signed, because the project spends no money on signing. SmartScreen will warn you: choose More info, then Run anyway, only if the SHA-256 matches.",
-        "Not on Windows yet: <code>monkeyshell mcp</code>, agent detection, the question before closing a tab with a running command, image paste and <code>monkeyshell update</code>. To update, download the new zip."
+        "Not on Windows yet: <code>monkeyshell mcp</code>, agent detection, the question before closing a tab with a running command and <code>monkeyshell update</code>. To update, download the new zip."
       ],
       "follow": "Follow the progress",
       "test": "Tell us how it went",
@@ -416,7 +416,7 @@
       "expectTitle": "What to expect",
       "expect": [
         "It is not signed by Apple or notarized. macOS blocks it the first time: open System Settings, Privacy &amp; Security, and choose Open Anyway, or run <code>xattr -d com.apple.quarantine MonkeyShell.app</code>. Do it only if the SHA-256 matches.",
-        "Not on macOS yet: desktop notifications, the bell sound, image paste and <code>monkeyshell update</code>. To update, download the new zip."
+        "Not on macOS yet: the bell sound and <code>monkeyshell update</code>. Notifications go through <code>osascript</code> and nobody has seen one on a real desktop. To update, download the new zip."
       ],
       "follow": "Follow the progress",
       "test": "Tell us how it went",
@@ -499,7 +499,7 @@
         "name": "Windows x64",
         "install": "Portable zip. Planned: Scoop and winget.",
         "min": "Windows 10 1809 or later, or Windows 11.",
-        "today": "Tabs, panes, PowerShell and cmd, clipboard text, one window per user. Missing: MCP, agent detection and updates."
+        "today": "Tabs, panes, PowerShell and cmd, clipboard text and images, one window per user. Missing: MCP, agent detection and updates."
       },
       "windows-arm64": {
         "name": "Windows ARM64",
@@ -511,13 +511,13 @@
         "name": "macOS Apple Silicon",
         "install": "<code>MonkeyShell.app</code> in a zip. Planned: a Homebrew tap.",
         "min": "macOS 14 or later.",
-        "today": "Tabs, panes, zsh, agent detection, MCP and Cmd shortcuts. Missing: notifications, image paste and updates."
+        "today": "Tabs, panes, zsh, agent detection, MCP and Cmd shortcuts. Missing: the bell sound and updates."
       },
       "macos-x64": {
         "name": "macOS Intel",
         "install": "<code>MonkeyShell.app</code> in a zip. Planned: a Homebrew tap.",
         "min": "macOS 14 or later.",
-        "today": "Tabs, panes, zsh, agent detection, MCP and Cmd shortcuts. Missing: notifications, image paste and updates."
+        "today": "Tabs, panes, zsh, agent detection, MCP and Cmd shortcuts. Missing: the bell sound and updates."
       }
     }
   },
@@ -528,8 +528,8 @@
     "items": [
       {
         "small": "Latest",
-        "h": "v0.11.0",
-        "p": "Inline images with the Kitty graphics protocol; shells that keep running when you close the window and come back with their screen (Linux and macOS, opt-in); command blocks and search matches that stay in place once the scrollback is full; and the egui interface updated to 0.38."
+        "h": "v0.12.0",
+        "p": "Pasting a clipboard image into an agent now works on Windows and macOS, macOS gets desktop notifications, and the README has screenshots. Before that, 0.11.0 brought Kitty graphics, shells that survive a closed window (Linux and macOS, opt-in) and the scrollback fix."
       },
       {
         "small": "Direction",
@@ -539,7 +539,7 @@
       {
         "small": "In progress",
         "h": "Windows and macOS",
-        "p": "First experimental, unsigned downloads are out. Next: MCP and agent detection on Windows, notifications on macOS, and package managers. Persistent sessions and Kitty graphics are already in, on Linux and macOS."
+        "p": "First experimental, unsigned downloads are out. Next: MCP and agent detection on Windows, and package managers. Persistent sessions and Kitty graphics are already in, on Linux and macOS."
       }
     ]
   },
@@ -616,7 +616,7 @@
       "rows": [
         {
           "k": "Version",
-          "v": "0.11.0"
+          "v": "0.12.0"
         },
         {
           "k": "License",

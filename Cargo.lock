@@ -1682,7 +1682,7 @@ dependencies = [
 
 [[package]]
 name = "monkeyshell"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "arboard",
  "base64",
@@ -1709,7 +1709,7 @@ dependencies = [
 
 [[package]]
 name = "monkeyshell_config"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "monkeyshell_platform",
  "monkeyshell_vt",
@@ -1719,7 +1719,7 @@ dependencies = [
 
 [[package]]
 name = "monkeyshell_host"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "libc",
  "monkeyshell_platform",
@@ -1730,7 +1730,7 @@ dependencies = [
 
 [[package]]
 name = "monkeyshell_panel"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "monkeyshell_platform",
  "serde_json",
@@ -1738,7 +1738,7 @@ dependencies = [
 
 [[package]]
 name = "monkeyshell_platform"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "getrandom 0.4.3",
  "libc",
@@ -1749,7 +1749,7 @@ dependencies = [
 
 [[package]]
 name = "monkeyshell_plugin"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "monkeyshell_platform",
  "serde",
@@ -1761,7 +1761,7 @@ dependencies = [
 
 [[package]]
 name = "monkeyshell_pty"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "libc",
  "monkeyshell_platform",
@@ -1772,7 +1772,7 @@ dependencies = [
 
 [[package]]
 name = "monkeyshell_renderer"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "criterion",
  "egui",
@@ -1790,7 +1790,7 @@ dependencies = [
 
 [[package]]
 name = "monkeyshell_ui"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "egui",
  "monkeyshell_config",
@@ -1799,7 +1799,7 @@ dependencies = [
 
 [[package]]
 name = "monkeyshell_vt"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "base64",
  "bitflags 2.13.2",
