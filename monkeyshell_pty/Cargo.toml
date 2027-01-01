@@ -9,7 +9,7 @@ description = "Real shell process spawning over a Unix pseudoterminal for Monkey
 monkeyshell_platform = { path = "../monkeyshell_platform" }
 
 [target.'cfg(unix)'.dependencies]
-nix = { version = "0.31", features = ["process", "term", "signal", "fs"] }
+nix = { version = "0.32", features = ["process", "term", "signal", "fs"] }
 libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
