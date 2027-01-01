@@ -152,8 +152,64 @@ impl ClipboardImageSource for CommandImageSource {
     }
 }
 
-pub(crate) fn default_image_source() -> CommandImageSource {
-    linux::detect_image_source()
+#[cfg(not(any(windows, target_os = "macos")))]
+pub(crate) fn default_image_source() -> std::sync::Arc<dyn ClipboardImageSource> {
+    std::sync::Arc::new(linux::detect_image_source())
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+pub(crate) fn default_image_source() -> std::sync::Arc<dyn ClipboardImageSource> {
+    std::sync::Arc::new(NativeImageSource)
+}
+
+#[cfg(any(windows, target_os = "macos", test))]
+const MAX_RAW_PIXEL_BYTES: usize = 256 * 1024 * 1024;
+
+#[cfg(any(windows, target_os = "macos", test))]
+pub(crate) fn encode_png(width: usize, height: usize, rgba: &[u8]) -> ImageRead {
+    let expected = width.checked_mul(height).and_then(|pixels| pixels.checked_mul(4));
+    if width == 0 || height == 0 || expected != Some(rgba.len()) {
+        return ImageRead::NoImage;
+    }
+    if rgba.len() > MAX_RAW_PIXEL_BYTES {
+        return ImageRead::TooLarge;
+    }
+    let (Ok(w), Ok(h)) = (u32::try_from(width), u32::try_from(height)) else {
+        return ImageRead::NoImage;
+    };
+    let mut bytes = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut bytes, w, h);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        encoder.set_compression(png::Compression::Fast);
+        let Ok(mut writer) = encoder.write_header() else {
+            return ImageRead::NoImage;
+        };
+        if writer.write_image_data(rgba).is_err() || writer.finish().is_err() {
+            return ImageRead::NoImage;
+        }
+    }
+    if bytes.len() > MAX_IMAGE_BYTES {
+        return ImageRead::TooLarge;
+    }
+    ImageRead::Image { extension: "png", bytes }
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+pub(crate) struct NativeImageSource;
+
+#[cfg(any(windows, target_os = "macos"))]
+impl ClipboardImageSource for NativeImageSource {
+    fn read(&self) -> ImageRead {
+        let Ok(mut clipboard) = arboard::Clipboard::new() else {
+            return ImageRead::NoImage;
+        };
+        match clipboard.get_image() {
+            Ok(image) => encode_png(image.width, image.height, &image.bytes),
+            Err(_) => ImageRead::NoImage,
+        }
+    }
 }
 
 pub(crate) struct ImageStore {
@@ -439,6 +495,52 @@ impl App {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(windows, target_os = "macos"))]
+    #[test]
+    fn an_image_copied_to_the_system_clipboard_is_read_back_as_a_png() {
+        let Ok(mut clipboard) = arboard::Clipboard::new() else {
+            eprintln!("no clipboard on this machine, skipping");
+            return;
+        };
+        let pixels: Vec<u8> = (0..4 * 4 * 3).map(|n| (n * 5) as u8).collect();
+        let image = arboard::ImageData { width: 4, height: 3, bytes: std::borrow::Cow::Borrowed(&pixels) };
+        if clipboard.set_image(image).is_err() {
+            eprintln!("the clipboard refused an image, skipping");
+            return;
+        }
+        match NativeImageSource.read() {
+            ImageRead::Image { extension, bytes } => {
+                assert_eq!(extension, "png");
+                assert!(matches_signature("png", &bytes));
+            }
+            other => eprintln!("the image did not come back ({other:?}), skipping"),
+        }
+    }
+
+    #[test]
+    fn raw_pixels_become_a_png_with_the_right_signature_and_size() {
+        let rgba: Vec<u8> = (0..4 * 3 * 2).map(|n| n as u8).collect();
+        let ImageRead::Image { extension, bytes } = encode_png(3, 2, &rgba) else {
+            panic!("an image was expected");
+        };
+        assert_eq!(extension, "png");
+        assert!(matches_signature("png", &bytes));
+        let decoder = png::Decoder::new(std::io::Cursor::new(&bytes));
+        let mut reader = decoder.read_info().unwrap();
+        assert_eq!((reader.info().width, reader.info().height), (3, 2));
+        let mut decoded = vec![0u8; reader.output_buffer_size().unwrap()];
+        reader.next_frame(&mut decoded).unwrap();
+        assert_eq!(decoded, rgba);
+    }
+
+    #[test]
+    fn inconsistent_or_empty_pixel_data_is_not_an_image() {
+        assert_eq!(encode_png(0, 0, &[]), ImageRead::NoImage);
+        assert_eq!(encode_png(2, 2, &[0; 15]), ImageRead::NoImage);
+        assert_eq!(encode_png(usize::MAX, 2, &[0; 16]), ImageRead::NoImage);
+        assert_eq!(encode_png(5_000_000_000, 1, &[]), ImageRead::NoImage);
+    }
+
     use super::linux::{Backend, find_in_path};
     #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;

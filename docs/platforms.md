@@ -19,8 +19,8 @@ Experimental means: there is a download, its tests run on real GitHub runners, w
 
 - The control socket (`monkeyshell mcp`, `ui_state`, the tools that talk to a running window) on Windows. One window per user does work on Windows through a named pipe (see below), and on macOS through the Unix socket.
 - On Windows: foreground job detection, agent detection and "Duplicate SSH session". On macOS these are implemented and tested in CI, but nobody has used them in a real window; only the terminal lookup of the agent status command (it follows `/dev/pts`) is unsupported there.
-- On macOS: desktop notifications.
-- On both: the bell sound, image paste from the clipboard through `wl-paste` or `xclip`, the primary selection, and metrics in `ui_state`.
+- On macOS: the bell sound and the notification appearing is unconfirmed by hand (it is sent through `osascript`; CI only proves the command is built safely).
+- On both: the bell sound, the primary selection, and metrics in `ui_state`.
 - Option as Alt on macOS (Option types the characters of your layout), bundled fonts, installers, `monkeyshell update` (download the new zip instead). An app opened from the Finder looks for `claude`, `git` and other helpers in the short system `PATH`; programs you run in the shell are not affected.
 
 All of these are on the roadmap in `docs/superpowers/specs/2026-12-26-cross-platform-port.md`. Phases 0 and 1 (it compiles, a shell runs) are done in CI on both systems, and part of phase 2 on Windows.

@@ -1698,6 +1698,7 @@ dependencies = [
  "monkeyshell_renderer",
  "monkeyshell_ui",
  "monkeyshell_vt",
+ "png",
  "serde",
  "serde_json",
  "tempfile",

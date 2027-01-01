@@ -16,7 +16,7 @@ pub fn notify(title: &str, body: &str) -> Result<(), PlatformError> {
 const TOAST_TITLE_VAR: &str = "MONKEYSHELL_TOAST_TITLE";
 #[cfg(any(windows, test))]
 const TOAST_BODY_VAR: &str = "MONKEYSHELL_TOAST_BODY";
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "macos", test))]
 const TOAST_FIELD_LIMIT: usize = 512;
 
 #[cfg(any(windows, test))]
@@ -62,7 +62,42 @@ pub fn notify(title: &str, body: &str) -> Result<(), PlatformError> {
     Ok(())
 }
 
-#[cfg(not(any(target_os = "linux", windows)))]
+#[cfg(any(target_os = "macos", test))]
+const MAC_TITLE_VAR: &str = "MONKEYSHELL_NOTIFY_TITLE";
+#[cfg(any(target_os = "macos", test))]
+const MAC_BODY_VAR: &str = "MONKEYSHELL_NOTIFY_BODY";
+#[cfg(any(target_os = "macos", test))]
+const MAC_SCRIPT: &str = "display notification (system attribute \"MONKEYSHELL_NOTIFY_BODY\") with title (system attribute \"MONKEYSHELL_NOTIFY_TITLE\")";
+
+#[cfg(any(target_os = "macos", test))]
+fn mac_field(text: &str) -> String {
+    text.chars().filter(|c| *c != '\0').take(TOAST_FIELD_LIMIT).collect()
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn mac_command(title: &str, body: &str) -> std::process::Command {
+    let mut command = std::process::Command::new("osascript");
+    command
+        .arg("-e")
+        .arg(MAC_SCRIPT)
+        .env(MAC_TITLE_VAR, mac_field(title))
+        .env(MAC_BODY_VAR, mac_field(body))
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    command
+}
+
+#[cfg(target_os = "macos")]
+pub fn notify(title: &str, body: &str) -> Result<(), PlatformError> {
+    let mut child = mac_command(title, body).spawn()?;
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 pub fn notify(_title: &str, _body: &str) -> Result<(), PlatformError> {
     Err(PlatformError::Unsupported("desktop notifications"))
 }
@@ -70,6 +105,26 @@ pub fn notify(_title: &str, _body: &str) -> Result<(), PlatformError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_macos_command_carries_the_text_in_the_environment_never_in_the_script() {
+        let command = mac_command("Build \"done\" & -x", "line two \\ \" do shell script \"calc\"");
+        let args: Vec<_> = command.get_args().map(|arg| arg.to_string_lossy().into_owned()).collect();
+        assert_eq!(args, vec!["-e".to_string(), MAC_SCRIPT.to_string()]);
+        assert!(!MAC_SCRIPT.contains("calc") && !MAC_SCRIPT.contains("Build"));
+        let envs: Vec<_> = command
+            .get_envs()
+            .map(|(key, value)| (key.to_string_lossy().into_owned(), value.map(|v| v.to_string_lossy().into_owned())))
+            .collect();
+        assert!(envs.contains(&(MAC_TITLE_VAR.to_string(), Some("Build \"done\" & -x".to_string()))));
+        assert!(envs.iter().any(|(key, value)| key == MAC_BODY_VAR && value.as_deref().is_some_and(|v| v.contains("calc"))));
+    }
+
+    #[test]
+    fn macos_fields_drop_nul_bytes_and_are_limited() {
+        assert_eq!(mac_field("a\0b"), "ab");
+        assert_eq!(mac_field(&"x".repeat(TOAST_FIELD_LIMIT + 50)).chars().count(), TOAST_FIELD_LIMIT);
+    }
 
     #[test]
     fn the_toast_command_carries_the_text_in_the_environment_never_in_the_script() {
