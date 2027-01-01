@@ -147,7 +147,7 @@ mod tests {
         assert_eq!(toast_field("ñ日本😀"), "ñ日本😀");
     }
 
-    #[cfg(not(any(target_os = "linux", windows)))]
+    #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
     #[test]
     fn notifications_report_unsupported_on_other_platforms() {
         assert!(matches!(notify("t", "b"), Err(PlatformError::Unsupported(_))));

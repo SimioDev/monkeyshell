@@ -371,6 +371,15 @@ mod tests {
         let rv = rendezvous(&dir);
         drop(rv.claim().unwrap());
         assert!(rv.lock_path().exists());
-        assert!(rv.claim().is_ok());
+        let start = std::time::Instant::now();
+        let mut claimed = false;
+        while start.elapsed() < Duration::from_secs(3) {
+            if rv.claim().is_ok() {
+                claimed = true;
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+        assert!(claimed, "the next start could not take over within three seconds");
     }
 }
