@@ -5,6 +5,7 @@ All notable changes to MonkeyShell are listed here. The project follows semantic
 ## Unreleased
 
 - Fixed: a shell kept running in the background now comes back with its normal screen and scrollback even when a full screen program (vim, less, an agent) was open when the window closed. Before, only the full screen program's own screen was restored, so leaving it showed an empty terminal.
+- Added: panes that run a command (`-e`, a profile with `command`, `ssh`) are kept running when the window closes, like shells are. `tools/persist_check_command.py` checks it with a real background session.
 - Changed: nix is updated to 0.32.
 
 ## 0.12.0 - 2027-01-01

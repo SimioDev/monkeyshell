@@ -183,7 +183,16 @@ impl Pane {
             return Ok(pane);
         };
         let id = reserve_pane_id();
-        let pty = Pty::spawn_spec(rows, cols, &with_pane_env(spec.clone(), id))?;
+        let spec = with_pane_env(spec.clone(), id);
+        if config.session.keep_running && config.session.restore != monkeyshell_config::RestoreMode::Off {
+            if let Some((pty, socket)) = persistent_pty(rows, cols, &spec) {
+                let mut pane = Pane::from_pty(id, rows, cols, config, pty, None);
+                pane.host_socket = Some(socket);
+                pane.launch = Some(launch.clone());
+                return Ok(pane);
+            }
+        }
+        let pty = Pty::spawn_spec(rows, cols, &spec)?;
         let mut pane = Pane::from_pty(id, rows, cols, config, pty, None);
         pane.launch = Some(launch.clone());
         Ok(pane)
