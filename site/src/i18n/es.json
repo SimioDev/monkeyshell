@@ -528,8 +528,8 @@
     "items": [
       {
         "small": "Última versión",
-        "h": "v0.12.0",
-        "p": "Pegar una imagen del portapapeles en un agente ya funciona en Windows y macOS, macOS tiene notificaciones de escritorio y el README lleva capturas. Antes, la 0.11.0 trajo los gráficos de kitty, shells que sobreviven a una ventana cerrada (Linux y macOS, opcional) y el arreglo del scrollback."
+        "h": "v0.13.0",
+        "p": "Seis idiomas de interfaz (inglés, español, francés, alemán, portugués e italiano; los cuatro últimos aún sin revisar por hablantes nativos), un aviso cuando sale una versión nueva con actualización de un clic en Linux, los paneles con un comando sobreviven a una ventana cerrada y la pantalla que hay detrás de un programa a pantalla completa vuelve intacta. Antes, la 0.12.0 añadió pegar imágenes del portapapeles en Windows y macOS y notificaciones de escritorio en macOS."
       },
       {
         "small": "Dirección",
@@ -616,7 +616,7 @@
       "rows": [
         {
           "k": "Versión",
-          "v": "0.12.0"
+          "v": "0.13.0"
         },
         {
           "k": "Licencia",

@@ -528,8 +528,8 @@
     "items": [
       {
         "small": "Latest",
-        "h": "v0.12.0",
-        "p": "Pasting a clipboard image into an agent now works on Windows and macOS, macOS gets desktop notifications, and the README has screenshots. Before that, 0.11.0 brought Kitty graphics, shells that survive a closed window (Linux and macOS, opt-in) and the scrollback fix."
+        "h": "v0.13.0",
+        "p": "Six interface languages (English, Spanish, French, German, Portuguese and Italian; the last four not yet reviewed by native speakers), a notice when a new version is out with one-click update on Linux, panes running a command survive a closed window, and the screen behind a full screen program comes back intact. Before that, 0.12.0 added clipboard image paste on Windows and macOS and desktop notifications on macOS."
       },
       {
         "small": "Direction",
@@ -616,7 +616,7 @@
       "rows": [
         {
           "k": "Version",
-          "v": "0.12.0"
+          "v": "0.13.0"
         },
         {
           "k": "License",

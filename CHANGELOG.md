@@ -2,7 +2,7 @@
 
 All notable changes to MonkeyShell are listed here. The project follows semantic versioning while it is below 1.0: minor versions may change behavior.
 
-## Unreleased
+## 0.13.0 - 2027-01-02
 
 - Fixed: a shell kept running in the background now comes back with its normal screen and scrollback even when a full screen program (vim, less, an agent) was open when the window closed. Before, only the full screen program's own screen was restored, so leaving it showed an empty terminal.
 - Added: the interface is now also in French, German, Portuguese (Brazil) and Italian (`[ui] language = "fr" | "de" | "pt" | "it"`, or `auto` from your locale), with the plural forms of each language. These four translations have not been reviewed by native speakers yet. `tools/check_locale.py` checks a catalog against the English one. The interactive prompts of `monkeyshell update` and `monkeyshell plugin` also accept oui, ja and sim.
