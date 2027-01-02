@@ -416,7 +416,7 @@
       "expectTitle": "Qué esperar",
       "expect": [
         "No está firmado por Apple ni notarizado. macOS lo bloquea la primera vez: abre Ajustes del Sistema, Privacidad y seguridad, y elige Abrir igualmente, o ejecuta <code>xattr -d com.apple.quarantine MonkeyShell.app</code>. Hazlo solo si el SHA-256 coincide.",
-        "Aún no funciona en macOS: el sonido de la campana y <code>monkeyshell update</code>. Las notificaciones salen por <code>osascript</code> y nadie ha visto una en un escritorio real. Para actualizar, descarga el zip nuevo."
+        "Aún no funciona en macOS: el sonido de la campana y la actualización en el sitio. Un aviso en la ventana te dice cuándo sale una versión nueva y su botón Actualizar abre la página de descarga; baja de ahí el zip nuevo. Las notificaciones salen por <code>osascript</code> y nadie ha visto una en un escritorio real."
       ],
       "follow": "Seguir el progreso",
       "test": "Cuéntanos cómo te fue",
@@ -499,7 +499,7 @@
         "name": "Windows x64",
         "install": "Zip portátil. Previstos: Scoop y winget.",
         "min": "Windows 10 1809 o posterior, o Windows 11.",
-        "today": "Pestañas, paneles, PowerShell y cmd, texto e imágenes del portapapeles y una ventana por usuario. Falta: MCP, detección de agentes y actualizaciones."
+        "today": "Pestañas, paneles, PowerShell y cmd, texto e imágenes del portapapeles y una ventana por usuario. Falta: MCP, detección de agentes y la actualización en el sitio (la ventana avisa cuando sale una versión nueva)."
       },
       "windows-arm64": {
         "name": "Windows ARM64",
@@ -511,13 +511,13 @@
         "name": "macOS Apple Silicon",
         "install": "<code>MonkeyShell.app</code> en un zip. Previsto: un tap de Homebrew.",
         "min": "macOS 14 o posterior.",
-        "today": "Pestañas, paneles, zsh, detección de agentes, MCP y atajos con Cmd. Falta: el sonido de la campana y las actualizaciones."
+        "today": "Pestañas, paneles, zsh, detección de agentes, MCP y atajos con Cmd. Falta: el sonido de la campana y la actualización en el sitio (la ventana avisa cuando sale una versión nueva)."
       },
       "macos-x64": {
         "name": "macOS Intel",
         "install": "<code>MonkeyShell.app</code> en un zip. Previsto: un tap de Homebrew.",
         "min": "macOS 14 o posterior.",
-        "today": "Pestañas, paneles, zsh, detección de agentes, MCP y atajos con Cmd. Falta: el sonido de la campana y las actualizaciones."
+        "today": "Pestañas, paneles, zsh, detección de agentes, MCP y atajos con Cmd. Falta: el sonido de la campana y la actualización en el sitio (la ventana avisa cuando sale una versión nueva)."
       }
     }
   },
@@ -563,7 +563,20 @@
       {
         "q": "¿En qué sistemas funciona?",
         "a": [
-          "En Linux, Windows y macOS. Linux es la plataforma estable: pide una sesión Wayland (GNOME es el entorno probado), un driver de GPU compatible con Vulkan y una Nerd Font. Windows y macOS son experimentales: abren la ventana, arrancan tu shell y funcionan con teclado y ratón, pero aún les faltan cosas, como el estado de agentes y MCP en Windows o las notificaciones en macOS."
+          "En Linux, Windows y macOS. Linux es la plataforma estable: pide una sesión Wayland (GNOME es el entorno probado), un driver de GPU compatible con Vulkan y una Nerd Font. Windows y macOS son experimentales: abren la ventana, arrancan tu shell y funcionan con teclado y ratón, pero aún les faltan cosas, como el estado de agentes y MCP en Windows."
+        ]
+      },
+      {
+        "q": "¿Me avisa cuando hay una versión nueva?",
+        "a": [
+          "Sí. Una vez al día MonkeyShell pregunta a GitHub cuál es la última versión (una sola petición que no envía nada tuyo ni de tu equipo) y muestra un aviso con Actualizar y Omitir esta versión. En Linux, Actualizar abre una pestaña que ejecuta monkeyshell update, que comprueba el SHA-256 antes de instalar; en macOS, Windows y con el .deb abre la página de descarga.",
+          "No se descarga ni instala nada sin que hagas clic, y si lo apagas en Preferencias (o con [updates] check = false) no hace ninguna petición."
+        ]
+      },
+      {
+        "q": "¿En qué idiomas está la interfaz?",
+        "a": [
+          "Inglés, español, francés, alemán, portugués (Brasil) e italiano. Sigue el idioma de tu sistema y se cambia en Preferencias. Los textos en francés, alemán, portugués e italiano se tradujeron del inglés y aún no los ha revisado ningún hablante nativo, así que se agradecen correcciones."
         ]
       },
       {

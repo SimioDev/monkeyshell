@@ -416,7 +416,7 @@
       "expectTitle": "What to expect",
       "expect": [
         "It is not signed by Apple or notarized. macOS blocks it the first time: open System Settings, Privacy &amp; Security, and choose Open Anyway, or run <code>xattr -d com.apple.quarantine MonkeyShell.app</code>. Do it only if the SHA-256 matches.",
-        "Not on macOS yet: the bell sound and <code>monkeyshell update</code>. Notifications go through <code>osascript</code> and nobody has seen one on a real desktop. To update, download the new zip."
+        "Not on macOS yet: the bell sound and an in-place update. A notice in the window tells you when a new version is out and its Update button opens the download page; download the new zip from there. Notifications go through <code>osascript</code> and nobody has seen one on a real desktop."
       ],
       "follow": "Follow the progress",
       "test": "Tell us how it went",
@@ -499,7 +499,7 @@
         "name": "Windows x64",
         "install": "Portable zip. Planned: Scoop and winget.",
         "min": "Windows 10 1809 or later, or Windows 11.",
-        "today": "Tabs, panes, PowerShell and cmd, clipboard text and images, one window per user. Missing: MCP, agent detection and updates."
+        "today": "Tabs, panes, PowerShell and cmd, clipboard text and images, one window per user. Missing: MCP, agent detection and in-place updates (the window tells you when one is out)."
       },
       "windows-arm64": {
         "name": "Windows ARM64",
@@ -511,13 +511,13 @@
         "name": "macOS Apple Silicon",
         "install": "<code>MonkeyShell.app</code> in a zip. Planned: a Homebrew tap.",
         "min": "macOS 14 or later.",
-        "today": "Tabs, panes, zsh, agent detection, MCP and Cmd shortcuts. Missing: the bell sound and updates."
+        "today": "Tabs, panes, zsh, agent detection, MCP and Cmd shortcuts. Missing: the bell sound and in-place updates (the window tells you when one is out)."
       },
       "macos-x64": {
         "name": "macOS Intel",
         "install": "<code>MonkeyShell.app</code> in a zip. Planned: a Homebrew tap.",
         "min": "macOS 14 or later.",
-        "today": "Tabs, panes, zsh, agent detection, MCP and Cmd shortcuts. Missing: the bell sound and updates."
+        "today": "Tabs, panes, zsh, agent detection, MCP and Cmd shortcuts. Missing: the bell sound and in-place updates (the window tells you when one is out)."
       }
     }
   },
@@ -563,7 +563,20 @@
       {
         "q": "Which systems does it run on?",
         "a": [
-          "Linux, Windows and macOS. Linux is the stable platform: it needs a Wayland session (GNOME is the tested environment), a Vulkan-capable GPU driver and a Nerd Font. Windows and macOS are experimental: they open the window, start your shell and work with keyboard and mouse, but still miss things, such as agent status and MCP on Windows or notifications on macOS."
+          "Linux, Windows and macOS. Linux is the stable platform: it needs a Wayland session (GNOME is the tested environment), a Vulkan-capable GPU driver and a Nerd Font. Windows and macOS are experimental: they open the window, start your shell and work with keyboard and mouse, but still miss things, such as agent status and MCP on Windows."
+        ]
+      },
+      {
+        "q": "Will it tell me when there is a new version?",
+        "a": [
+          "Yes. Once a day MonkeyShell asks GitHub which release is the latest (one request that sends nothing about you or your machine) and shows a notice with Update and Skip this version. On Linux, Update opens a tab that runs monkeyshell update, which checks the SHA-256 before installing; on macOS, Windows and .deb installs it opens the download page.",
+          "Nothing is downloaded or installed without your click, and turning it off in Preferences (or with [updates] check = false) makes no request at all."
+        ]
+      },
+      {
+        "q": "Which languages is the interface in?",
+        "a": [
+          "English, Spanish, French, German, Portuguese (Brazil) and Italian. It follows your system locale and can be changed in Preferences. The French, German, Portuguese and Italian texts were translated from the English and have not been reviewed by native speakers yet, so corrections are welcome."
         ]
       },
       {
