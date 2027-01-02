@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from msui import MonkeyShell, runtime_dir
 
+ALT_PROGRAM = "sh -c 'printf \"\\033[?1049h\\033[2J\\033[HALT-SCREEN-TEXT\"; read x; printf \"\\033[?1049l\"'\n"
 CONFIG = '[session]\nrestore = "on"\nkeep_running = true\n'
 
 
@@ -45,6 +46,8 @@ def main():
         before = shell_pid(first, "FIRST")
         first.type_text("echo persisted-marker\n")
         assert first.wait_for_text("persisted-marker"), "the marker never appeared"
+        first.type_text(ALT_PROGRAM)
+        assert first.wait_for_text("ALT-SCREEN-TEXT"), "the full screen program never drew"
         first.sync()
         time.sleep(1.5)
         first.quit()
@@ -56,7 +59,9 @@ def main():
     second = MonkeyShell(headless=True, config_text=CONFIG, env=env, primary=True).start()
     try:
         second.sync()
-        assert second.wait_for_text("persisted-marker", timeout=20), "the old screen did not come back"
+        assert second.wait_for_text("ALT-SCREEN-TEXT", timeout=20), "the full screen program did not come back"
+        second.type_text("\n")
+        assert second.wait_for_text("persisted-marker", timeout=20), "the screen behind the full screen program did not come back"
         after = shell_pid(second, "SECOND")
         assert before == after, f"the shell changed: {before} -> {after}"
         second.type_text("exit\n")
