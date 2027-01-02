@@ -49,17 +49,27 @@ fn same_style(a: &Cell, b: &Cell) -> bool {
 }
 
 impl Vt {
-    pub fn snapshot(&self) -> Vec<u8> {
+    pub fn snapshot(&mut self) -> Vec<u8> {
+        let mut out: Vec<u8> = Vec::new();
+        if self.alt_screen_active() {
+            let alt_grid = self.term.grid().clone();
+            self.term.swap_alt();
+            self.snapshot_grid(&mut out);
+            self.term.swap_alt();
+            *self.term.grid_mut() = alt_grid;
+            out.extend_from_slice(b"\x1b[?1049h");
+        }
+        self.snapshot_grid(&mut out);
+        self.snapshot_modes(&mut out);
+        out
+    }
+
+    fn snapshot_grid(&self, out: &mut Vec<u8>) {
         let grid = self.term.grid();
         let rows = grid.screen_lines();
         let history = grid.history_size();
-        let mut out: Vec<u8> = Vec::new();
-        let alt = self.alt_screen_active();
-        if alt {
-            out.extend_from_slice(b"\x1b[?1049h");
-        }
         for index in (1..=history).rev() {
-            self.snapshot_line(&mut out, Line(-(index as i32)), false);
+            self.snapshot_line(out, Line(-(index as i32)), false);
             out.extend_from_slice(b"\r\n");
         }
         if history > 0 {
@@ -68,12 +78,10 @@ impl Vt {
         out.extend_from_slice(b"\x1b[0m\x1b[H\x1b[2J");
         for row in 0..rows {
             out.extend_from_slice(format!("\x1b[{};1H", row + 1).as_bytes());
-            self.snapshot_line(&mut out, Line(row as i32), true);
+            self.snapshot_line(out, Line(row as i32), true);
         }
         let cursor = grid.cursor.point;
         out.extend_from_slice(format!("\x1b[{};{}H", cursor.line.0.max(0) + 1, cursor.column.0 + 1).as_bytes());
-        self.snapshot_modes(&mut out);
-        out
     }
 
     fn snapshot_line(&self, out: &mut Vec<u8>, line: Line, positioned: bool) {

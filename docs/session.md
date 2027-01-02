@@ -31,7 +31,7 @@ With `keep_running` on (and `restore` set to `ask` or `on`), every new pane runs
 - A pane whose background process is gone (the machine restarted, you ran `monkeyshell session stop-hosts`) opens a fresh shell in its folder, as without the option.
 - Each background process serves one window at a time, listens on a socket with mode 0600 inside your runtime directory and refuses any other user. A process nobody reconnects to for 7 days ends itself and its shell.
 - Only panes created while the option was on are kept; panes that run a command (`-e`, a profile with `command`, `ssh`) and the shell that restarts after an exit are normal panes.
-- Not kept yet: the scrollback of a full screen program (only its screen), the colors of the palette if you change theme while detached, and Windows (the option does nothing there).
+- Not kept yet: the colors of the palette if you change theme while detached, and Windows (the option does nothing there).
 
 ```sh
 monkeyshell session hosts        # background sessions that are running

@@ -2,6 +2,11 @@
 
 All notable changes to MonkeyShell are listed here. The project follows semantic versioning while it is below 1.0: minor versions may change behavior.
 
+## Unreleased
+
+- Fixed: a shell kept running in the background now comes back with its normal screen and scrollback even when a full screen program (vim, less, an agent) was open when the window closed. Before, only the full screen program's own screen was restored, so leaving it showed an empty terminal.
+- Changed: nix is updated to 0.32.
+
 ## 0.12.0 - 2027-01-01
 
 - Added: desktop notifications on macOS (long commands finishing, agent states), sent through `osascript` with the title and text in environment variables so they can never be read as script. Not confirmed on a real desktop yet.
