@@ -119,7 +119,7 @@ pub(crate) fn is_system_install(exe: &Path) -> bool {
 }
 
 fn is_yes(answer: &str) -> bool {
-    matches!(answer.trim().to_lowercase().as_str(), "y" | "yes" | "s" | "si" | "sí")
+    matches!(answer.trim().to_lowercase().as_str(), "y" | "yes" | "s" | "si" | "sí" | "oui" | "j" | "ja" | "sim")
 }
 
 pub(crate) struct Io<'a> {

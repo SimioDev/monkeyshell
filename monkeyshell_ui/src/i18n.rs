@@ -8,15 +8,25 @@ use monkeyshell_config::UiLanguage;
 pub enum Lang {
     En,
     Es,
+    Fr,
+    De,
+    Pt,
+    It,
 }
 
+const LANG_COUNT: usize = 6;
+
 impl Lang {
-    pub const ALL: [Lang; 2] = [Lang::En, Lang::Es];
+    pub const ALL: [Lang; LANG_COUNT] = [Lang::En, Lang::Es, Lang::Fr, Lang::De, Lang::Pt, Lang::It];
 
     pub fn code(self) -> &'static str {
         match self {
             Lang::En => "en",
             Lang::Es => "es",
+            Lang::Fr => "fr",
+            Lang::De => "de",
+            Lang::Pt => "pt",
+            Lang::It => "it",
         }
     }
 
@@ -24,28 +34,39 @@ impl Lang {
         match self {
             Lang::En => "English",
             Lang::Es => "Español",
+            Lang::Fr => "Français",
+            Lang::De => "Deutsch",
+            Lang::Pt => "Português",
+            Lang::It => "Italiano",
         }
+    }
+
+    pub fn from_code(code: &str) -> Option<Lang> {
+        Lang::ALL.into_iter().find(|lang| lang.code().eq_ignore_ascii_case(code))
     }
 
     fn from_u8(value: u8) -> Lang {
-        if value == 1 { Lang::Es } else { Lang::En }
+        Lang::ALL.get(value as usize).copied().unwrap_or(Lang::En)
     }
 
     fn as_u8(self) -> u8 {
-        match self {
-            Lang::En => 0,
-            Lang::Es => 1,
-        }
+        Lang::ALL.iter().position(|lang| *lang == self).unwrap_or(0) as u8
     }
 }
 
-pub const LOCALE_SOURCES: [(Lang, &str); 2] =
-    [(Lang::En, include_str!("../locales/en.txt")), (Lang::Es, include_str!("../locales/es.txt"))];
+pub const LOCALE_SOURCES: [(Lang, &str); LANG_COUNT] = [
+    (Lang::En, include_str!("../locales/en.txt")),
+    (Lang::Es, include_str!("../locales/es.txt")),
+    (Lang::Fr, include_str!("../locales/fr.txt")),
+    (Lang::De, include_str!("../locales/de.txt")),
+    (Lang::Pt, include_str!("../locales/pt.txt")),
+    (Lang::It, include_str!("../locales/it.txt")),
+];
 
 type Catalog = HashMap<&'static str, &'static str>;
 
 static CURRENT: AtomicU8 = AtomicU8::new(0);
-static CATALOGS: OnceLock<[Catalog; 2]> = OnceLock::new();
+static CATALOGS: OnceLock<[Catalog; LANG_COUNT]> = OnceLock::new();
 
 pub fn parse_catalog(source: &'static str) -> Catalog {
     let mut map = Catalog::new();
@@ -65,8 +86,8 @@ pub fn parse_catalog(source: &'static str) -> Catalog {
     map
 }
 
-fn catalogs() -> &'static [Catalog; 2] {
-    CATALOGS.get_or_init(|| [parse_catalog(LOCALE_SOURCES[0].1), parse_catalog(LOCALE_SOURCES[1].1)])
+fn catalogs() -> &'static [Catalog; LANG_COUNT] {
+    CATALOGS.get_or_init(|| std::array::from_fn(|index| parse_catalog(LOCALE_SOURCES[index].1)))
 }
 
 pub fn catalog(lang: Lang) -> &'static HashMap<&'static str, &'static str> {
@@ -85,6 +106,10 @@ pub fn resolve_language<F: Fn(&str) -> Option<String>>(setting: UiLanguage, env:
     match setting {
         UiLanguage::En => Lang::En,
         UiLanguage::Es => Lang::Es,
+        UiLanguage::Fr => Lang::Fr,
+        UiLanguage::De => Lang::De,
+        UiLanguage::Pt => Lang::Pt,
+        UiLanguage::It => Lang::It,
         UiLanguage::Auto => {
             for var in ["LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG"] {
                 let Some(value) = env(var) else { continue };
@@ -93,11 +118,9 @@ pub fn resolve_language<F: Fn(&str) -> Option<String>>(setting: UiLanguage, env:
                     continue;
                 }
                 let first = value.split(':').next().unwrap_or("");
-                return if first.as_bytes().get(..2).is_some_and(|head| head.eq_ignore_ascii_case(b"es")) && matches!(first.as_bytes().get(2), None | Some(b'_' | b'.' | b'@' | b'-')) {
-                    Lang::Es
-                } else {
-                    Lang::En
-                };
+                let head = first.get(..2).unwrap_or("");
+                let boundary = matches!(first.as_bytes().get(2), None | Some(b'_' | b'.' | b'@' | b'-'));
+                return if boundary { Lang::from_code(head).unwrap_or(Lang::En) } else { Lang::En };
             }
             Lang::En
         }
@@ -146,8 +169,11 @@ pub fn tr_args(key: &'static str, args: &[(&str, &str)]) -> String {
 }
 
 fn plural_suffix(lang: Lang, count: u64) -> &'static str {
-    let _ = lang;
-    if count == 1 { "one" } else { "other" }
+    let single = match lang {
+        Lang::Fr | Lang::Pt => count <= 1,
+        _ => count == 1,
+    };
+    if single { "one" } else { "other" }
 }
 
 pub fn tr_plural_in(lang: Lang, key: &str, count: u64) -> String {
@@ -184,6 +210,45 @@ mod tests {
     }
 
     #[test]
+    fn auto_picks_each_supported_language_from_the_locale() {
+        let cases = [("fr_FR.UTF-8", Lang::Fr), ("fr", Lang::Fr), ("de_DE", Lang::De), ("DE_at@euro", Lang::De), ("pt_BR.UTF-8", Lang::Pt), ("pt-PT", Lang::Pt), ("it_IT", Lang::It), ("it", Lang::It)];
+        for (value, expected) in cases {
+            let found = resolve_language(UiLanguage::Auto, |name| (name == "LANG").then(|| value.to_string()));
+            assert_eq!(found, expected, "{value}");
+        }
+        assert_eq!(resolve_language(UiLanguage::Auto, env_of(&[("LANGUAGE", "fr:en")])), Lang::Fr);
+        assert_eq!(resolve_language(UiLanguage::Fr, env_of(&[("LANG", "es_ES")])), Lang::Fr);
+    }
+
+    #[test]
+    fn every_language_has_a_unique_code_and_name_and_round_trips() {
+        let mut codes = BTreeSet::new();
+        let mut names = BTreeSet::new();
+        for lang in Lang::ALL {
+            assert!(codes.insert(lang.code()) && names.insert(lang.native_name()));
+            assert_eq!(Lang::from_code(lang.code()), Some(lang));
+            assert_eq!(Lang::from_u8(lang.as_u8()), lang);
+            assert_eq!(LOCALE_SOURCES[lang.as_u8() as usize].0, lang);
+        }
+        assert_eq!(Lang::from_code("xx"), None);
+        assert_eq!(Lang::from_u8(200), Lang::En);
+    }
+
+    #[test]
+    fn plural_forms_follow_each_language() {
+        for lang in [Lang::En, Lang::Es, Lang::De, Lang::It] {
+            assert_eq!(plural_suffix(lang, 0), "other");
+            assert_eq!(plural_suffix(lang, 1), "one");
+            assert_eq!(plural_suffix(lang, 2), "other");
+        }
+        for lang in [Lang::Fr, Lang::Pt] {
+            assert_eq!(plural_suffix(lang, 0), "one");
+            assert_eq!(plural_suffix(lang, 1), "one");
+            assert_eq!(plural_suffix(lang, 2), "other");
+        }
+    }
+
+    #[test]
     fn explicit_settings_ignore_the_environment() {
         let env = env_of(&[("LANG", "es_ES.UTF-8")]);
         assert_eq!(resolve_language(UiLanguage::En, &env), Lang::En);
@@ -196,7 +261,7 @@ mod tests {
             let found = resolve_language(UiLanguage::Auto, |name| (name == "LANG").then(|| value.to_string()));
             assert_eq!(found, Lang::Es, "{value}");
         }
-        for value in ["en_US.UTF-8", "C", "POSIX", "", "  ", "garbage", "fr_FR", "esperanto", "e"] {
+        for value in ["en_US.UTF-8", "C", "POSIX", "", "  ", "garbage", "ru_RU", "esperanto", "e", "fra_FR", "frx"] {
             let found = resolve_language(UiLanguage::Auto, |name| (name == "LANG").then(|| value.to_string()));
             assert_eq!(found, Lang::En, "{value:?}");
         }

@@ -10,16 +10,25 @@ pub enum UiLanguage {
     Auto,
     En,
     Es,
+    Fr,
+    De,
+    Pt,
+    It,
 }
 
 impl UiLanguage {
-    pub const ALL: [UiLanguage; 3] = [UiLanguage::Auto, UiLanguage::En, UiLanguage::Es];
+    pub const ALL: [UiLanguage; 7] =
+        [UiLanguage::Auto, UiLanguage::En, UiLanguage::Es, UiLanguage::Fr, UiLanguage::De, UiLanguage::Pt, UiLanguage::It];
 
     pub fn as_str(self) -> &'static str {
         match self {
             UiLanguage::Auto => "auto",
             UiLanguage::En => "en",
             UiLanguage::Es => "es",
+            UiLanguage::Fr => "fr",
+            UiLanguage::De => "de",
+            UiLanguage::Pt => "pt",
+            UiLanguage::It => "it",
         }
     }
 
@@ -27,6 +36,10 @@ impl UiLanguage {
         match text.trim().to_ascii_lowercase().as_str() {
             "en" => UiLanguage::En,
             "es" => UiLanguage::Es,
+            "fr" => UiLanguage::Fr,
+            "de" => UiLanguage::De,
+            "pt" | "pt-br" | "pt_br" => UiLanguage::Pt,
+            "it" => UiLanguage::It,
             _ => UiLanguage::Auto,
         }
     }
@@ -127,6 +140,12 @@ mod tests {
         assert_eq!(load("[ui]\nlanguage = \"es\"\n").ui.language, UiLanguage::Es);
         assert_eq!(load("[ui]\nlanguage = \"EN\"\n").ui.language, UiLanguage::En);
         assert_eq!(load("[ui]\nlanguage = \"auto\"\n").ui.language, UiLanguage::Auto);
+        for (text, expected) in [("fr", UiLanguage::Fr), ("DE", UiLanguage::De), ("pt", UiLanguage::Pt), ("pt-BR", UiLanguage::Pt), ("pt_br", UiLanguage::Pt), ("it", UiLanguage::It)] {
+            assert_eq!(load(&format!("[ui]\nlanguage = \"{text}\"\n")).ui.language, expected, "{text}");
+        }
+        for language in UiLanguage::ALL {
+            assert_eq!(UiLanguage::parse(language.as_str()), language);
+        }
         assert_eq!(load("[ui]\nlanguage = \"klingon\"\n").ui.language, UiLanguage::Auto);
         assert_eq!(load("[ui]\nlanguage = 7\n").ui.language, UiLanguage::Auto);
         assert_eq!(load("[ui]\nlanguage = [\"es\"]\n").ui.language, UiLanguage::Auto);

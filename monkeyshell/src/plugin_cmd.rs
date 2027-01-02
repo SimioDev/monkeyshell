@@ -95,7 +95,7 @@ fn print_summary(manifest: &Manifest, io: &mut Io) {
 }
 
 fn is_yes(answer: &str) -> bool {
-    matches!(answer.trim().to_lowercase().as_str(), "y" | "yes" | "s" | "si" | "sí")
+    matches!(answer.trim().to_lowercase().as_str(), "y" | "yes" | "s" | "si" | "sí" | "oui" | "j" | "ja" | "sim")
 }
 
 fn install(store: &Store, source: &Path, assume_yes: bool, io: &mut Io) -> i32 {
@@ -415,10 +415,10 @@ mod tests {
 
     #[test]
     fn answers_are_accepted_in_both_languages_and_nothing_else() {
-        for yes in ["y", "Y", "yes", " YES ", "s", "si", "Sí"] {
+        for yes in ["y", "Y", "yes", " YES ", "s", "si", "Sí", "oui", "Ja", "j", "SIM"] {
             assert!(is_yes(yes), "{yes}");
         }
-        for no in ["", "n", "no", "yep", "ok", "1"] {
+        for no in ["", "n", "no", "non", "nein", "não", "yep", "ok", "1"] {
             assert!(!is_yes(no), "{no}");
         }
     }

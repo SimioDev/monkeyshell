@@ -69,6 +69,10 @@ pub(crate) fn language_text(setting: monkeyshell_config::UiLanguage) -> &'static
         UiLanguage::Auto => tr("prefs.language_auto"),
         UiLanguage::En => monkeyshell_ui::i18n::Lang::En.native_name(),
         UiLanguage::Es => monkeyshell_ui::i18n::Lang::Es.native_name(),
+        UiLanguage::Fr => monkeyshell_ui::i18n::Lang::Fr.native_name(),
+        UiLanguage::De => monkeyshell_ui::i18n::Lang::De.native_name(),
+        UiLanguage::Pt => monkeyshell_ui::i18n::Lang::Pt.native_name(),
+        UiLanguage::It => monkeyshell_ui::i18n::Lang::It.native_name(),
     }
 }
 
