@@ -58,6 +58,8 @@ mod ssh_launch;
 mod ssh_prefs;
 mod plugin_cmd;
 mod update_cmd;
+mod update_check;
+mod update_notice;
 mod welcome;
 mod plugin_shortcuts;
 mod plugins;

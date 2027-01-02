@@ -227,11 +227,25 @@
           "blocks": [
             {
               "t": "p",
-              "html": "Restores the arrangement of your last session when MonkeyShell starts: tabs and their names, the tree of splits with its proportions, the folder of every pane, the focused pane, the active tab, the zoomed pane and the broadcast group. Only the layout returns: every pane starts a new shell, and screen contents, environment variables and the clipboard are never saved. The last command of a pane is shown as a hint in its title and never run. Only the first instance saves and restores, and a launch with arguments such as -e, --working-directory, -l or ssh never restores. See docs/session.md in the repository, and use <code>monkeyshell session show</code> or <code>monkeyshell session clear</code> from a shell."
+              "html": "Restores the arrangement of your last session when MonkeyShell starts: tabs and their names, the tree of splits with its proportions, the folder of every pane, the focused pane, the active tab, the zoomed pane and the broadcast group. By default every pane starts a new shell, and screen contents, environment variables and the clipboard are never saved. With <code>keep_running</code> on (Linux and macOS) shells and commands keep running in the background when the window closes and come back with their screen and scrollback. The last command of a pane is shown as a hint in its title and never run. Only the first instance saves and restores, and a launch with arguments such as -e, --working-directory, -l or ssh never restores. See docs/session.md in the repository, and use <code>monkeyshell session show</code> or <code>monkeyshell session clear</code> from a shell."
             },
             {
               "t": "cfg",
               "section": "session"
+            }
+          ]
+        },
+        {
+          "id": "updates",
+          "h": "[updates]",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "MonkeyShell tells you when a new version is out. Once a day it asks GitHub for the latest release (a single request that sends nothing about you or your machine) and shows a notice with <strong>Update</strong> and <strong>Skip this version</strong>. The command palette always has <em>Check for updates</em>, and <em>Update MonkeyShell to X</em> while one is waiting. On Linux, Update opens a tab that runs <code>monkeyshell update</code>; on macOS and Windows, and for a copy installed with the .deb, it opens the release page. Set <code>check = false</code> to make no request at all."
+            },
+            {
+              "t": "cfg",
+              "section": "updates"
             }
           ]
         },
@@ -1668,6 +1682,12 @@
       "keep_running": {
         "range": "true or false",
         "d": "Off by default. With restore set to ask or on, every new pane runs its shell in a small background process, so closing the window does not stop it and the next window reconnects each pane to the same shell with its screen. Closing a pane or typing exit still ends it. Linux and macOS only; monkeyshell session hosts lists the background sessions and session stop-hosts ends them."
+      }
+    },
+    "updates": {
+      "check": {
+        "range": "true or false",
+        "d": "On by default. Once a day, and again every six hours while the window stays open, MonkeyShell reads the latest release from the GitHub API and shows a notice when it is newer than the one you run. Nothing is downloaded or installed without your click. The answer is cached in $XDG_STATE_HOME/monkeyshell/update-check.json. Off makes no request. Read live by the window."
       }
     }
   },

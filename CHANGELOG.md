@@ -5,6 +5,9 @@ All notable changes to MonkeyShell are listed here. The project follows semantic
 ## Unreleased
 
 - Fixed: a shell kept running in the background now comes back with its normal screen and scrollback even when a full screen program (vim, less, an agent) was open when the window closed. Before, only the full screen program's own screen was restored, so leaving it showed an empty terminal.
+- Added: MonkeyShell tells you when a new version is out. Once a day it asks GitHub for the latest release (one request that sends nothing about you or your machine) and shows a notice with Update and Skip this version; the command palette has Check for updates and, while one is waiting, Update MonkeyShell to X. On Linux Update opens a tab that runs `monkeyshell update`; on macOS, Windows and `.deb` installs it opens the release page. `[updates] check = false` (or the Preferences switch) makes no request at all. `tools/update_notice_check.py` checks the notice in a headless window.
+- Fixed: `monkeyshell update` no longer downloads the Linux tarball on macOS and Windows; it points to the release page instead.
+- Fixed: the website's `[session]` text now describes `keep_running`, and the configuration table lists it.
 - Added: panes that run a command (`-e`, a profile with `command`, `ssh`) are kept running when the window closes, like shells are. `tools/persist_check_command.py` checks it with a real background session.
 - Changed: nix is updated to 0.32.
 

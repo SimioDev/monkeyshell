@@ -204,7 +204,7 @@ impl App {
     }
 
     fn handle_toast_action(&mut self, tag: &str) {
-        if self.handle_session_toast_action(tag) || self.handle_agent_toast_action(tag) {
+        if self.handle_session_toast_action(tag) || self.handle_agent_toast_action(tag) || self.handle_update_toast_action(tag) {
             return;
         }
         if tag == "reveal" {

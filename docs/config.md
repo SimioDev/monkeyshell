@@ -25,6 +25,7 @@ How it works:
 | `[font] ligatures` | Yes. |
 | `[keybindings]` | Yes. |
 | `[ui]` | Yes: language, accent, toolbar icons, in-window notices. |
+| `[updates]` | Yes: `check` (the once-a-day look for a newer release) is read again at every check. |
 | `[features]` | Yes for every switch except `control_socket`, which is read once at startup. |
 | `[terminal]` | Live: `scrollback_lines` (existing panes; lowering it drops the oldest lines beyond the new limit), `word_chars`, `bell`, `copy_on_selection`, `smart_copy`, `disable_mouse_paste`, `confirm_close_running`, `focus`, `ime`, `paste_images`, `scrollbar`. |
 | `[assistant]`, `[agents]` | Yes. |

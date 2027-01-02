@@ -92,6 +92,7 @@ impl ApplicationHandler<crate::wake::AppEvent> for App {
             return;
         }
         self.tick_session_save(Instant::now());
+        self.tick_update_check(Instant::now());
         // Pump the PTY even when no window event arrived this tick, so
         // shell output shows up continuously rather than only on input.
         let pty_dirty = self.pump_pty();

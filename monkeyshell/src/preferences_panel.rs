@@ -200,6 +200,7 @@ struct Draft {
     assistant_reply_language: String,
     ui_language: monkeyshell_config::UiLanguage,
     ui_toasts: bool,
+    updates_check: bool,
     config_notice: Option<String>,
     terminal_issues: Vec<String>,
     plugins_list: Vec<monkeyshell_plugin::Installed>,
@@ -468,6 +469,7 @@ fn page_features(ui: &mut egui::Ui, d: &mut Draft) {
         prefs::switch_row(ui, tr("prefs.notify_agent_blocked"), Some(tr("prefs.notify_agent_blocked_desc")), &mut f.agent_notify_blocked);
         prefs::switch_row(ui, tr("prefs.notify_agent_error"), Some(tr("prefs.notify_agent_error_desc")), &mut f.agent_notify_error);
         prefs::switch_row(ui, tr("prefs.in_window_notices"), Some(tr("prefs.in_window_notices_desc")), &mut d.ui_toasts);
+        prefs::switch_row(ui, tr("prefs.check_updates"), Some(tr("prefs.check_updates_desc")), &mut d.updates_check);
         prefs::row(ui, tr("prefs.long_command_label"), Some(tr("prefs.long_command_desc")), 150.0, |ui| {
             widgets::toggle(ui, &mut f.long_command_notifications);
             ui.add_enabled(
@@ -1173,6 +1175,7 @@ impl App {
             assistant_reply_language: self.config.assistant.reply_language.clone(),
             ui_language: self.config.ui.language,
             ui_toasts: self.config.ui.toasts,
+            updates_check: self.config.updates.check,
             config_notice: self.config_notice.as_ref().map(crate::config_issue_text),
             terminal_issues: crate::terminal_prefs::validate(&self.config.terminal),
             plugin_shortcuts: crate::plugins::resolve_shortcuts(&plugins_list, &self.config.keybindings),
@@ -1541,6 +1544,10 @@ impl App {
         }
         if let Some(action) = d.profile_action {
             self.handle_profile_action(action);
+        }
+        if d.updates_check != self.config.updates.check {
+            self.config.updates.check = d.updates_check;
+            self.preferences_dirty = true;
         }
         if d.ui_toasts != self.config.ui.toasts {
             self.config.ui.toasts = d.ui_toasts;

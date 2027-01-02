@@ -26,8 +26,18 @@ GPU-accelerated terminal emulator for Linux, Windows and macOS, built in Rust on
 
 1. Download `monkeyshell-<version>-x86_64-linux.tar.gz` and its `.sha256` from the [latest release](https://github.com/SimioDev/monkeyshell/releases/latest), then `tar xzf` it and run `./install.sh`. No Rust and no `sudo`. Debian and Ubuntu users can use the `.deb` instead.
 2. Open **MonkeyShell** from the launcher, or run `monkeyshell`.
-3. Update later with `monkeyshell update` (`monkeyshell update --check` only reports). A copy installed from the `.deb` is never overwritten; install the newer `.deb` instead.
+3. MonkeyShell tells you when a new version is out (a notice with **Update** and **Skip this version**; see Updates below). Update with `monkeyshell update` (`monkeyshell update --check` only reports). A copy installed from the `.deb` is never overwritten; install the newer `.deb` instead.
 4. Press `Ctrl+Shift+P` for Preferences. Everything is documented below; the first things most people look for are Ask AI (Preferences, Features), the agents view (`Ctrl+Shift+D`) and broadcast to several panes (`Ctrl+Shift+G`).
+
+## Updates
+
+Once a day MonkeyShell asks GitHub which release is the latest (one request that sends nothing about you or your machine) and shows a notice when yours is older. Nothing is downloaded or installed until you click **Update**.
+
+- **Linux:** Update opens a tab that runs `monkeyshell update` (checksum verified). A copy installed from the `.deb` opens the release page instead.
+- **macOS and Windows:** Update opens the release page; download the new zip and replace the old one.
+- **Skip this version** hides the notice for that release only; the next release shows it again.
+- The command palette (`Ctrl+Shift+P`) always has **Check for updates**, and **Update MonkeyShell to X** while one is waiting.
+- Turn it off in Preferences (Notifications, *Tell me about new versions*) or with `[updates] check = false`; then no request is made at all.
 
 ## Features
 

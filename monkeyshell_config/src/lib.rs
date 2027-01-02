@@ -28,6 +28,9 @@ use completion::RawCompletion;
 mod mcp;
 pub use mcp::McpSettings;
 use mcp::RawMcp;
+mod updates;
+pub use updates::UpdatesSettings;
+use updates::RawUpdates;
 mod session;
 pub use session::{RestoreMode, SessionSettings};
 use session::RawSession;
@@ -655,6 +658,7 @@ pub struct Config {
     pub ssh: SshSettings,
     pub completion: CompletionSettings,
     pub mcp: McpSettings,
+    pub updates: UpdatesSettings,
     pub session: SessionSettings,
 }
 
@@ -676,6 +680,7 @@ impl Default for Config {
             ssh: SshSettings::default(),
             completion: CompletionSettings::default(),
             mcp: McpSettings::default(),
+            updates: UpdatesSettings::default(),
             session: SessionSettings::default(),
         }
     }
@@ -718,6 +723,8 @@ struct RawConfig {
     completion: Option<RawCompletion>,
     #[serde(default, deserialize_with = "terminal::lenient", skip_serializing_if = "Option::is_none")]
     mcp: Option<RawMcp>,
+    #[serde(default, deserialize_with = "terminal::lenient", skip_serializing_if = "Option::is_none")]
+    updates: Option<RawUpdates>,
     #[serde(default, deserialize_with = "terminal::lenient", skip_serializing_if = "Option::is_none")]
     session: Option<RawSession>,
 }
@@ -867,6 +874,7 @@ impl TryFrom<RawConfig> for Config {
             ssh: SshSettings::resolve(raw.ssh),
             completion: CompletionSettings::resolve(raw.completion),
             mcp: McpSettings::resolve(raw.mcp),
+            updates: UpdatesSettings::resolve(raw.updates),
             session: SessionSettings::resolve(raw.session),
         })
     }
@@ -948,6 +956,7 @@ impl Config {
             ssh: self.ssh.to_raw(),
             completion: self.completion.raw_form(),
             mcp: self.mcp.raw_form(),
+            updates: self.updates.raw_form(),
             session: self.session.raw_form(),
         }
     }

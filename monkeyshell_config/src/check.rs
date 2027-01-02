@@ -158,6 +158,7 @@ const UI: &[(&str, Kind)] = &[
     ("toasts", Kind::Leaf),
     ("language", Kind::Leaf),
 ];
+const UPDATES: &[(&str, Kind)] = &[("check", Kind::Leaf)];
 const MCP: &[(&str, Kind)] = &[("enabled", Kind::Leaf), ("allow_remember", Kind::Leaf)];
 const SESSION: &[(&str, Kind)] = &[("restore", Kind::Leaf)];
 const ROOT: &[(&str, Kind)] = &[
@@ -176,6 +177,7 @@ const ROOT: &[(&str, Kind)] = &[
     ("ui", Kind::Table(UI)),
     ("completion", Kind::Open),
     ("mcp", Kind::Table(MCP)),
+    ("updates", Kind::Table(UPDATES)),
     ("session", Kind::Table(SESSION)),
 ];
 

@@ -171,6 +171,10 @@ pub(crate) fn execute(
         let _ = writeln!(io.out, "{}", tr("update.cli.run_update"));
         return EXIT_OK;
     }
+    if !cfg!(target_os = "linux") {
+        let _ = writeln!(io.out, "{}", tr_args("update.cli.other_system", &[("url", crate::update_notice::RELEASES_PAGE)]));
+        return EXIT_FAILED;
+    }
     if is_system_install(exe) {
         let _ = writeln!(io.out, "{}", tr_args("update.cli.system_install", &[("path", &exe.display().to_string())]));
         return EXIT_FAILED;
@@ -349,6 +353,7 @@ mod tests {
         assert!(fake.calls.borrow().is_empty());
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn confirming_downloads_verifies_extracts_and_installs_in_that_order() {
         let fake = Fake::new(Ok(RELEASE.into()));
@@ -361,6 +366,16 @@ mod tests {
         assert_eq!(calls[2], "run sha256sum --check --strict monkeyshell-v0.8.0-x86_64-linux.tar.gz.sha256");
         assert_eq!(calls[3], "run tar -xzf monkeyshell-v0.8.0-x86_64-linux.tar.gz");
         assert_eq!(calls[4], "run ./install.sh ");
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    #[test]
+    fn other_systems_are_sent_to_the_release_page_and_nothing_is_downloaded() {
+        let fake = Fake::new(Ok(RELEASE.into()));
+        let outcome = drive(opts(false, true), &fake, "0.7.1", "/home/u/bin/monkeyshell", "");
+        assert_eq!(outcome.code, EXIT_FAILED);
+        assert!(outcome.out.contains("github.com/SimioDev/monkeyshell/releases"));
+        assert!(fake.calls.borrow().is_empty());
     }
 
     #[test]

@@ -16,6 +16,8 @@ pub(crate) enum PaletteCommand {
     Ssh(crate::ssh_hosts::SshLaunch),
     SshQuick(crate::ssh_hosts::SshLaunch),
     ForgetSession,
+    CheckUpdates,
+    InstallUpdate,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,7 +70,7 @@ impl PaletteEntry {
     pub(crate) fn group(&self) -> PaletteGroup {
         match &self.command {
             PaletteCommand::Plugin { .. } => PaletteGroup::Plugins,
-            PaletteCommand::ForgetSession => PaletteGroup::App,
+            PaletteCommand::ForgetSession | PaletteCommand::CheckUpdates | PaletteCommand::InstallUpdate => PaletteGroup::App,
             PaletteCommand::Ssh(_) | PaletteCommand::SshQuick(_) => PaletteGroup::Ssh,
             PaletteCommand::Action(action) => match action {
                 KeyAction::ClosePane
@@ -109,6 +111,8 @@ impl PaletteEntry {
         match &self.command {
             PaletteCommand::Plugin { .. } => Icon::Plug,
             PaletteCommand::ForgetSession => Icon::Trash,
+            PaletteCommand::CheckUpdates => Icon::Info,
+            PaletteCommand::InstallUpdate => Icon::Sparkle,
             PaletteCommand::Ssh(_) | PaletteCommand::SshQuick(_) => Icon::Server,
             PaletteCommand::Action(action) => match action {
                 KeyAction::CopySelection | KeyAction::CopyLastOutput => Icon::Copy,
@@ -263,6 +267,18 @@ impl App {
             },
         }));
         entries.extend(self.ssh_palette_entries());
+        if let Some(tag) = self.pending_update() {
+            entries.push(PaletteEntry {
+                label: tr_args("palette.install_update", &[("version", tag.trim_start_matches('v'))]),
+                shortcut: None,
+                command: PaletteCommand::InstallUpdate,
+            });
+        }
+        entries.push(PaletteEntry {
+            label: tr("palette.check_updates").to_string(),
+            shortcut: None,
+            command: PaletteCommand::CheckUpdates,
+        });
         entries.push(PaletteEntry {
             label: tr("palette.forget_session").to_string(),
             shortcut: None,
@@ -333,6 +349,8 @@ impl App {
             PaletteCommand::Plugin { plugin_id, action_id } => self.run_plugin_action(&plugin_id, &action_id),
             PaletteCommand::Ssh(launch) | PaletteCommand::SshQuick(launch) => self.run_ssh_palette_launch(&launch),
             PaletteCommand::ForgetSession => self.forget_saved_session(),
+            PaletteCommand::CheckUpdates => self.check_for_updates_now(),
+            PaletteCommand::InstallUpdate => self.install_update(),
         }
     }
 }
@@ -503,8 +521,10 @@ mod tests {
     fn the_list_has_every_action_except_the_palette_itself_with_its_current_shortcut() {
         let (app, _root) = app_in("list");
         let entries = app.build_palette_entries();
-        assert_eq!(entries.len(), KeyAction::ALL.len() - 2 + 1);
+        assert_eq!(entries.len(), KeyAction::ALL.len() - 2 + 2);
         assert!(entries.iter().any(|e| e.command == PaletteCommand::ForgetSession && e.shortcut.is_none()));
+        assert!(entries.iter().any(|e| e.command == PaletteCommand::CheckUpdates && e.shortcut.is_none()));
+        assert!(!entries.iter().any(|e| e.command == PaletteCommand::InstallUpdate));
         assert!(!entries.iter().any(|e| e.command == PaletteCommand::Action(KeyAction::OpenPalette)));
         let new_tab = entries
             .iter()
@@ -526,7 +546,7 @@ mod tests {
         assert!(!has(&app));
         app.config.assistant.enabled = true;
         assert!(has(&app));
-        assert_eq!(app.build_palette_entries().len(), KeyAction::ALL.len() - 1 + 1);
+        assert_eq!(app.build_palette_entries().len(), KeyAction::ALL.len() - 1 + 2);
     }
 
     #[cfg(unix)]

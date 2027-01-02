@@ -172,7 +172,15 @@ export const CONFIG: CfgSection[] = [
   {
     id: 'session',
     head: '[session]',
-    rows: [{ k: 'restore', type: 'string', def: '"off"' }],
+    rows: [
+      { k: 'restore', type: 'string', def: '"off"' },
+      { k: 'keep_running', type: 'bool', def: 'false' },
+    ],
+  },
+  {
+    id: 'updates',
+    head: '[updates]',
+    rows: [{ k: 'check', type: 'bool', def: 'true' }],
   },
   {
     id: 'interface',

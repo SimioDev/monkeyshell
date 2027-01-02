@@ -227,11 +227,25 @@
           "blocks": [
             {
               "t": "p",
-              "html": "Restaura la disposición de tu última sesión al arrancar MonkeyShell: pestañas y sus nombres, el árbol de divisiones con sus proporciones, la carpeta de cada panel, el panel con foco, la pestaña activa, el panel ampliado y el grupo de difusión. Solo vuelve la disposición: cada panel arranca un shell nuevo, y el contenido de la pantalla, las variables de entorno y el portapapeles nunca se guardan. El último comando de un panel se muestra como pista en su título y nunca se ejecuta. Solo la primera instancia guarda y restaura, y un arranque con argumentos como -e, --working-directory, -l o ssh nunca restaura. Mira docs/session.md en el repositorio y usa <code>monkeyshell session show</code> o <code>monkeyshell session clear</code> desde una shell."
+              "html": "Restaura la disposición de tu última sesión al arrancar MonkeyShell: pestañas y sus nombres, el árbol de divisiones con sus proporciones, la carpeta de cada panel, el panel con foco, la pestaña activa, el panel ampliado y el grupo de difusión. Por defecto cada panel arranca una shell nueva, y el contenido de la pantalla, las variables de entorno y el portapapeles nunca se guardan. Con <code>keep_running</code> activado (Linux y macOS) las shells y los comandos siguen corriendo en segundo plano al cerrar la ventana y vuelven con su pantalla y su historial. El último comando de un panel se muestra como pista en su título y nunca se ejecuta. Solo la primera instancia guarda y restaura, y un arranque con argumentos como -e, --working-directory, -l o ssh nunca restaura. Mira docs/session.md en el repositorio y usa <code>monkeyshell session show</code> o <code>monkeyshell session clear</code> desde una shell."
             },
             {
               "t": "cfg",
               "section": "session"
+            }
+          ]
+        },
+        {
+          "id": "updates",
+          "h": "[updates]",
+          "blocks": [
+            {
+              "t": "p",
+              "html": "MonkeyShell te avisa cuando sale una versión nueva. Una vez al día pregunta a GitHub por la última versión (una sola petición que no envía nada tuyo ni de tu equipo) y muestra un aviso con <strong>Actualizar</strong> y <strong>Omitir esta versión</strong>. La paleta de comandos siempre tiene <em>Buscar actualizaciones</em>, y <em>Actualizar MonkeyShell a X</em> mientras haya una esperando. En Linux, Actualizar abre una pestaña que ejecuta <code>monkeyshell update</code>; en macOS y Windows, y en una copia instalada con el .deb, abre la página de la versión. Pon <code>check = false</code> para no hacer ninguna petición."
+            },
+            {
+              "t": "cfg",
+              "section": "updates"
             }
           ]
         },
@@ -1668,6 +1682,12 @@
       "keep_running": {
         "range": "true o false",
         "d": "Desactivado por defecto. Con restore en ask u on, cada pane nuevo ejecuta su shell en un pequeño proceso en segundo plano, así que cerrar la ventana no lo detiene y la siguiente ventana reconecta cada pane a la misma shell con su pantalla. Cerrar un pane o escribir exit sí lo termina. Solo en Linux y macOS; monkeyshell session hosts lista las sesiones en segundo plano y session stop-hosts las termina."
+      }
+    },
+    "updates": {
+      "check": {
+        "range": "true o false",
+        "d": "Activado por defecto. Una vez al día, y otra vez cada seis horas mientras la ventana sigue abierta, MonkeyShell lee la última versión en la API de GitHub y muestra un aviso cuando es más nueva que la que usas. No se descarga ni instala nada sin que hagas clic. La respuesta se guarda en $XDG_STATE_HOME/monkeyshell/update-check.json. Apagado no hace ninguna petición. La ventana lo lee en vivo."
       }
     }
   },
